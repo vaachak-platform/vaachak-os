@@ -64,6 +64,7 @@ CALENDAR
 DICT
 MANTRA
 PANCHANG
+BGQUOTE
 ```
 
 ## Dictionary data
@@ -132,3 +133,28 @@ Display | Reader | Controls | System
 ```
 
 Footer labels are screen-specific and reserve safe space so reader text and game boards do not overlap the button-hint area.
+
+### Daily Bhagvat Geeta Quote
+
+Copy the sample app folder to the SD card:
+
+```text
+/VAACHAK/APPS/BGQUOTE/APP.TOM
+/VAACHAK/APPS/BGQUOTE/MAIN.LUA
+/VAACHAK/APPS/BGQUOTE/QUOTES.TXT
+```
+
+The app uses the cached/synced Date & Time value to select a different quote each day.
+Rows use `ordinal|reference|quote`.
+
+## Daily Bhagvat Geeta Quote
+
+Marker: `daily-bhagvat-geeta-quote`
+
+Place the SD Lua app under `/VAACHAK/APPS/BGQUOTE`.  The app reads `QUOTES.TXT` and displays one quote per day using the cached Date & Time value.  Long quote and reference lines wrap to the available screen width and stay clear of the header and footer.
+
+## Daily Mantra and Panchang Placement
+
+Marker: `daily-mantra-single-lua-entry`
+
+Daily Mantra is available from Tools as a single SD-backed Lua app.  Panchang is also available from Tools.  Productivity contains Calendar, including the native month grid and SD-loaded events.

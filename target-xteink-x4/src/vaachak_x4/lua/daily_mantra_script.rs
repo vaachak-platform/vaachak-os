@@ -40,7 +40,7 @@ const SUBTITLE_DEFAULT: &str = "Day: Today";
 const LINE1_DEFAULT: &str = "Mantra: Om Namah Shivaya";
 const LINE2_DEFAULT: &str = "";
 const LINE3_DEFAULT: &str = "";
-const FOOTER_DEFAULT: &str = "Loaded from /VAACHAK/APPS/MANTRA";
+const FOOTER_DEFAULT: &str = "";
 
 /// Conservative wrap width for the current X4 bitmap-label Daily Mantra view.
 pub const LUA_DAILY_MANTRA_WRAP_CHARS: usize = 52;
@@ -332,9 +332,7 @@ pub fn build_daily_mantra_sd_runtime_for_day(
         screen.line3.clear();
     }
 
-    screen
-        .footer
-        .set("Loaded: APP.TOM + MAIN.LUA + MANTRAS.TXT");
+    screen.footer.clear();
     screen
 }
 
@@ -622,7 +620,7 @@ capabilities = ["display", "input", "storage", "time"]
         assert_eq!(screen.subtitle(), "Day: Tuesday");
         assert!(screen.line1().starts_with("Mantra: Om Shanti"));
         assert!(!screen.line1().contains('|'));
-        assert_eq!(screen.footer(), "Loaded: APP.TOM + MAIN.LUA + MANTRAS.TXT");
+        assert!(screen.footer().is_empty());
     }
 
     #[test]

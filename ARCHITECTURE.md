@@ -99,3 +99,17 @@ Network pages are Vaachak-owned. Wi-Fi setup reads and writes the existing setti
 ## Firmware artifact model
 
 The repository builds the embedded ELF with Cargo and can generate a full X4 flash image with `espflash save-image`. The full image is intended for GitHub artifacts and new-device installation. Source-tree flashing remains available with the existing flash scripts.
+
+- `/VAACHAK/APPS/BGQUOTE` stores the Daily Bhagvat Geeta Quote Lua app and `QUOTES.TXT` data. Firmware selects a quote from Date & Time without changing reader rendering.
+
+## Lua App Display Architecture
+
+Marker: `lua-app-display-wrap-architecture`
+
+Lua text apps use the shared CrossInk-style app text renderer for normal display surfaces.  The renderer starts content below the internal header rule, reserves the shared footer area, uses the fixed Inter UI list font, and wraps text by actual bitmap-font pixel width instead of fixed character counts.  Custom interaction surfaces such as Dictionary keyboard, game boards, and Calendar month grid may keep custom body renderers, but their header and footer spacing should remain compatible with the same safe area.
+
+## Lua Tools and Productivity Placement
+
+Marker: `lua-tools-productivity-placement-policy`
+
+The Home launcher keeps Productivity focused on the combined Calendar experience.  Daily Mantra is exposed only as the SD-backed Lua Daily Mantra tool, and Panchang is exposed from Tools alongside Dictionary, Unit Converter, and Daily Gita Quote.  This keeps spiritual/reference utilities in one Tools group while preserving the Biscuit-style Home dashboard.

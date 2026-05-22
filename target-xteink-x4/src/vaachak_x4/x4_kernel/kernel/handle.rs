@@ -7,11 +7,37 @@
 // underlying caches directly via bookmark_cache() / dir_cache_mut()
 // rather than through dedicated handle methods
 
+use alloc::string::String;
+use core::fmt::Write as _;
+
 use crate::vaachak_x4::x4_kernel::drivers::storage::{self, DirEntry, DirPage};
-use crate::vaachak_x4::x4_kernel::error::{Error, Result};
+use crate::vaachak_x4::x4_kernel::error::{Error, ErrorKind, Result};
 use crate::vaachak_x4::x4_kernel::kernel::bookmarks::BookmarkCache;
 use crate::vaachak_x4::x4_kernel::kernel::dir_cache::DirCache;
 use crate::vaachak_x4::x4_kernel::kernel::wake::uptime_secs;
+
+#[inline]
+fn is_safe_flashcards_topic_folder(folder: &str) -> bool {
+    let bytes = folder.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 8
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_' || *b == b'-')
+}
+
+#[inline]
+fn is_safe_flashcards_image_file(file: &str) -> bool {
+    let Some((base, ext)) = file.rsplit_once('.') else {
+        return false;
+    };
+    if !ext.eq_ignore_ascii_case("X4B") || base.is_empty() || base.len() > 8 {
+        return false;
+    }
+    base.as_bytes()
+        .iter()
+        .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_' || *b == b'-')
+}
 
 // synchronous API surface for apps
 //
@@ -124,6 +150,7 @@ impl<'k> KernelHandle<'k> {
             "SNAKES" => "VAACHAK/APPS/SNAKES",
             "DICT" => "VAACHAK/APPS/DICT",
             "UNITS" => "VAACHAK/APPS/UNITS",
+            "BGQUOTE" => "VAACHAK/APPS/BGQUOTE",
             _ => "VAACHAK/APPS/SUDOKU",
         };
         storage::read_file_start_in_path(&self.kernel.sd, path, name, buf)
@@ -221,6 +248,72 @@ impl<'k> KernelHandle<'k> {
             "Y2026.TXT",
             buf,
         )
+    }
+
+    /// Reads `/VAACHAK/APPS/FLASHCRD/TOPICS/INDEX.TXT`.
+    #[inline]
+    pub fn read_lua_flashcards_topic_index_start(
+        &mut self,
+        buf: &mut [u8],
+    ) -> Result<(u32, usize)> {
+        match storage::read_file_start_in_four_subdir(
+            &self.kernel.sd,
+            "VAACHAK",
+            "APPS",
+            "FLASHCRD",
+            "TOPICS",
+            "INDEX.TXT",
+            buf,
+        ) {
+            Ok(result) => Ok(result),
+            Err(_) => storage::read_file_start_in_path(
+                &self.kernel.sd,
+                "VAACHAK/APPS/FLASHCRD/TOPICS",
+                "INDEX.TXT",
+                buf,
+            ),
+        }
+    }
+
+    /// Reads `/VAACHAK/APPS/FLASHCRD/TOPICS/<TOPIC>/CARDS.TXT`.
+    #[inline]
+    pub fn read_lua_flashcards_topic_cards_start(
+        &mut self,
+        topic_folder: &str,
+        buf: &mut [u8],
+    ) -> Result<(u32, usize)> {
+        if !is_safe_flashcards_topic_folder(topic_folder) {
+            return Err(Error::new(
+                ErrorKind::InvalidData,
+                "flashcards_topic_folder",
+            ));
+        }
+        let mut path = String::new();
+        let _ = write!(path, "VAACHAK/APPS/FLASHCRD/TOPICS/{}", topic_folder);
+        storage::read_file_start_in_path(&self.kernel.sd, path.as_str(), "CARDS.TXT", buf)
+    }
+
+    /// Reads `/VAACHAK/APPS/FLASHCRD/TOPICS/<TOPIC>/IMG/<NAME>.X4B`.
+    #[inline]
+    pub fn read_lua_flashcards_topic_image_start(
+        &mut self,
+        topic_folder: &str,
+        image_ref: &str,
+        buf: &mut [u8],
+    ) -> Result<(u32, usize)> {
+        if !is_safe_flashcards_topic_folder(topic_folder) {
+            return Err(Error::new(
+                ErrorKind::InvalidData,
+                "flashcards_topic_folder",
+            ));
+        }
+        let image_file = image_ref.strip_prefix("IMG/").unwrap_or(image_ref);
+        if !is_safe_flashcards_image_file(image_file) {
+            return Err(Error::new(ErrorKind::InvalidData, "flashcards_image_file"));
+        }
+        let mut path = String::new();
+        let _ = write!(path, "VAACHAK/APPS/FLASHCRD/TOPICS/{}/IMG", topic_folder);
+        storage::read_file_start_in_path(&self.kernel.sd, path.as_str(), image_file, buf)
     }
 
     #[inline]

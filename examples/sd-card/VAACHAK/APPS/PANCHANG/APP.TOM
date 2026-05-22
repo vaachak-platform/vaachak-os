@@ -1,6 +1,6 @@
 id = "panchang"
 name = "Panchang"
-category = "Productivity"
+category = "Tools"
 type = "activity"
 version = "0.1.0"
 entry = "MAIN.LUA"

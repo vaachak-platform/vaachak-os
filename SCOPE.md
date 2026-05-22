@@ -48,3 +48,17 @@ Do not commit generated archives, extracted temporary folders, local build outpu
 - Palm/Tern compatibility host.
 - Sync transport until local reader state is stable.
 - Mutable `.vchk` state until package read/open semantics are stable.
+
+- Daily Bhagvat Geeta Quote is an optional SD Lua tool app under `/VAACHAK/APPS/BGQUOTE`.
+
+## Lua Text App Safe Display Scope
+
+Marker: `lua-text-app-safe-display-scope`
+
+Lua text app display is in scope for shared header/footer-safe wrapping and Inter UI typography.  SD app data formats and runtime loading paths remain unchanged.
+
+## Daily Mantra Scope
+
+Marker: `single-daily-mantra-scope`
+
+Vaachak OS exposes one Daily Mantra app: the SD-backed Lua Daily Mantra app under `/VAACHAK/APPS/MANTRA`.  The older native Daily Mantra launcher entry is not exposed in Productivity.

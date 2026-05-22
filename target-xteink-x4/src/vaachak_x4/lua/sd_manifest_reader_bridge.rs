@@ -26,13 +26,19 @@ pub const LUA_SD_MANIFEST_READER_BRIDGE_ID: &str = "lua-sd-manifest-reader-bridg
 /// Physical SD folders are 8.3-safe uppercase paths such as `MANTRA`, but
 /// discovery records continue to use stable logical app ids. Recursive SD
 /// discovery remains a separate future deliverable.
-pub const KNOWN_LUA_SAMPLE_APP_FOLDERS: [&str; 3] = ["daily_mantra", "calendar", "panchang"];
+pub const KNOWN_LUA_SAMPLE_APP_FOLDERS: [&str; 4] = [
+    "daily_mantra",
+    "calendar",
+    "panchang",
+    "daily_bhagvat_geeta_quote",
+];
 
 /// Known manifest paths read by this bridge.
-pub const KNOWN_LUA_SAMPLE_MANIFEST_PATHS: [&str; 3] = [
+pub const KNOWN_LUA_SAMPLE_MANIFEST_PATHS: [&str; 4] = [
     "/VAACHAK/APPS/MANTRA/APP.TOM",
     "/VAACHAK/APPS/CALENDAR/APP.TOM",
     "/VAACHAK/APPS/PANCHANG/APP.TOM",
+    "/VAACHAK/APPS/BGQUOTE/APP.TOM",
 ];
 
 /// Files expected for the accepted SD-only sample app contract.
@@ -139,6 +145,7 @@ where
     let daily_mantra_manifest = source.read_manifest_text(KNOWN_LUA_SAMPLE_MANIFEST_PATHS[0]);
     let calendar_manifest = source.read_manifest_text(KNOWN_LUA_SAMPLE_MANIFEST_PATHS[1]);
     let panchang_manifest = source.read_manifest_text(KNOWN_LUA_SAMPLE_MANIFEST_PATHS[2]);
+    let geeta_quote_manifest = source.read_manifest_text(KNOWN_LUA_SAMPLE_MANIFEST_PATHS[3]);
 
     let records = [
         LuaAppDiscoveryInputModel::new(
@@ -156,14 +163,24 @@ where
             panchang_manifest,
             &KNOWN_LUA_SAMPLE_APP_FILES,
         ),
+        LuaAppDiscoveryInputModel::new(
+            KNOWN_LUA_SAMPLE_APP_FOLDERS[3],
+            geeta_quote_manifest,
+            &KNOWN_LUA_SAMPLE_APP_FILES,
+        ),
     ];
 
     let discovery = discover_lua_apps_from_records(&records);
     let catalog = build_lua_dashboard_catalog_from_registry(&discovery.registry);
-    let manifest_read_count = [daily_mantra_manifest, calendar_manifest, panchang_manifest]
-        .iter()
-        .filter(|manifest| manifest.is_some())
-        .count();
+    let manifest_read_count = [
+        daily_mantra_manifest,
+        calendar_manifest,
+        panchang_manifest,
+        geeta_quote_manifest,
+    ]
+    .iter()
+    .filter(|manifest| manifest.is_some())
+    .count();
 
     let report = LuaSdManifestReaderBridgeReport {
         marker: LUA_SD_MANIFEST_READER_BRIDGE_MARKER,
@@ -204,6 +221,7 @@ pub const fn known_sample_manifest_paths_are_canonical() -> bool {
     starts_with_vaachak_apps(KNOWN_LUA_SAMPLE_MANIFEST_PATHS[0])
         && starts_with_vaachak_apps(KNOWN_LUA_SAMPLE_MANIFEST_PATHS[1])
         && starts_with_vaachak_apps(KNOWN_LUA_SAMPLE_MANIFEST_PATHS[2])
+        && starts_with_vaachak_apps(KNOWN_LUA_SAMPLE_MANIFEST_PATHS[3])
 }
 
 const fn starts_with_vaachak_apps(path: &str) -> bool {

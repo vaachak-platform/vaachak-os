@@ -17,6 +17,10 @@ pub const X4_KEYBOARD_CROSSPOINT_DIRTY_FIELD_COMPILE_REPAIR_MARKER: &str =
     "x4-keyboard-crosspoint-dirty-field-compile-repair-ok";
 
 use crate::vaachak_x4::lua::dictionary::{self, DictionaryState};
+use crate::vaachak_x4::lua::flashcards_script::{
+    self, FlashcardsScreen, LUA_FLASHCARDS_APP_FOLDER, LUA_FLASHCARDS_APP_MARKER,
+    LUA_FLASHCARDS_ENTRY_FILE, LUA_FLASHCARDS_MANIFEST_FILE,
+};
 use crate::vaachak_x4::lua::game_stub_script::{self, LuaGameStubScreen};
 use crate::vaachak_x4::lua::grid_games::{
     GridMove, MemoryCardsState, MinesweeperState, SudokuState,
@@ -91,7 +95,7 @@ const HOME_FOOTER_RESERVED_H: u16 = BUTTON_BAR_H + 8;
 const HOME_FOOTER_GAP: u16 = 10;
 const HOME_CARD_TEXT_GAP: u16 = 5;
 
-const TOOLS_CATEGORY_ITEM_COUNT: usize = 5;
+const TOOLS_CATEGORY_ITEM_COUNT: usize = 6;
 
 const MAX_ITEMS: usize = HOME_CARD_COUNT;
 const RECENT_BUF_LEN: usize = 160;
@@ -109,6 +113,15 @@ const WIFI_SCAN_SSID_BUF_LEN: usize = config::WIFI_SSID_CAP;
 const NETWORK_STATUS_BUF_LEN: usize = 1024;
 const NETWORK_STATUS_LINE_GAP: u16 = 12;
 const TIME_STATUS_BUF_LEN: usize = 512;
+const GEETA_QUOTE_DATA_BUF_LEN: usize = 8192;
+const FLASHCARDS_TOPIC_INDEX_BUF_LEN: usize = 2048;
+const FLASHCARDS_CARD_DATA_BUF_LEN: usize = 8192;
+const FLASHCARDS_X4B_W: usize = 480;
+const FLASHCARDS_X4B_H: usize = 800;
+const FLASHCARDS_X4B_STRIDE: usize = 60;
+const FLASHCARDS_X4B_HEADER_LEN: usize = 12;
+const FLASHCARDS_X4B_PAYLOAD_LEN: usize = FLASHCARDS_X4B_STRIDE * FLASHCARDS_X4B_H;
+const FLASHCARDS_X4B_FILE_LEN: usize = FLASHCARDS_X4B_HEADER_LEN + FLASHCARDS_X4B_PAYLOAD_LEN;
 const CALENDAR_WEEKDAY_LABELS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const CALENDAR_ROWS: usize = 6;
 const CALENDAR_COLS: usize = 7;
@@ -234,6 +247,7 @@ enum HomeState {
     ShowLuaDailyMantra,
     ShowLuaCalendar,
     ShowLuaPanchang,
+    ShowLuaFlashcards,
     ShowCalendar,
     ShowPanchangLite,
     ShowBookmarks,
@@ -341,6 +355,13 @@ pub struct HomeApp {
     needs_load_lua_panchang: bool,
     lua_calendar_screen: LuaCalendarScreen,
     needs_load_lua_calendar: bool,
+    flashcards_screen: FlashcardsScreen,
+    needs_load_flashcards: bool,
+    flashcards_topic_index: usize,
+    flashcards_card_index: usize,
+    flashcards_show_back: bool,
+    flashcards_image_buf: Vec<u8>,
+    flashcards_image_ready: bool,
 
     recent_book: [u8; RECENT_BUF_LEN],
     recent_book_len: usize,
@@ -438,6 +459,13 @@ impl HomeApp {
             needs_load_lua_panchang: false,
             lua_calendar_screen: LuaCalendarScreen::default(),
             needs_load_lua_calendar: false,
+            flashcards_screen: FlashcardsScreen::default(),
+            needs_load_flashcards: false,
+            flashcards_topic_index: 0,
+            flashcards_card_index: 0,
+            flashcards_show_back: false,
+            flashcards_image_buf: Vec::new(),
+            flashcards_image_ready: false,
             recent_book: [0u8; RECENT_BUF_LEN],
             recent_book_len: 0,
             recent_record: None,
@@ -490,6 +518,7 @@ impl HomeApp {
             HomeState::ShowLuaGameStub => 32,
             HomeState::ShowLuaToolStub => 33,
             HomeState::ShowLuaDictionary => 34,
+            HomeState::ShowLuaFlashcards => 35,
             HomeState::ShowLuaPanchang => 10,
         }
     }
@@ -522,6 +551,7 @@ impl HomeApp {
             2 => HomeState::ShowDailyMantra,
             11 => HomeState::ShowLuaDailyMantra,
             12 => HomeState::ShowLuaCalendar,
+            35 => HomeState::ShowLuaFlashcards,
             3 => HomeState::ShowBookmarks,
             4 => HomeState::ShowCategoryItems,
             5 => HomeState::ShowPlaceholder,
@@ -1455,6 +1485,30 @@ impl HomeApp {
         }
     }
 
+    fn daily_quote_date_index(&self) -> Option<usize> {
+        let date = self.time_cache.display_date(self.time_uptime_secs)?;
+        let mut ordinal = 0usize;
+        let mut month = 1u8;
+        while month < date.month {
+            ordinal += usize::from(time_status::calendar_days_in_month(date.year, month));
+            month = month.saturating_add(1);
+        }
+        ordinal += usize::from(date.day.saturating_sub(1));
+        Some(ordinal)
+    }
+
+    fn daily_quote_date_label(&self) -> Option<String> {
+        let mut label = String::new();
+        self.time_cache
+            .write_date_value(self.time_uptime_secs, &mut label)
+            .ok()?;
+        if label.as_str() == "--" {
+            None
+        } else {
+            Some(label)
+        }
+    }
+
     fn load_lua_daily_mantra(&mut self, k: &mut KernelHandle<'_>) {
         let selected_day = self.lua_daily_mantra_day_from_time();
         let mut manifest_buf = [0u8; 1024];
@@ -2117,6 +2171,14 @@ impl App<AppId> for HomeApp {
             }
         }
 
+        if self.needs_load_flashcards {
+            self.load_lua_flashcards(k);
+            self.needs_load_flashcards = false;
+            if self.state == HomeState::ShowLuaFlashcards {
+                ctx.request_full_redraw();
+            }
+        }
+
         if self.needs_load_recent {
             let old_count = self.item_count;
             if !self.load_recent_record_from_state(k) && !self.load_recent_legacy(k) {
@@ -2165,6 +2227,7 @@ impl App<AppId> for HomeApp {
                     | HomeState::ShowLuaCalendar
                     | HomeState::ShowPanchangLite
                     | HomeState::ShowLuaPanchang
+                    | HomeState::ShowLuaToolStub
                     | HomeState::ShowNetworkStatus
                     | HomeState::ShowDateTime
             ) {
@@ -2257,6 +2320,7 @@ impl App<AppId> for HomeApp {
             HomeState::ShowLuaDailyMantra => self.on_event_lua_daily_mantra(event, ctx),
             HomeState::ShowLuaPanchang => self.on_event_lua_panchang(event, ctx),
             HomeState::ShowLuaCalendar => self.on_event_lua_calendar(event, ctx),
+            HomeState::ShowLuaFlashcards => self.on_event_lua_flashcards(event, ctx),
             HomeState::ShowCalendar => self.on_event_calendar(event, ctx),
             HomeState::ShowPanchangLite => self.on_event_panchang_lite(event, ctx),
             HomeState::ShowBookmarks => self.on_event_bookmarks(event, ctx),
@@ -2282,6 +2346,7 @@ impl App<AppId> for HomeApp {
             HomeState::ShowLuaDailyMantra => self.draw_lua_daily_mantra(strip),
             HomeState::ShowLuaPanchang => self.draw_lua_panchang(strip),
             HomeState::ShowLuaCalendar => self.draw_lua_calendar(strip),
+            HomeState::ShowLuaFlashcards => self.draw_lua_flashcards(strip),
             HomeState::ShowCalendar => self.draw_calendar(strip),
             HomeState::ShowPanchangLite => self.draw_panchang_lite(strip),
             HomeState::ShowBookmarks => self.draw_bookmarks(strip),
@@ -2402,6 +2467,224 @@ impl HomeApp {
         self.open_lua_calendar(ctx);
     }
 
+    fn open_lua_flashcards(&mut self, ctx: &mut AppContext) {
+        self.return_target = ReturnTarget::CategoryItems;
+        self.flashcards_show_back = false;
+        self.flashcards_image_buf.clear();
+        self.flashcards_image_ready = false;
+        self.needs_load_flashcards = true;
+        self.flashcards_screen = FlashcardsScreen::fallback();
+        self.state = HomeState::ShowLuaFlashcards;
+        ctx.request_full_redraw();
+    }
+
+    fn load_lua_flashcards(&mut self, k: &mut KernelHandle<'_>) {
+        self.flashcards_image_buf.clear();
+        self.flashcards_image_ready = false;
+        let mut manifest_buf = [0u8; 768];
+        let manifest_len = match k.read_lua_app_file_start(
+            LUA_FLASHCARDS_APP_FOLDER,
+            LUA_FLASHCARDS_MANIFEST_FILE,
+            &mut manifest_buf,
+        ) {
+            Ok((_size, len)) => len,
+            Err(_) => {
+                self.flashcards_screen = FlashcardsScreen::diagnostic(
+                    flashcards_script::FlashcardsSource::MissingManifest,
+                    "Flashcards APP.TOM is missing",
+                    "Upload /VAACHAK/APPS/FLASHCRD/APP.TOM",
+                );
+                return;
+            }
+        };
+        let manifest = match core::str::from_utf8(&manifest_buf[..manifest_len]) {
+            Ok(value) => value,
+            Err(_) => {
+                self.flashcards_screen = FlashcardsScreen::diagnostic(
+                    flashcards_script::FlashcardsSource::ManifestInvalidUtf8,
+                    "APP.TOM is not valid UTF-8",
+                    "Re-upload the Flashcards manifest",
+                );
+                return;
+            }
+        };
+
+        let mut script_buf = [0u8; 2048];
+        let script_len = match k.read_lua_app_file_start(
+            LUA_FLASHCARDS_APP_FOLDER,
+            LUA_FLASHCARDS_ENTRY_FILE,
+            &mut script_buf,
+        ) {
+            Ok((_size, len)) => len,
+            Err(_) => {
+                self.flashcards_screen = FlashcardsScreen::diagnostic(
+                    flashcards_script::FlashcardsSource::MissingEntry,
+                    "Flashcards MAIN.LUA is missing",
+                    "Upload /VAACHAK/APPS/FLASHCRD/MAIN.LUA",
+                );
+                return;
+            }
+        };
+        let script = match core::str::from_utf8(&script_buf[..script_len]) {
+            Ok(value) => value,
+            Err(_) => {
+                self.flashcards_screen = FlashcardsScreen::diagnostic(
+                    flashcards_script::FlashcardsSource::ScriptInvalidUtf8,
+                    "MAIN.LUA is not valid UTF-8",
+                    "Re-upload the Flashcards script",
+                );
+                return;
+            }
+        };
+
+        let mut topic_index_buf = [0u8; FLASHCARDS_TOPIC_INDEX_BUF_LEN];
+        let topic_index_len = match k.read_lua_flashcards_topic_index_start(&mut topic_index_buf) {
+            Ok((_size, len)) => len,
+            Err(_) => {
+                let default_index = flashcards_script::FLASHCARDS_DEFAULT_TOPIC_INDEX.as_bytes();
+                let mut probe = [0u8; 1];
+                let has_seed_topic = k
+                    .read_lua_flashcards_topic_cards_start("SANSKRIT", &mut probe)
+                    .is_ok()
+                    || k.read_lua_flashcards_topic_cards_start("SPANISH", &mut probe)
+                        .is_ok();
+                if !has_seed_topic || default_index.len() > topic_index_buf.len() {
+                    self.flashcards_screen = FlashcardsScreen::diagnostic(
+                        flashcards_script::FlashcardsSource::MissingTopicIndex,
+                        "TOPICS/INDEX.TXT is missing",
+                        "Add topic rows such as SANSKRIT|Learn Sanskrit|CARDS.TXT",
+                    );
+                    return;
+                }
+                topic_index_buf[..default_index.len()].copy_from_slice(default_index);
+                default_index.len()
+            }
+        };
+        let topic_index = match core::str::from_utf8(&topic_index_buf[..topic_index_len]) {
+            Ok(value) => value,
+            Err(_) => {
+                self.flashcards_screen = FlashcardsScreen::diagnostic(
+                    flashcards_script::FlashcardsSource::TopicIndexInvalidUtf8,
+                    "TOPICS/INDEX.TXT is not valid UTF-8",
+                    "Re-upload the topic index",
+                );
+                return;
+            }
+        };
+
+        let topic_count = flashcards_script::topic_count(topic_index);
+        if topic_count == 0 {
+            self.flashcards_screen = FlashcardsScreen::diagnostic(
+                flashcards_script::FlashcardsSource::EmptyTopicIndex,
+                "No topics found in TOPICS/INDEX.TXT",
+                "Add SANSKRIT and SPANISH topic rows",
+            );
+            return;
+        }
+        self.flashcards_topic_index = self
+            .flashcards_topic_index
+            .min(topic_count.saturating_sub(1));
+
+        let Some(topic_folder) =
+            flashcards_script::topic_folder_at(topic_index, self.flashcards_topic_index)
+        else {
+            self.flashcards_screen = FlashcardsScreen::diagnostic(
+                flashcards_script::FlashcardsSource::EmptyTopicIndex,
+                "Selected topic is invalid",
+                "Check TOPICS/INDEX.TXT folder names",
+            );
+            return;
+        };
+
+        let mut cards_buf = alloc::vec::Vec::new();
+        cards_buf.resize(FLASHCARDS_CARD_DATA_BUF_LEN, 0);
+        let cards_len = match k.read_lua_flashcards_topic_cards_start(topic_folder, &mut cards_buf)
+        {
+            Ok((_size, len)) => len,
+            Err(_) => {
+                self.flashcards_screen = FlashcardsScreen::diagnostic(
+                    flashcards_script::FlashcardsSource::MissingTopicCards,
+                    "Selected topic CARDS.TXT is missing",
+                    "Expected TOPICS/<TOPIC>/CARDS.TXT",
+                );
+                return;
+            }
+        };
+        let cards = match core::str::from_utf8(&cards_buf[..cards_len]) {
+            Ok(value) => value,
+            Err(_) => {
+                self.flashcards_screen = FlashcardsScreen::diagnostic(
+                    flashcards_script::FlashcardsSource::TopicCardsInvalidUtf8,
+                    "CARDS.TXT is not valid UTF-8",
+                    "Re-upload the selected topic cards",
+                );
+                return;
+            }
+        };
+
+        let card_count = flashcards_script::card_count(cards);
+        if card_count > 0 {
+            self.flashcards_card_index =
+                self.flashcards_card_index.min(card_count.saturating_sub(1));
+        }
+
+        self.flashcards_screen = flashcards_script::build_flashcards_screen(
+            manifest,
+            script,
+            topic_index,
+            cards,
+            self.flashcards_topic_index,
+            self.flashcards_card_index,
+            self.flashcards_show_back,
+        );
+        if self.flashcards_screen.is_image_card() {
+            let image_ref = String::from(self.flashcards_screen.image_file());
+            self.load_lua_flashcards_image(k, topic_folder, image_ref.as_str());
+        }
+        log::info!(
+            "lua-app marker={} app=flashcards source={}",
+            LUA_FLASHCARDS_APP_MARKER,
+            self.flashcards_screen.source.label()
+        );
+    }
+
+    fn load_lua_flashcards_image(
+        &mut self,
+        k: &mut KernelHandle<'_>,
+        topic_folder: &str,
+        image_ref: &str,
+    ) {
+        let mut image = Vec::new();
+        image.resize(FLASHCARDS_X4B_FILE_LEN, 0);
+        match k.read_lua_flashcards_topic_image_start(topic_folder, image_ref, &mut image) {
+            Ok((size, len))
+                if size as usize == FLASHCARDS_X4B_FILE_LEN
+                    && len == FLASHCARDS_X4B_FILE_LEN
+                    && Self::valid_flashcards_x4b(image.as_slice()) =>
+            {
+                self.flashcards_image_buf = image;
+                self.flashcards_image_ready = true;
+            }
+            _ => {
+                self.flashcards_image_buf.clear();
+                self.flashcards_image_ready = false;
+                self.flashcards_screen = FlashcardsScreen::diagnostic(
+                    flashcards_script::FlashcardsSource::MissingTopicImage,
+                    "Selected image card is missing or invalid",
+                    "Upload X4B images under TOPICS/<TOPIC>/IMG",
+                );
+            }
+        }
+    }
+
+    fn valid_flashcards_x4b(data: &[u8]) -> bool {
+        data.len() == FLASHCARDS_X4B_FILE_LEN
+            && &data[0..4] == b"X4B1"
+            && u16::from_le_bytes([data[4], data[5]]) as usize == FLASHCARDS_X4B_W
+            && u16::from_le_bytes([data[6], data[7]]) as usize == FLASHCARDS_X4B_H
+            && u16::from_le_bytes([data[8], data[9]]) as usize == FLASHCARDS_X4B_STRIDE
+    }
+
     fn open_bookmarks(&mut self, return_target: ReturnTarget, ctx: &mut AppContext) {
         self.return_target = return_target;
         self.bm_selected = 0;
@@ -2467,6 +2750,10 @@ impl HomeApp {
         }
         if self.lua_tool_index == 1 {
             self.unit_converter.reset();
+        }
+        if self.lua_tool_index == 2 {
+            self.time_status_loaded = false;
+            self.needs_load_time_status = true;
         }
         self.lua_tool_screen = LuaToolStubScreen::fallback_for(self.lua_tool_index);
         self.needs_load_lua_tool_stub = true;
@@ -2676,6 +2963,45 @@ impl HomeApp {
                     Err(_) => self.unit_converter.load_default(),
                 },
                 Err(_) => self.unit_converter.load_default(),
+            }
+        } else if self.lua_tool_index == 2 {
+            if !self.time_status_loaded {
+                self.load_time_status(k);
+            }
+            let date_index = self.daily_quote_date_index();
+            let date_label = self.daily_quote_date_label();
+            let mut data_buf = alloc::vec::Vec::new();
+            data_buf.resize(GEETA_QUOTE_DATA_BUF_LEN, 0);
+            match k.read_lua_game_app_file_start(app.folder, app.data_file, &mut data_buf) {
+                Ok((_size, len)) => match core::str::from_utf8(&data_buf[..len]) {
+                    Ok(quotes) => {
+                        self.lua_tool_screen =
+                            tool_stub_script::build_daily_bhagvat_geeta_quote_runtime(
+                                self.lua_tool_index,
+                                manifest,
+                                script,
+                                quotes,
+                                date_index,
+                                date_label.as_deref(),
+                            );
+                    }
+                    Err(_) => {
+                        self.lua_tool_screen = LuaToolStubScreen::diagnostic(
+                            self.lua_tool_index,
+                            tool_stub_script::LuaToolStubSource::ScriptInvalidUtf8,
+                            "QUOTES.TXT is not valid UTF-8",
+                            "Re-upload quote data",
+                        );
+                    }
+                },
+                Err(_) => {
+                    self.lua_tool_screen = LuaToolStubScreen::diagnostic(
+                        self.lua_tool_index,
+                        tool_stub_script::LuaToolStubSource::MissingEntry,
+                        "Missing QUOTES.TXT",
+                        "Upload quote data with Wi-Fi Transfer",
+                    );
+                }
             }
         }
     }
@@ -3042,19 +3368,11 @@ impl HomeApp {
 
             // Productivity
             (1, 0) => {
-                self.open_daily_mantra(ctx);
-                Transition::None
-            }
-            (1, 1) => {
                 self.open_calendar(ctx);
                 Transition::None
             }
-            (1, 2) => {
-                self.open_lua_panchang(ctx);
-                Transition::None
-            }
             (1, _) => {
-                self.open_lua_calendar(ctx);
+                self.open_lua_flashcards(ctx);
                 Transition::None
             }
 
@@ -3094,20 +3412,28 @@ impl HomeApp {
                 Transition::None
             }
             (5, 2) => {
-                self.open_placeholder(
-                    "QR Generator",
-                    "Placeholder",
-                    ReturnTarget::CategoryItems,
-                    ctx,
-                );
+                self.open_lua_panchang(ctx);
                 Transition::None
             }
             (5, 3) => {
                 self.open_lua_tool_stub(0, ctx);
                 Transition::None
             }
-            (5, _) => {
+            (5, 4) => {
                 self.open_lua_tool_stub(1, ctx);
+                Transition::None
+            }
+            (5, 5) => {
+                self.open_lua_tool_stub(2, ctx);
+                Transition::None
+            }
+            (5, _) => {
+                self.open_placeholder(
+                    "Placeholder",
+                    "This app slot is not assigned.",
+                    ReturnTarget::CategoryItems,
+                    ctx,
+                );
                 Transition::None
             }
             _ => Transition::None,
@@ -3150,6 +3476,63 @@ impl HomeApp {
             ActionEvent::Press(Action::Back)
             | ActionEvent::LongPress(Action::Back)
             | ActionEvent::Press(Action::Select) => self.return_to_target(ctx),
+            _ => Transition::None,
+        }
+    }
+
+    fn on_event_lua_flashcards(&mut self, event: ActionEvent, ctx: &mut AppContext) -> Transition {
+        match event {
+            ActionEvent::Press(Action::Back) | ActionEvent::LongPress(Action::Back) => {
+                self.return_to_target(ctx)
+            }
+            ActionEvent::Press(Action::Next) | ActionEvent::Repeat(Action::Next) => {
+                let count = self.flashcards_screen.card_count.max(1);
+                self.flashcards_card_index = (self.flashcards_card_index + 1) % count;
+                self.flashcards_show_back = false;
+                self.needs_load_flashcards = true;
+                ctx.request_full_redraw();
+                Transition::None
+            }
+            ActionEvent::Press(Action::Prev) | ActionEvent::Repeat(Action::Prev) => {
+                let count = self.flashcards_screen.card_count.max(1);
+                self.flashcards_card_index = if self.flashcards_card_index == 0 {
+                    count.saturating_sub(1)
+                } else {
+                    self.flashcards_card_index.saturating_sub(1)
+                };
+                self.flashcards_show_back = false;
+                self.needs_load_flashcards = true;
+                ctx.request_full_redraw();
+                Transition::None
+            }
+            ActionEvent::Press(Action::NextJump) | ActionEvent::Repeat(Action::NextJump) => {
+                let count = self.flashcards_screen.topic_count.max(1);
+                self.flashcards_topic_index = (self.flashcards_topic_index + 1) % count;
+                self.flashcards_card_index = 0;
+                self.flashcards_show_back = false;
+                self.needs_load_flashcards = true;
+                ctx.request_full_redraw();
+                Transition::None
+            }
+            ActionEvent::Press(Action::PrevJump) | ActionEvent::Repeat(Action::PrevJump) => {
+                let count = self.flashcards_screen.topic_count.max(1);
+                self.flashcards_topic_index = if self.flashcards_topic_index == 0 {
+                    count.saturating_sub(1)
+                } else {
+                    self.flashcards_topic_index.saturating_sub(1)
+                };
+                self.flashcards_card_index = 0;
+                self.flashcards_show_back = false;
+                self.needs_load_flashcards = true;
+                ctx.request_full_redraw();
+                Transition::None
+            }
+            ActionEvent::Press(Action::Select) => {
+                self.flashcards_show_back = !self.flashcards_show_back;
+                self.needs_load_flashcards = true;
+                ctx.request_full_redraw();
+                Transition::None
+            }
             _ => Transition::None,
         }
     }
@@ -3750,11 +4133,11 @@ impl HomeApp {
     const fn category_detail(idx: usize) -> &'static str {
         match idx {
             0 => "Connect & diagnose",
-            1 => "Daily utilities",
+            1 => "Calendar, study & events",
             2 => "Puzzles & board games",
             3 => "Books & bookmarks",
             4 => "Device & settings",
-            5 => "Files & helpers",
+            5 => "Apps & helpers",
             _ => "",
         }
     }
@@ -3762,7 +4145,7 @@ impl HomeApp {
     const fn category_item_count(category: usize) -> usize {
         match category {
             0 => 3,
-            1 => 4,
+            1 => 2,
             2 => 7,
             3 => 3,
             4 => 4,
@@ -3777,10 +4160,8 @@ impl HomeApp {
             (0, 0) => "Wi-Fi Networks",
             (0, 1) => "Wi-Fi Transfer",
             (0, 2) => "Network Status",
-            (1, 0) => "Daily Mantra",
-            (1, 1) => "Calendar",
-            (1, 2) => "Panchang",
-            (1, 3) => "Lua Calendar",
+            (1, 0) => "Calendar",
+            (1, 1) => "Flashcards",
             (2, 0) => "Sudoku",
             (2, 1) => "Minesweeper",
             (2, 2) => "FreeCell",
@@ -3796,10 +4177,11 @@ impl HomeApp {
             (4, 2) => "Sleep Image",
             (4, 3) => "Device Info",
             (5, 0) => "File Browser",
-            (5, 1) => "Lua Daily Mantra",
-            (5, 2) => "QR Generator",
+            (5, 1) => "Daily Mantra",
+            (5, 2) => "Panchang",
             (5, 3) => "Dictionary",
             (5, 4) => "Unit Converter",
+            (5, 5) => "Daily Gita Quote",
             _ => "",
         }
     }
@@ -3809,10 +4191,8 @@ impl HomeApp {
             (0, 0) => "Scan SSID + password",
             (0, 1) => "Transfer + time sync",
             (0, 2) => "Wi-Fi, SD and runtime",
-            (1, 0) => "Uses Date & Time",
-            (1, 1) => "Offline monthly view",
-            (1, 2) => "Lua + cached Panchang",
-            (1, 3) => "Run SD Lua calendar",
+            (1, 0) => "Month grid + SD events",
+            (1, 1) => "SD topics + cards",
             (2, 0) => "Grid puzzle",
             (2, 1) => "Mine puzzle",
             (2, 2) => "Card puzzle",
@@ -3828,10 +4208,11 @@ impl HomeApp {
             (4, 2) => "Sleep image options",
             (4, 3) => "Device and runtime",
             (5, 0) => "Open file library",
-            (5, 1) => "Run SD Lua proof app",
-            (5, 2) => "Offline QR helper",
+            (5, 1) => "Daily SD Lua mantra",
+            (5, 2) => "Cached Hindu calendar",
             (5, 3) => "Offline word lookup",
             (5, 4) => "Offline units helper",
+            (5, 5) => "Daily Gita quote",
             _ => "",
         }
     }
@@ -4290,6 +4671,119 @@ impl HomeApp {
         (year, month as u8)
     }
 
+    fn lua_app_content_top(&self) -> u16 {
+        crossink_internal::HEADER_RULE_Y + 16
+    }
+
+    fn lua_app_content_bottom(&self) -> u16 {
+        SCREEN_H.saturating_sub(BUTTON_BAR_H + 14)
+    }
+
+    fn draw_wrapped_lua_line(
+        &self,
+        strip: &mut StripBuffer,
+        text: &str,
+        font: &'static BitmapFont,
+        x: u16,
+        w: u16,
+        y: &mut u16,
+        bottom_y: u16,
+        line_gap: u16,
+        semibold: bool,
+    ) {
+        let text = text.trim();
+        if text.is_empty() || *y + font.line_height > bottom_y {
+            return;
+        }
+
+        let mut line = String::new();
+        for word in text.split_whitespace() {
+            let candidate_w = if line.is_empty() {
+                font.measure_str(word)
+            } else {
+                font.measure_str(line.as_str())
+                    .saturating_add(font.advance(' ') as u16)
+                    .saturating_add(font.measure_str(word))
+            };
+
+            if !line.is_empty() && candidate_w > w {
+                if *y + font.line_height > bottom_y {
+                    return;
+                }
+                let mut label =
+                    BitmapLabel::new(Region::new(x, *y, w, font.line_height), line.as_str(), font)
+                        .alignment(Alignment::CenterLeft);
+                label = if semibold {
+                    label.semibold()
+                } else {
+                    label.medium()
+                };
+                label.draw(strip).unwrap();
+                *y = (*y).saturating_add(font.line_height + line_gap);
+                line.clear();
+            }
+
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+
+        if !line.is_empty() && *y + font.line_height <= bottom_y {
+            let mut label =
+                BitmapLabel::new(Region::new(x, *y, w, font.line_height), line.as_str(), font)
+                    .alignment(Alignment::CenterLeft);
+            label = if semibold {
+                label.semibold()
+            } else {
+                label.medium()
+            };
+            label.draw(strip).unwrap();
+            *y = (*y).saturating_add(font.line_height + line_gap);
+        }
+    }
+
+    fn draw_lua_app_text_screen(
+        &self,
+        strip: &mut StripBuffer,
+        title: &str,
+        status: &str,
+        subtitle: &str,
+        line1: &str,
+        line2: &str,
+        line3: &str,
+        footer: &str,
+    ) {
+        self.draw_screen_header(strip, title, status);
+
+        let heading_font = fonts::ui_list_section_font_fixed();
+        let text_font = fonts::ui_list_font_fixed();
+        let x = crossink_internal::CONTENT_X;
+        let w = crossink_internal::CONTENT_W;
+        let mut y = self.lua_app_content_top();
+        let bottom_y = self.lua_app_content_bottom();
+
+        self.draw_wrapped_lua_line(
+            strip,
+            subtitle,
+            heading_font,
+            x,
+            w,
+            &mut y,
+            bottom_y,
+            8,
+            true,
+        );
+
+        for line in [line1, line2, line3] {
+            self.draw_wrapped_lua_line(strip, line, text_font, x, w, &mut y, bottom_y, 7, false);
+        }
+
+        if !footer.starts_with("Loaded from") && !footer.starts_with("Source:") {
+            self.draw_wrapped_lua_line(strip, footer, text_font, x, w, &mut y, bottom_y, 7, false);
+        }
+    }
+
     fn draw_daily_mantra(&self, strip: &mut StripBuffer) {
         let status = if !self.time_status_loaded {
             "Loading"
@@ -4379,57 +4873,16 @@ impl HomeApp {
     }
 
     fn draw_lua_daily_mantra(&self, strip: &mut StripBuffer) {
-        self.draw_screen_header(
+        self.draw_lua_app_text_screen(
             strip,
             self.lua_daily_mantra_screen.title(),
             self.lua_daily_mantra_status_label(),
-        );
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = CONTENT_TOP + 52;
-        let bottom_y = SCREEN_H.saturating_sub(BUTTON_BAR_H + 14);
-
-        if !self.lua_daily_mantra_screen.subtitle().is_empty() {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                self.lua_daily_mantra_screen.subtitle(),
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-        }
-
-        for line in [
+            self.lua_daily_mantra_screen.subtitle(),
             self.lua_daily_mantra_screen.line1(),
             self.lua_daily_mantra_screen.line2(),
             self.lua_daily_mantra_screen.line3(),
-        ] {
-            if line.is_empty() || y + meta_font.line_height > bottom_y {
-                continue;
-            }
-            BitmapLabel::new(Region::new(x, y, w, meta_font.line_height), line, meta_font)
-                .alignment(Alignment::CenterLeft)
-                .draw(strip)
-                .unwrap();
-            y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-        }
-
-        let footer = self.lua_daily_mantra_screen.footer();
-        if !footer.is_empty() && y + meta_font.line_height <= bottom_y {
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                footer,
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-        }
+            self.lua_daily_mantra_screen.footer(),
+        );
     }
 
     fn draw_lua_panchang(&self, strip: &mut StripBuffer) {
@@ -4438,53 +4891,17 @@ impl HomeApp {
         } else {
             self.lua_panchang_screen.source.label()
         };
-        self.draw_screen_header(strip, self.lua_panchang_screen.title(), status);
 
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = CONTENT_TOP + 52;
-        let bottom_y = SCREEN_H.saturating_sub(BUTTON_BAR_H + 14);
-
-        if !self.lua_panchang_screen.subtitle().is_empty() {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                self.lua_panchang_screen.subtitle(),
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-        }
-
-        for line in [
+        self.draw_lua_app_text_screen(
+            strip,
+            self.lua_panchang_screen.title(),
+            status,
+            self.lua_panchang_screen.subtitle(),
             self.lua_panchang_screen.line1(),
             self.lua_panchang_screen.line2(),
             self.lua_panchang_screen.line3(),
-        ] {
-            if line.is_empty() || y + meta_font.line_height > bottom_y {
-                continue;
-            }
-            BitmapLabel::new(Region::new(x, y, w, meta_font.line_height), line, meta_font)
-                .alignment(Alignment::CenterLeft)
-                .draw(strip)
-                .unwrap();
-            y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-        }
-
-        let footer = self.lua_panchang_screen.footer();
-        if !footer.is_empty() && y + meta_font.line_height <= bottom_y {
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                footer,
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-        }
+            self.lua_panchang_screen.footer(),
+        );
     }
 
     fn draw_lua_calendar(&self, strip: &mut StripBuffer) {
@@ -5905,6 +6322,32 @@ impl HomeApp {
         .unwrap();
     }
 
+    fn draw_lua_flashcards(&self, strip: &mut StripBuffer) {
+        if self.flashcards_screen.is_image_card() && self.flashcards_image_ready {
+            strip.blit_1bpp(
+                self.flashcards_image_buf.as_slice(),
+                FLASHCARDS_X4B_HEADER_LEN,
+                FLASHCARDS_X4B_W,
+                FLASHCARDS_X4B_H,
+                FLASHCARDS_X4B_STRIDE,
+                0,
+                0,
+                true,
+            );
+            return;
+        }
+        self.draw_lua_app_text_screen(
+            strip,
+            self.flashcards_screen.title(),
+            self.flashcards_screen.source.label(),
+            self.flashcards_screen.topic(),
+            self.flashcards_screen.line1(),
+            self.flashcards_screen.line2(),
+            self.flashcards_screen.line3(),
+            self.flashcards_screen.footer(),
+        );
+    }
+
     fn draw_lua_tool_stub(&self, strip: &mut StripBuffer) {
         if self.lua_tool_index == 0 {
             self.draw_dictionary_tool(strip);
@@ -5916,63 +6359,16 @@ impl HomeApp {
             return;
         }
 
-        self.draw_screen_header(
+        self.draw_lua_app_text_screen(
             strip,
             self.lua_tool_screen.title(),
             self.lua_tool_screen.source.label(),
-        );
-        let text_font = self.ui_fonts.body;
-        let meta_font = self.ui_fonts.body;
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 24;
-        let gap = text_font.line_height + 10;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, text_font.line_height),
+            "",
             self.lua_tool_screen.line1(),
-            text_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += gap;
-        BitmapLabel::new(
-            Region::new(x, y, w, text_font.line_height),
             self.lua_tool_screen.line2(),
-            text_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += gap;
-        BitmapLabel::new(
-            Region::new(x, y, w, text_font.line_height),
             self.lua_tool_screen.line3(),
-            text_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += gap;
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
             self.lua_tool_screen.footer(),
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-
-        let marker_y = SCREEN_H.saturating_sub(BUTTON_BAR_H + meta_font.line_height + 10);
-        BitmapLabel::new(
-            Region::new(x, marker_y, w, meta_font.line_height),
-            tool_stub_script::LUA_TOOLS_DICTIONARY_UNIT_CONVERTER_STUB_PACK_MARKER,
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        );
     }
 
     fn draw_lua_game_stub(&self, strip: &mut StripBuffer) {
