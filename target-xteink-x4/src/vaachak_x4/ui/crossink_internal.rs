@@ -25,7 +25,7 @@ pub const CROSSINK_READER_UNIFIED_TABS_MARKER: &str = "crossink-reader-unified-t
 pub const HEADER_Y: u16 = 4;
 pub const HEADER_H: u16 = 58;
 pub const HEADER_TITLE_X: u16 = 24;
-pub const HEADER_STATUS_W: u16 = 132;
+pub const HEADER_STATUS_W: u16 = 150;
 pub const HEADER_RULE_Y: u16 = HEADER_Y + HEADER_H - 1;
 
 pub const TAB_Y: u16 = HEADER_Y + HEADER_H;
@@ -36,11 +36,11 @@ pub const CONTENT_X: u16 = 24;
 pub const CONTENT_W: u16 = SCREEN_W - CONTENT_X * 2;
 pub const LIST_TOP_WITH_TABS: u16 = TAB_Y + TAB_H + 14;
 pub const LIST_TOP_NO_TABS: u16 = HEADER_Y + HEADER_H + 16;
-pub const ROW_H: u16 = 42;
-pub const ROW_STRIDE: u16 = 42;
-pub const VALUE_W: u16 = 136;
+pub const ROW_H: u16 = 50;
+pub const ROW_STRIDE: u16 = 50;
+pub const VALUE_W: u16 = 152;
 pub const VALUE_PAD: u16 = 8;
-pub const SELECTED_VALUE_PILL_W: u16 = 116;
+pub const SELECTED_VALUE_PILL_W: u16 = 132;
 pub const FOOTER_RESERVED_H: u16 = 44;
 pub const CONTENT_BOTTOM: u16 = SCREEN_H - FOOTER_RESERVED_H - 8;
 
@@ -49,8 +49,8 @@ pub const CONTENT_BOTTOM: u16 = SCREEN_H - FOOTER_RESERVED_H - 8;
 // tab strip, but lets Files and Bookmarks fill the area down to the footer.
 // Medium reader-list text uses a taller row stride for legibility.
 pub const READER_LIST_TOP_WITH_TABS: u16 = TAB_Y + TAB_H + 6;
-pub const READER_ROW_H: u16 = 27;
-pub const READER_ROW_STRIDE: u16 = 27;
+pub const READER_ROW_H: u16 = 34;
+pub const READER_ROW_STRIDE: u16 = 34;
 pub const READER_CONTENT_BOTTOM: u16 = SCREEN_H - 28;
 
 pub const READER_TABS: [&str; 4] = ["Recent", "Books", "Files", "Bookmarks"];

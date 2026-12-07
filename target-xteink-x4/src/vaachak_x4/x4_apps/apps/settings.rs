@@ -24,7 +24,7 @@ use crate::vaachak_x4::x4_kernel::kernel::config::{
     self, ReaderPreferences, SystemSettings, WifiConfig, parse_settings_txt, write_settings_txt,
 };
 
-const ROW_H: u16 = 40;
+const ROW_H: u16 = 48;
 const ROW_GAP: u16 = 0;
 const ROW_STRIDE: u16 = ROW_H + ROW_GAP;
 const FIXED_INTERFACE_FONT_LABEL: &str = "Inter";

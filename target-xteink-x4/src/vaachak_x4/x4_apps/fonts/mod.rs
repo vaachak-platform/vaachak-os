@@ -203,16 +203,20 @@ fn inter_bold_body_font(idx: u8) -> &'static BitmapFont {
     )
 }
 
-pub const UI_BODY_SIZE_IDX: u8 = 1;
-pub const UI_HEADING_SIZE_IDX: u8 = 0;
-pub const UI_CHROME_SIZE_IDX: u8 = 0;
+// OS chrome sizes, one tier larger than the original CrossInk set so the
+// UI reads comfortably at arm's length on both the X4 and the Sticky:
+//   body 23 px, heading 27 px, chrome/footer 19 px, lists 28 px.
+// Row strides in ui::crossink_internal and ui::page_shell are sized for
+// these tiers.
+pub const UI_BODY_SIZE_IDX: u8 = 2;
+pub const UI_HEADING_SIZE_IDX: u8 = 1;
+pub const UI_CHROME_SIZE_IDX: u8 = 1;
 
-// CrossInk internal list pages use a slightly larger Inter tier than
-// compact chrome.  Settings, Tools, Games, and general internal list
-// surfaces use MEDIUM. Reader tab lists also use MEDIUM now; their
-// row stride is slightly taller so text remains footer-safe.
-pub const UI_LIST_SIZE_IDX: u8 = 2;
-pub const UI_READER_LIST_SIZE_IDX: u8 = 2;
+// CrossInk internal list pages use a larger Inter tier than compact
+// chrome. Settings, Tools, Games, general internal lists and the reader
+// tab lists use LARGE; their row strides keep the text footer-safe.
+pub const UI_LIST_SIZE_IDX: u8 = 3;
+pub const UI_READER_LIST_SIZE_IDX: u8 = 3;
 
 #[inline]
 pub fn ui_body_font_fixed() -> &'static BitmapFont {

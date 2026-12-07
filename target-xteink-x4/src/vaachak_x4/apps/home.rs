@@ -179,7 +179,7 @@ const DAILY_MANTRA_ENGLISH: [&str; 7] = [
 
 // bookmark list layout (matches Files app)
 // Group same-book bookmarks under one title to avoid row clipping.
-const BM_ROW_H: u16 = 52;
+const BM_ROW_H: u16 = 60;
 const BM_ROW_GAP: u16 = 4;
 const BM_ROW_STRIDE: u16 = BM_ROW_H + BM_ROW_GAP;
 const BM_TITLE_Y: u16 = CONTENT_TOP + TITLE_Y_OFFSET;
@@ -393,7 +393,7 @@ impl HomeApp {
             ui_fonts: uf,
             ui_font_size_idx: 0,
             ui_font_source: 0,
-            item_regions: compute_item_regions(fonts::heading_font(0).line_height),
+            item_regions: compute_item_regions(fonts::heading_font(1).line_height),
             item_count: HOME_CARD_COUNT,
             active_category: 0,
             return_target: ReturnTarget::Menu,
@@ -1969,12 +1969,12 @@ impl HomeApp {
 
     #[inline]
     fn header_font(&self) -> &'static BitmapFont {
-        fonts::heading_font(0)
+        fonts::heading_font(1)
     }
 
     #[inline]
     fn card_title_font(&self) -> &'static BitmapFont {
-        fonts::body_font(1)
+        fonts::body_font(2)
     }
 
     #[inline]

@@ -53,7 +53,7 @@ const BODY_W: u16 = SCREEN_W - BODY_X * 2;
 const FOOTER_Y: u16 = SCREEN_H - 124;
 
 const SETUP_ROW_TOP: u16 = CONTENT_TOP + 88;
-const SETUP_ROW_H: u16 = 46;
+const SETUP_ROW_H: u16 = 54;
 const SETUP_ROW_GAP: u16 = 10;
 const SETUP_ROW_COUNT: usize = 4;
 const ROW_PROFILE: usize = 0;
@@ -62,7 +62,7 @@ const ROW_PASSWORD: usize = 2;
 const ROW_DEFAULT: usize = 3;
 
 const LIST_TOP: u16 = CONTENT_TOP + 128;
-const LIST_ROW_H: u16 = 42;
+const LIST_ROW_H: u16 = 50;
 const LIST_VISIBLE_ROWS: usize = 5;
 
 const KEYBOARD_TOP: u16 = CONTENT_TOP + 172;
