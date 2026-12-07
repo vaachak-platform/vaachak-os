@@ -5,10 +5,10 @@
 /// This module is Vaachak-owned. It consolidates the display/input/storage
 /// metadata boundaries introduced in earlier extraction steps without moving physical
 /// hardware behavior out of the imported X4/X4 runtime yet.
-#[cfg(target_arch = "riscv32")]
+#[cfg(target_os = "none")]
 pub struct VaachakBoundaryContract;
 
-#[cfg(target_arch = "riscv32")]
+#[cfg(target_os = "none")]
 impl VaachakBoundaryContract {
     /// Validation marker.
     pub const BOUNDARY_CONTRACT_MARKER: &'static str = "x4-boundary-contract-ok";

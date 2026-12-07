@@ -107,12 +107,12 @@ impl VaachakStorageBoundary {
         },
     ];
 
-    #[cfg(target_arch = "riscv32")]
+    #[cfg(target_os = "none")]
     pub fn emit_boot_marker() {
         esp_println::println!("{}", Self::STORAGE_BOUNDARY_MARKER);
     }
 
-    #[cfg(not(target_arch = "riscv32"))]
+    #[cfg(not(target_os = "none"))]
     pub fn emit_boot_marker() {}
 
     pub const fn implementation_owner() -> &'static str {

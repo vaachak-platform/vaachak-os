@@ -2,8 +2,13 @@ fn main() {
     println!("cargo:rerun-if-env-changed=TARGET");
 
     let target = std::env::var("TARGET").unwrap_or_default();
-    if target == "riscv32imc-unknown-none-elf" {
+    // Xteink X4 (ESP32-C3) and reTerminal Sticky (ESP32-S3) firmware builds
+    // both link through esp-hal's linkall.x script.
+    if target == "riscv32imc-unknown-none-elf" || target == "xtensa-esp32s3-none-elf" {
         println!("cargo:rustc-link-arg=-Tlinkall.x");
+    }
+    if target == "xtensa-esp32s3-none-elf" {
+        println!("cargo:rustc-link-arg=-nostartfiles");
     }
 
     generate_bitmap_fonts();

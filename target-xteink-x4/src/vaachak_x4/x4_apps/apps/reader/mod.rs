@@ -47,13 +47,13 @@ use crate::vaachak_x4::x4_kernel::kernel::QuickAction;
 use crate::vaachak_x4::x4_kernel::kernel::bookmarks;
 use crate::vaachak_x4::x4_kernel::kernel::work_queue;
 use crate::vaachak_x4::x4_kernel::kernel::work_queue::DecodedImage;
-use vaachak_core::models::{reader_viewport::ReaderViewportModel, state::ReaderOrientationModel};
 use smol_epub::cache;
 use smol_epub::epub::{self, EpubMeta, EpubSpine, EpubToc, TocSource};
 use smol_epub::html_strip::{
     BOLD_OFF, BOLD_ON, HEADING_OFF, HEADING_ON, ITALIC_OFF, ITALIC_ON, MARKER,
 };
 use smol_epub::zip::{self, ZipIndex};
+use vaachak_core::models::{reader_viewport::ReaderViewportModel, state::ReaderOrientationModel};
 
 // chrome margin: used for header, status, progress bar, loading indicator.
 // this never changes; only the text content area responds to the reading theme.

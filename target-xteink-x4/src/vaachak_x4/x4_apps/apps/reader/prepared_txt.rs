@@ -823,7 +823,7 @@ fn read_u32(data: &[u8], off: usize) -> Result<u32, PreparedTxtError> {
     Ok(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
 }
 
-#[cfg(all(test, not(target_arch = "riscv32")))]
+#[cfg(all(test, not(target_os = "none")))]
 mod tests {
     use super::*;
 

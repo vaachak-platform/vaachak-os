@@ -541,9 +541,6 @@ impl super::Kernel {
         use embedded_graphics::pixelcolor::BinaryColor;
         use embedded_graphics::prelude::*;
         use embedded_graphics::text::Text;
-        use esp_hal::gpio::RtcPinWithResistors;
-        use esp_hal::rtc_cntl::Rtc;
-        use esp_hal::rtc_cntl::sleep::{RtcSleepConfig, RtcioWakeupSource, WakeupLevel};
 
         info!("{}: entering sleep...", reason);
 
@@ -569,30 +566,9 @@ impl super::Kernel {
 
         self.wait_for_power_button_release_before_sleep();
 
-        // safety: deep sleep never returns, the MCU resets on wake, so
-        // these stolen peripherals cannot alias with their original
-        // owners. LPWR is not used elsewhere; GPIO3 was previously
-        // cloned into InputHw but we are about to halt the CPU
-        let mut rtc = Rtc::new(unsafe { esp_hal::peripherals::LPWR::steal() });
-        let mut gpio3 = unsafe { esp_hal::peripherals::GPIO3::steal() };
-        let wakeup_pins: &mut [(&mut dyn RtcPinWithResistors, WakeupLevel)] =
-            &mut [(&mut gpio3, WakeupLevel::Low)];
-        let rtcio = RtcioWakeupSource::new(wakeup_pins);
-
-        // custom sleep config: keep RTC FAST memory powered for session
-        // persistence. this adds ~1-2µA to deep sleep current but enables
-        // instant wake restoration without SD card I/O.
-        let mut sleep_config = RtcSleepConfig::deep();
-        sleep_config.set_rtc_fastmem_pd_en(false); // keep RTC FAST powered
-
-        esp_println::println!("mcu: entering deep sleep (power button to wake, RTC FAST retained)");
-        rtc.sleep(&sleep_config, &[&rtcio]);
-
-        // deep sleep resets the MCU; backstop if sleep returns
-        #[allow(unreachable_code)]
-        loop {
-            core::hint::spin_loop();
-        }
+        // board-specific: wake source, pin holds, RTC FAST retention.
+        // never returns; wake is a full MCU reset
+        crate::vaachak_x4::x4_kernel::board::enter_deep_sleep();
     }
 
     async fn render_daily_sleep_bitmap(&mut self) -> bool {

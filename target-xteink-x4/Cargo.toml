@@ -6,16 +6,37 @@ license = { workspace = true }
 authors = { workspace = true }
 
 [features]
-default = []
+# Exactly one board feature must be enabled for a firmware build.
+#   Xteink X4 (ESP32-C3, riscv32imc-unknown-none-elf):  default
+#   Seeed reTerminal Sticky (ESP32-S3, xtensa-esp32s3-none-elf):
+#     --no-default-features --features board-sticky
+default = ["board-x4"]
+board-x4 = [
+    "esp-hal/esp32c3",
+    "esp-backtrace/esp32c3",
+    "esp-println/esp32c3",
+    "esp-bootloader-esp-idf/esp32c3",
+    "esp-rtos/esp32c3",
+    "esp-radio/esp32c3",
+]
+board-sticky = [
+    "esp-hal/esp32s3",
+    "esp-hal/psram",
+    "esp-backtrace/esp32s3",
+    "esp-println/esp32s3",
+    "esp-bootloader-esp-idf/esp32s3",
+    "esp-rtos/esp32s3",
+    "esp-radio/esp32s3",
+]
 lua-vm = ["dep:vaachak-lua-vm"]
 lua-runtime-probe = []
 
 [dependencies]
 vaachak-lua-vm = { path = "../support/vaachak-lua-vm", optional = true, default-features = false }
 
-[target.'cfg(all(target_arch = "riscv32", target_os = "none"))'.dependencies]
+[target.'cfg(target_os = "none")'.dependencies]
 log = "0.4.27"
-esp-rtos = { version = "0.2.0", features = ["embassy", "esp32c3", "esp-radio", "log-04"] }
+esp-rtos = { version = "0.2.0", features = ["embassy", "esp-radio", "log-04"] }
 embassy-executor = "0.9"
 static_cell = "2.1.1"
 esp-alloc = { version = "0.9.0", features = ["internal-heap-stats"] }
@@ -39,7 +60,7 @@ embedded-graphics-core = "0.4.1"
 critical-section = "1.2.0"
 embassy-net = { version = "0.8", features = ["dhcpv4", "dns", "medium-ethernet", "tcp", "udp"] }
 embedded-io-async = "0.7"
-esp-radio = { version = "0.17", default-features = false, features = ["esp32c3", "wifi", "log-04", "esp-alloc"] }
+esp-radio = { version = "0.17", default-features = false, features = ["wifi", "log-04", "esp-alloc"] }
 
 [build-dependencies]
 fontdue = "0.9"

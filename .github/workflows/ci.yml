@@ -51,3 +51,38 @@ jobs:
 
       - name: Build X4 release firmware
         run: cargo build -p target-xteink-x4 --release --target riscv32imc-unknown-none-elf
+
+  sticky:
+    name: Build reTerminal Sticky firmware
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Xtensa Rust toolchain
+        uses: esp-rs/xtensa-toolchain@v1
+        with:
+          default: false
+          buildtargets: esp32s3
+          ldproxy: false
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: sticky
+
+      - name: Build Sticky release firmware
+        env:
+          ESP_HAL_CONFIG_PSRAM_MODE: octal
+        run: >-
+          cargo +esp build -p target-xteink-x4 --release
+          --target xtensa-esp32s3-none-elf
+          --no-default-features --features board-sticky
+          -Zbuild-std=core,alloc
+
+      - name: Upload Sticky ELF
+        uses: actions/upload-artifact@v4
+        with:
+          name: vaachak-sticky-elf
+          path: target/xtensa-esp32s3-none-elf/release/target-xteink-x4
+          if-no-files-found: error

@@ -104,12 +104,12 @@ impl VaachakStoragePathHelpers {
 
     /// Validation marker. This is the only validation marker emitted by the
     /// Vaachak facade after previous development-development logging is quieted.
-    #[cfg(target_arch = "riscv32")]
+    #[cfg(target_os = "none")]
     pub fn emit_storage_path_helpers_marker() {
         esp_println::println!("{}", Self::STORAGE_PATH_HELPERS_MARKER);
     }
 
-    #[cfg(not(target_arch = "riscv32"))]
+    #[cfg(not(target_os = "none"))]
     pub fn emit_storage_path_helpers_marker() {}
 
     pub fn smoke_ok() -> bool {

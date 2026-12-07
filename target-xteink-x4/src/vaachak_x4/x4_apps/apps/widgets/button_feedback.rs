@@ -25,8 +25,20 @@ const FOOTER_X4_POSITIONS: [u16; FOOTER_TAB_COUNT] = [25, 130, 245, 350];
 
 pub const BUTTON_BAR_H: u16 = TAB_H + BOTTOM_INSET;
 
+// X4: the four bezel buttons under the screen.
+#[cfg(not(feature = "board-sticky"))]
 const FOOTER_BUTTONS: [Button; FOOTER_TAB_COUNT] =
     [Button::Back, Button::Confirm, Button::Left, Button::Right];
+
+// Sticky: Back (UP+DOWN chord), OK, UP (Prev), DOWN (Next); it has no
+// jump buttons, so the footer shows what its three buttons do.
+#[cfg(feature = "board-sticky")]
+const FOOTER_BUTTONS: [Button; FOOTER_TAB_COUNT] = [
+    Button::Back,
+    Button::Confirm,
+    Button::VolUp,
+    Button::VolDown,
+];
 
 fn footer_tab_region(index: usize) -> Region {
     let x = FOOTER_X4_POSITIONS

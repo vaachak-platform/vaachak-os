@@ -511,12 +511,12 @@ where
     }
 }
 
-#[cfg(target_arch = "riscv32")]
+#[cfg(target_os = "none")]
 pub struct X4X4ReadonlyStorageBackend<'a> {
     sd: &'a crate::vaachak_x4::x4_kernel::drivers::sdcard::SdStorage,
 }
 
-#[cfg(target_arch = "riscv32")]
+#[cfg(target_os = "none")]
 impl<'a> X4X4ReadonlyStorageBackend<'a> {
     pub const fn new(sd: &'a crate::vaachak_x4::x4_kernel::drivers::sdcard::SdStorage) -> Self {
         Self { sd }
@@ -527,7 +527,7 @@ impl<'a> X4X4ReadonlyStorageBackend<'a> {
     }
 }
 
-#[cfg(target_arch = "riscv32")]
+#[cfg(target_os = "none")]
 impl X4ReadonlyStorageBackend for X4X4ReadonlyStorageBackend<'_> {
     type Error = crate::vaachak_x4::x4_kernel::error::Error;
 
@@ -664,7 +664,7 @@ impl X4ReadonlyStorageBackend for X4X4ReadonlyStorageBackend<'_> {
     }
 }
 
-#[cfg(target_arch = "riscv32")]
+#[cfg(target_os = "none")]
 fn copy_x4_entries(
     raw: &[crate::vaachak_x4::x4_kernel::drivers::storage::DirEntry],
     out: &mut [X4ReadonlyDirectoryEntry],

@@ -241,7 +241,7 @@ impl VaachakSpiBusRuntimeContract {
         Self::report().contract_ok()
     }
 
-    #[cfg(target_arch = "riscv32")]
+    #[cfg(target_os = "none")]
     pub fn emit_boot_marker() {
         if Self::contract_ok() {
             esp_println::println!("{}", Self::SPI_BUS_RUNTIME_CONTRACT_MARKER);
@@ -250,7 +250,7 @@ impl VaachakSpiBusRuntimeContract {
         }
     }
 
-    #[cfg(not(target_arch = "riscv32"))]
+    #[cfg(not(target_os = "none"))]
     pub fn emit_boot_marker() {
         if Self::contract_ok() {
             println!("{}", Self::SPI_BUS_RUNTIME_CONTRACT_MARKER);

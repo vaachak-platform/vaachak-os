@@ -6,17 +6,17 @@
 /// behavior out of the imported X4/X4 runtime. This module makes the display
 /// contract explicit so a later implementation can extract one behavior at a time with
 /// checks around geometry, pins, rotation, RAM commands, and shared-bus rules.
-#[cfg(target_arch = "riscv32")]
+#[cfg(target_os = "none")]
 pub struct VaachakDisplayBoundary;
 
-#[cfg(target_arch = "riscv32")]
+#[cfg(target_os = "none")]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DisplayRuntimeOwner {
     /// The current working implementation remains the imported X4/X4 runtime.
     ImportedX4Runtime,
 }
 
-#[cfg(target_arch = "riscv32")]
+#[cfg(target_os = "none")]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct X4DisplayPins {
     pub epd_cs_gpio: u8,
@@ -28,7 +28,7 @@ pub struct X4DisplayPins {
     pub spi_miso_gpio: u8,
 }
 
-#[cfg(target_arch = "riscv32")]
+#[cfg(target_os = "none")]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct X4DisplayGeometry {
     pub native_width: u16,
@@ -39,7 +39,7 @@ pub struct X4DisplayGeometry {
     pub strip_rows: u16,
 }
 
-#[cfg(target_arch = "riscv32")]
+#[cfg(target_os = "none")]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Ssd1677RefreshContract {
     pub current_ram_command: u8,
@@ -49,7 +49,7 @@ pub struct Ssd1677RefreshContract {
     pub physical_refresh_moved_to_boundary: bool,
 }
 
-#[cfg(target_arch = "riscv32")]
+#[cfg(target_os = "none")]
 impl VaachakDisplayBoundary {
     pub const DISPLAY_BOUNDARY_MARKER: &'static str = "x4-display-boundary-ok";
     pub const BOUNDARY_SCAFFOLD_MARKER: &'static str = "x4-boundary-scaffold-ok";
@@ -174,7 +174,7 @@ impl VaachakDisplayBoundary {
     }
 }
 
-#[cfg(target_arch = "riscv32")]
+#[cfg(target_os = "none")]
 impl VaachakDisplayBoundary {
     /// Backward-compatible scaffold marker.
     ///

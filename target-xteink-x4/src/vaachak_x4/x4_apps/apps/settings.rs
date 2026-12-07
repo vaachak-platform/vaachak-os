@@ -888,10 +888,18 @@ impl SettingsApp {
                 let _ = write!(buf, "Vaachak");
             }
             SettingsRowKind::AboutDevice => {
-                let _ = write!(buf, "Xteink X4");
+                let _ = write!(
+                    buf,
+                    "{}",
+                    crate::vaachak_x4::x4_kernel::board::profile::DEVICE_NAME
+                );
             }
             SettingsRowKind::AboutBuild => {
-                let _ = write!(buf, "riscv32 release");
+                let _ = write!(
+                    buf,
+                    "{}",
+                    crate::vaachak_x4::x4_kernel::board::profile::BUILD_LABEL
+                );
             }
             SettingsRowKind::AboutStorage => {
                 let _ = write!(buf, "VAACHAK + TITLES.BIN");
