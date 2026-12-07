@@ -732,7 +732,8 @@ impl AppManager {
             self.quick_menu.draw(strip);
         }
 
-        self.bumps.draw(strip);
+        self.bumps
+            .draw_with_reader_quick_menu(strip, active == AppId::Reader && self.quick_menu.open);
     }
 
     pub fn propagate_fonts(&mut self) {
@@ -774,7 +775,8 @@ impl AppManager {
         );
         let chrome = fonts::chrome_font();
         self.reader.set_chrome_font(chrome);
-        self.quick_menu.set_chrome_font(chrome);
+        self.quick_menu
+            .set_chrome_font(fonts::ui_list_section_font_fixed());
         self.bumps.set_chrome_font(chrome);
     }
 

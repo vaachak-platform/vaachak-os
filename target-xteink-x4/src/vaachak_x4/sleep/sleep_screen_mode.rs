@@ -4,14 +4,13 @@ pub enum SleepScreenMode {
     Light,
     CustomImage,
     RecentBook,
-    DailyMantra,
     None,
 }
 
 impl SleepScreenMode {
     pub const fn is_image_backed(self) -> bool {
         match self {
-            Self::CustomImage | Self::RecentBook | Self::DailyMantra => true,
+            Self::CustomImage | Self::RecentBook => true,
             Self::Dark | Self::Light | Self::None => false,
         }
     }
@@ -22,7 +21,6 @@ impl SleepScreenMode {
             Self::Light => "Light",
             Self::CustomImage => "Custom image",
             Self::RecentBook => "Recent book",
-            Self::DailyMantra => "Daily mantra",
             Self::None => "None",
         }
     }
@@ -35,9 +33,9 @@ pub struct SleepScreenSettings {
 }
 
 impl SleepScreenSettings {
-    pub const fn daily_mantra_enabled() -> Self {
+    pub const fn default_static() -> Self {
         Self {
-            mode: SleepScreenMode::DailyMantra,
+            mode: SleepScreenMode::CustomImage,
             fallback_mode: SleepScreenMode::Light,
         }
     }
@@ -55,15 +53,15 @@ mod tests {
     use super::{SleepScreenMode, SleepScreenSettings};
 
     #[test]
-    fn daily_mantra_is_image_backed() {
-        assert!(SleepScreenMode::DailyMantra.is_image_backed());
+    fn custom_image_is_image_backed() {
+        assert!(SleepScreenMode::CustomImage.is_image_backed());
         assert!(!SleepScreenMode::Light.is_image_backed());
     }
 
     #[test]
-    fn daily_mantra_settings_fall_back_to_light_screen() {
-        let settings = SleepScreenSettings::daily_mantra_enabled();
-        assert_eq!(settings.mode, SleepScreenMode::DailyMantra);
+    fn static_settings_fall_back_to_light_screen() {
+        let settings = SleepScreenSettings::default_static();
+        assert_eq!(settings.mode, SleepScreenMode::CustomImage);
         assert_eq!(settings.fallback_mode, SleepScreenMode::Light);
     }
 }

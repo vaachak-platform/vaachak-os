@@ -168,7 +168,7 @@ impl<'k> KernelHandle<'k> {
 
     #[inline]
     pub fn read_app_data_start(&mut self, name: &str, buf: &mut [u8]) -> Result<(u32, usize)> {
-        storage::read_file_start_in_dir(&self.kernel.sd, storage::X4_DIR, name, buf)
+        storage::read_app_data_start(&self.kernel.sd, name, buf)
     }
 
     /// Reads the first chunk of `/VAACHAK/APPS/<app_id>/<name>` for the

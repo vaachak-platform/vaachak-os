@@ -1,14 +1,10 @@
-//! SD-loaded Lua tools stub contract for Vaachak OS.
+//! SD-loaded Lua tools stub contract for Vaachak.
 //!
 //! Physical folders remain uppercase 8.3-safe under `/VAACHAK/APPS`, while
 //! logical app ids remain descriptive snake_case in APP.TOM.
 
 pub const LUA_TOOLS_DICTIONARY_UNIT_CONVERTER_STUB_PACK_MARKER: &str =
     "vaachak-lua-tools-dictionary-unit-converter-stub-pack-ok";
-
-pub const LUA_DAILY_BHAGVAT_GEETA_QUOTE_MARKER: &str = "vaachak-lua-daily-bhagvat-geeta-quote-ok";
-
-pub const LUA_DAILY_BHAGVAT_GEETA_QUOTE_DATA_FILE: &str = "QUOTES.TXT";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LuaToolApp {
@@ -19,7 +15,7 @@ pub struct LuaToolApp {
     pub data_file: &'static str,
 }
 
-pub const LUA_TOOL_APPS: [LuaToolApp; 3] = [
+pub const LUA_TOOL_APPS: [LuaToolApp; 2] = [
     LuaToolApp {
         folder: "DICT",
         logical_id: "dictionary",
@@ -33,13 +29,6 @@ pub const LUA_TOOL_APPS: [LuaToolApp; 3] = [
         display_name: "Unit Converter",
         detail: "Offline units helper stub",
         data_file: "UNITS.TXT",
-    },
-    LuaToolApp {
-        folder: "BGQUOTE",
-        logical_id: "daily_bhagvat_geeta_quote",
-        display_name: "Daily Bhagvat Geeta Quote",
-        detail: "Daily quote selected by Date & Time",
-        data_file: LUA_DAILY_BHAGVAT_GEETA_QUOTE_DATA_FILE,
     },
 ];
 
@@ -407,7 +396,7 @@ mod tests {
     #[test]
     fn selects_geeta_quote_by_day_index() {
         let manifest = "id = \"daily_bhagvat_geeta_quote\"";
-        let script = "display_title = \"Daily Bhagvat Geeta Quote\"";
+        let script = "display_title = \"Example Quote\"";
         let quotes = "1|2.47|First quote\n2|4.7|Second quote";
         let screen = build_daily_bhagvat_geeta_quote_runtime(
             2,

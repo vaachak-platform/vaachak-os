@@ -1,160 +1,268 @@
-# Vaachak OS User Guide
+# Vaachak User Guide
 
-## Build locally
+## Screenshots
 
-Install the Rust toolchain from `rust-toolchain.toml`, then run:
+See [`SCREENSHOTS.md`](SCREENSHOTS.md) for screen-by-screen references.
+
+## Build from source
 
 ```bash
+sudo apt update
+sudo apt install -y unzip build-essential pkg-config libudev-dev python3 python3-pip
+rustup target add riscv32imc-unknown-none-elf
+cargo install espflash --locked
 cargo fmt --all
-cargo check -p target-xteink-x4 --target riscv32imc-unknown-none-elf
 cargo build -p target-xteink-x4 --release --target riscv32imc-unknown-none-elf
+scripts/create_rustfirmware_bin.sh
+```
+
+The firmware file is:
+
+```text
+dist/vaachak-x4/rustfirmware.bin
 ```
 
 ## Flash over USB
 
-Normal development flashing:
+On Ubuntu the X4 usually appears as `/dev/ttyACM0`.
 
 ```bash
-scripts/flash_x4_vaachak_app0.sh /dev/cu.usbmodemXXXX
+ls /dev/ttyACM* 2>/dev/null || true
+scripts/flash_x4_release_bin.sh dist/vaachak-x4/rustfirmware.bin /dev/ttyACM0
 ```
 
-Recovery or first-time partition-table migration:
+For later app-only updates:
 
 ```bash
-scripts/flash_x4_standard_partition_table.sh /dev/cu.usbmodemXXXX
+scripts/flash_x4_vaachak_app0.sh /dev/ttyACM0
 ```
 
-Erase only OTA selector data to return boot selection to `app0`:
+## First boot
 
-```bash
-scripts/erase_x4_otadata_select_app0.sh /dev/cu.usbmodemXXXX
-```
-
-## Build a GitHub-style install artifact locally
-
-```bash
-cargo install espflash --locked
-scripts/build_x4_firmware_artifacts.sh dist/x4
-```
-
-Install the generated full image on a new X4:
-
-```bash
-espflash write-bin --chip esp32c3 --port /dev/cu.usbmodemXXXX 0 dist/x4/vaachak-os-x4-full.bin
-```
-
-## Prepare an SD card
-
-Start with the example layout:
-
-```bash
-rsync -a examples/sd-card/ /Volumes/X4SD/
-```
-
-Optional Lua apps are under:
+Vaachak creates this SD-card layout automatically:
 
 ```text
-/Volumes/X4SD/VAACHAK/APPS
+/VAACHAK
+/VAACHAK/APPS
+/VAACHAK/FONTS
+/VAACHAK/SLEEP
+/VAACHAK/CACHE
+/VAACHAK/STATE
+/VAACHAK/SETTINGS.TXT
+/VAACHAK/TIME.TXT
 ```
 
-Recommended app folders:
+Provisioning seeds missing default files only. Existing user files are preserved.
 
-```text
-CALENDAR
-DICT
-MANTRA
-PANCHANG
-BGQUOTE
-```
+## Reader loading and cache progress
 
-## Dictionary data
+When opening EPUB books, Vaachak shows loading and cache progress such as `Cache 1/33` while the current chapter is prepared. The reader yields between bounded work units so Back can leave the reader during a long open or resume.
 
-Build the dictionary SD pack from a source `dictionary.json`:
+## Read Devanagari and Gujarati EPUB books
+
+Indic shaping is prepared on a computer so the X4 can render Hindi, Sanskrit, Vedic-mark, and Gujarati text without running a large shaping engine on-device. Generate a cache with local static Noto TTF faces, using the exact filename shown by the X4 file browser as `--device-path`:
 
 ```bash
-python3 tools/build_dictionary_sd_pack.py dictionary.json /Volumes/X4SD/VAACHAK/APPS/DICT
-python3 tools/check_dictionary_sd_layout.py /Volumes/X4SD/VAACHAK/APPS/DICT
+python3 tools/font_prepare/prepare_book.py epub \
+  --book /path/to/BOOK.EPUB \
+  --device-path GARUDPUR.EPU \
+  --fonts-dir /path/to/noto-font-folder \
+  --out /tmp/FCACHE
 ```
 
-The firmware uses `INDEX.TXT` to resolve prefix shards from `DATA/*.JSN`.
-
-## Calendar events
-
-The combined Calendar screen uses a native month grid plus event files from:
+Copy the generated book directory to:
 
 ```text
-/VAACHAK/APPS/CALENDAR/EVENTS.TXT
-/VAACHAK/APPS/CALENDAR/US2026.TXT
-/VAACHAK/APPS/CALENDAR/HINDU26.TXT
+/FCACHE/<BOOKID>/
 ```
 
-Copy or edit the sample files under `examples/sd-card/VAACHAK/APPS/CALENDAR` when present.
+Keep the original book at the exact `--device-path`. New caches use page-local 8.3-safe assets (`P00000.VRN`, `L00000.VFN`, `D00000.VFN`, and optional `G00000.VFN`). Gujarati font assets are generated only for pages that use Gujarati glyphs. Host pagination also starts a new page before a shaped cluster would exceed a firmware-safe page budget, so dense Sanskrit or Gujarati pages do not overflow the device loader.
 
-## Daily Mantra and Panchang
+## Wi-Fi Transfer
 
-Daily Mantra and Panchang read SD app data and use the device Date & Time cache where relevant. Missing or invalid data files remain visible as user-facing errors.
+Use Wi-Fi Transfer to copy files into `/VAACHAK` without removing the SD card. Keep folder and file names uppercase and 8.3-safe when possible.
 
-Daily mantra sleep-image assets can be prepared with:
+## Add Lua apps
+
+Create a folder under `/VAACHAK/APPS`:
+
+```text
+/VAACHAK/APPS/MYAPP
+/VAACHAK/APPS/MYAPP/APP.TOM
+/VAACHAK/APPS/MYAPP/MAIN.LUA
+```
+
+Example `APP.TOM`:
+
+```toml
+id = "myapp"
+name = "My App"
+category = "Tools"
+type = "activity"
+version = "0.1.0"
+entry = "MAIN.LUA"
+capabilities = ["display", "input", "storage"]
+```
+
+Example `MAIN.LUA`:
+
+```lua
+display_title = "My App"
+display_line1 = "Hello from Vaachak Lua."
+display_line2 = "Edit MAIN.LUA to customize this app."
+display_footer = "Back: Home"
+```
+
+Reboot or reopen the app catalog after copying a new app.
+
+## Add custom fonts
+
+Copy VFN files into:
+
+```text
+/VAACHAK/FONTS
+```
+
+Update:
+
+```text
+/VAACHAK/FONTS/MANIFEST.TXT
+```
+
+Example manifest rows:
+
+```text
+INTER14|Inter UI 14|ui|INTER14.VFN
+LEXEND18|Lexend 18|book|LEXEND18.VFN
+```
+
+Use Settings to select SD font source where supported. Keep VFN file names 8.3-safe.
+
+## Add dictionary data
+
+Build dictionary shards on your computer:
 
 ```bash
-scripts/prepare_daily_mantra_sd_assets.sh /Volumes/X4SD
-scripts/activate_daily_mantra_sleep_image.sh /Volumes/X4SD
+python3 tools/build_dictionary_sd_pack.py dictionary.json out-dict
+python3 tools/check_dictionary_sd_layout.py out-dict
 ```
 
-Sleep image mode helpers:
+Copy the generated files to:
+
+```text
+/VAACHAK/APPS/DICT
+```
+
+Required layout:
+
+```text
+/VAACHAK/APPS/DICT/INDEX.TXT
+/VAACHAK/APPS/DICT/DICT.JSN
+/VAACHAK/APPS/DICT/DATA/A.JSN
+/VAACHAK/APPS/DICT/DATA/B.JSN
+...
+```
+
+If dictionary lookup reports an empty shard, check that the matching `DATA/*.JSN` file is present and non-empty.
+
+## Add flashcard topics
+
+Flashcards are topic-based. The topic list is stored at:
+
+```text
+/VAACHAK/APPS/FLASHCRD/TOPICS/INDEX.TXT
+```
+
+Rows use:
+
+```text
+FOLDER|Display Name|TEXT
+FOLDER|Display Name|IMAGE
+```
+
+Text topic example:
+
+```text
+/VAACHAK/APPS/FLASHCRD/TOPICS/BASICS/CARDS.TXT
+```
+
+`CARDS.TXT`:
+
+```text
+Q: Vaachak target?
+A: Xteink X4
+---
+Q: SD app root?
+A: /VAACHAK/APPS
+```
+
+Image topic example:
+
+```text
+/VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/CARDS.TXT
+/VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/IMG/IMG01F.X4B
+/VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/IMG/IMG01B.X4B
+```
+
+Convert images on your computer:
 
 ```bash
-scripts/write_sleep_image_mode.sh /Volumes/X4SD daily
-scripts/verify_sleep_image_mode.sh /Volumes/X4SD
-scripts/write_sleep_image_cache_hint.sh /Volumes/X4SD
-scripts/clear_sleep_image_cache_hint.sh /Volumes/X4SD
+python3 tools/convert_flashcard_images.py input-images out-images
 ```
 
-## On-device UI
+Copy the generated `.X4B` files into the topic `IMG` folder.
 
-Home remains a category dashboard. Internal screens use CrossInk-style chrome.
-
-Reader tabs:
+Controls:
 
 ```text
-Recent | Books | Files | Bookmarks
+Topic list: Up/Down or Left/Right moves; OK opens; Back exits.
+Inside topic: Up/Down or Left/Right changes card; OK flips; Back returns to topics.
 ```
 
-Network tabs:
+## Add sleep images
+
+Copy images to:
 
 ```text
-Wi-Fi | Transfer | Time | Status
+/VAACHAK/SLEEP
 ```
 
-Settings tabs:
+Valid file names:
 
 ```text
-Display | Reader | Controls | System
+SLEEP.BMP
+SLEEP00.BMP
+SLEEP01.BMP
+...
+SLEEP32.BMP
 ```
 
-Footer labels are screen-specific and reserve safe space so reader text and game boards do not overlap the button-hint area.
-
-### Daily Bhagvat Geeta Quote
-
-Copy the sample app folder to the SD card:
+Required image format:
 
 ```text
-/VAACHAK/APPS/BGQUOTE/APP.TOM
-/VAACHAK/APPS/BGQUOTE/MAIN.LUA
-/VAACHAK/APPS/BGQUOTE/QUOTES.TXT
+800 × 480
+1-bit monochrome
+uncompressed BMP
 ```
 
-The app uses the cached/synced Date & Time value to select a different quote each day.
-Rows use `ordinal|reference|quote`.
+Convert images on your computer:
 
-## Daily Bhagvat Geeta Quote
+```bash
+python3 tools/convert_sleep_images.py input-images out-sleep
+```
 
-Marker: `daily-bhagvat-geeta-quote`
+Then copy generated BMP files into `/VAACHAK/SLEEP`. Vaachak always selects randomly from that folder. No settings change is required.
 
-Place the SD Lua app under `/VAACHAK/APPS/BGQUOTE`.  The app reads `QUOTES.TXT` and displays one quote per day using the cached Date & Time value.  Long quote and reference lines wrap to the available screen width and stay clear of the header and footer.
+## Manual SD-card starter pack
 
-## Daily Mantra and Panchang Placement
+The repository contains an example SD card tree under:
 
-Marker: `daily-mantra-single-lua-entry`
+```text
+examples/sd-card/VAACHAK
+```
 
-Daily Mantra is available from Tools as a single SD-backed Lua app.  Panchang is also available from Tools.  Productivity contains Calendar, including the native month grid and SD-loaded events.
+The release output also includes sleep images under:
+
+```text
+dist/vaachak-x4/sd-card/VAACHAK/SLEEP
+```

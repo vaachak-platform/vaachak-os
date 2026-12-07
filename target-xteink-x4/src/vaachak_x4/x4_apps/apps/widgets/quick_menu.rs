@@ -1,7 +1,6 @@
 use embedded_graphics::{pixelcolor::BinaryColor, prelude::*, primitives::PrimitiveStyle};
 
 use crate::vaachak_x4::x4_apps::fonts::bitmap::BitmapFont;
-use crate::vaachak_x4::x4_apps::fonts::font_data;
 use crate::vaachak_x4::x4_apps::ui::stack_fmt::StackFmt;
 use crate::vaachak_x4::x4_apps::ui::{Alignment, Region, wrap_next, wrap_prev};
 use crate::vaachak_x4::x4_kernel::board::SCREEN_W;
@@ -11,6 +10,7 @@ pub use crate::vaachak_x4::x4_kernel::kernel::app::{
     MAX_APP_ACTIONS, QuickAction, QuickActionKind,
 };
 
+use super::bitmap_label::{BitmapLabel, BitmapTextWeight};
 use super::selectable_row::draw_selection_if_visible;
 
 const OVERLAY_W: u16 = 400;
@@ -297,7 +297,9 @@ impl QuickMenu {
             return;
         }
 
-        let font = self.font.unwrap_or(&font_data::REGULAR_BODY_SMALL);
+        let font = self
+            .font
+            .unwrap_or_else(crate::vaachak_x4::x4_apps::fonts::ui_list_font_fixed);
 
         let outer = self.overlay_region;
         if outer.intersects(strip.logical_window()) {
@@ -313,35 +315,45 @@ impl QuickMenu {
         for i in 0..self.count {
             let selected = i == self.selected;
             let row_region = Region::new(OVERLAY_X, self.item_y(i), OVERLAY_W, ITEM_H);
-            let fg = draw_selection_if_visible(strip, row_region, selected);
+            let _fg = draw_selection_if_visible(strip, row_region, selected);
 
             let label_region = self.item_label_region(i);
             let value_region = self.item_value_region(i);
 
             if label_region.intersects(strip.logical_window()) {
-                font.draw_aligned(
-                    strip,
-                    label_region,
-                    self.items[i].label,
-                    Alignment::CenterLeft,
-                    fg,
-                );
+                BitmapLabel::new(label_region, self.items[i].label, font)
+                    .alignment(Alignment::CenterLeft)
+                    .inverted(selected)
+                    .weight(BitmapTextWeight::SemiBold)
+                    .draw(strip)
+                    .unwrap();
             }
 
             if value_region.intersects(strip.logical_window()) {
                 self.format_value(i, &mut val_buf);
-                font.draw_aligned(strip, value_region, val_buf.as_str(), Alignment::Center, fg);
+                BitmapLabel::new(value_region, val_buf.as_str(), font)
+                    .alignment(Alignment::Center)
+                    .inverted(selected)
+                    .weight(BitmapTextWeight::SemiBold)
+                    .draw(strip)
+                    .unwrap();
             }
         }
 
         let help = match &self.items[self.selected].kind {
-            MenuItemKind::AppCycle { .. } => "Up/Down: move  Jump: adjust  Sel: cycle  Menu: close",
-            _ => "Up/Down: move  Sel: activate  Menu: close",
+            MenuItemKind::AppCycle { .. } => {
+                "Up/Down: move  Ch-/Ch+: adjust  OK: toggle  Back: close"
+            }
+            _ => "Up/Down: move  OK: activate  Back: close",
         };
 
         let help_region = self.help_region();
         if help_region.intersects(strip.logical_window()) {
-            font.draw_aligned(strip, help_region, help, Alignment::Center, BinaryColor::On);
+            BitmapLabel::new(help_region, help, font)
+                .alignment(Alignment::Center)
+                .weight(BitmapTextWeight::SemiBold)
+                .draw(strip)
+                .unwrap();
         }
     }
 }

@@ -2,7 +2,7 @@
 //
 // The active runtime already owns AppId::Settings.  This screen keeps the
 // existing loaded SystemSettings available to the app manager, while the reader-preference work
-// persists the safe Settings rows through the existing _X4/SETTINGS.TXT path.
+// persists Settings rows through /VAACHAK/SETTINGS.TXT.
 
 use core::fmt::Write as _;
 
@@ -54,25 +54,6 @@ const CONTENT_PAD_X: u16 = 20;
 const VALUE_W: u16 = 170;
 const VALUE_PAD: u16 = 8;
 const TAB_COUNT: u8 = DEFAULT_SETTINGS_TABS.len() as u8;
-const SLEEP_IMAGE_MODE_FILE: &str = "SLPMODE.TXT";
-const SLEEP_IMAGE_MODE_COUNT: u8 = 6;
-const SLEEP_IMAGE_MODE_VALUES: [&str; SLEEP_IMAGE_MODE_COUNT as usize] = [
-    "daily",
-    "fast-daily",
-    "static",
-    "cached",
-    "text",
-    "no-redraw",
-];
-const SLEEP_IMAGE_MODE_LABELS: [&str; SLEEP_IMAGE_MODE_COUNT as usize] = [
-    "Daily",
-    "Fast Daily",
-    "Static",
-    "Cached",
-    "Text",
-    "No Redraw",
-];
-
 const TITLE_CACHE_ACTION_NONE: u8 = 0;
 const TITLE_CACHE_ACTION_RELOAD: u8 = 1;
 const TITLE_CACHE_ACTION_REBUILD: u8 = 2;
@@ -108,7 +89,6 @@ enum SettingsRowKind {
     StorageRebuildCache,
     DeviceBattery,
     DeviceSleepTimeout,
-    DeviceSleepImageMode,
     DeviceButtonTest,
     AboutOs,
     AboutDevice,
@@ -122,22 +102,14 @@ struct SettingsRow {
     kind: SettingsRowKind,
 }
 
-const DISPLAY_ROWS: [SettingsRow; 8] = [
+const DISPLAY_ROWS: [SettingsRow; 6] = [
     SettingsRow {
-        label: "Sleep Screen",
-        kind: SettingsRowKind::DeviceSleepImageMode,
+        label: "Sleep Images",
+        kind: SettingsRowKind::StaticValue("/VAACHAK/SLEEP"),
     },
     SettingsRow {
-        label: "Sleep Screen Cover Mode",
-        kind: SettingsRowKind::StaticValue("Fit"),
-    },
-    SettingsRow {
-        label: "Sleep Screen Cover Filter",
-        kind: SettingsRowKind::StaticValue("None"),
-    },
-    SettingsRow {
-        label: "Hide Battery %",
-        kind: SettingsRowKind::StaticValue("Never"),
+        label: "Sleep Format",
+        kind: SettingsRowKind::StaticValue("800x480 1-bit BMP"),
     },
     SettingsRow {
         label: "Refresh Frequency",
@@ -285,7 +257,7 @@ const SYSTEM_ROWS: [SettingsRow; 12] = [
         kind: SettingsRowKind::Section("About"),
     },
     SettingsRow {
-        label: "VaachakOS",
+        label: "Vaachak",
         kind: SettingsRowKind::AboutOs,
     },
     SettingsRow {
@@ -332,7 +304,6 @@ pub struct SettingsApp {
     ui_font_source: u8,
     device_sleep_timeout: u8,
     device_battery_mv: u16,
-    sleep_image_mode: u8,
     title_cache_mode: u8,
     title_cache_status: u8,
     title_cache_action: u8,
@@ -364,7 +335,6 @@ impl SettingsApp {
             ui_font_source: 1,
             device_sleep_timeout: 1,
             device_battery_mv: 0,
-            sleep_image_mode: 0,
             title_cache_mode: 0,
             title_cache_status: TITLE_CACHE_STATUS_READY,
             title_cache_action: TITLE_CACHE_ACTION_NONE,
@@ -431,7 +401,6 @@ impl SettingsApp {
         }
 
         self.sync_local_from_system_settings();
-        self.load_sleep_image_mode(k);
         self.loaded = true;
     }
 
@@ -457,26 +426,6 @@ impl SettingsApp {
         let existing = Self::read_wifi_credentials_from_settings_file(k);
         if existing.has_credentials() && !existing.password().is_empty() {
             self.wifi = existing;
-        }
-    }
-
-    fn load_sleep_image_mode(&mut self, k: &mut KernelHandle<'_>) {
-        let mut buf = [0u8; 32];
-        self.sleep_image_mode = match k.read_file_start(SLEEP_IMAGE_MODE_FILE, &mut buf) {
-            Ok((_size, n)) if n > 0 => parse_sleep_image_mode(&buf[..n]),
-            _ => 0,
-        };
-    }
-
-    fn save_sleep_image_mode(&self, k: &mut KernelHandle<'_>) -> bool {
-        let mut buf = [0u8; 16];
-        let len = write_sleep_image_mode(self.sleep_image_mode, &mut buf);
-        match k.write_file(SLEEP_IMAGE_MODE_FILE, &buf[..len]) {
-            Ok(_) => true,
-            Err(e) => {
-                log::error!("settings: sleep image mode save failed: {}", e);
-                false
-            }
         }
     }
 
@@ -609,8 +558,7 @@ impl SettingsApp {
             }
         };
 
-        let sleep_mode_saved = self.save_sleep_image_mode(k);
-        settings_saved && sleep_mode_saved
+        settings_saved
     }
 
     fn active_rows(&self) -> &'static [SettingsRow] {
@@ -829,11 +777,6 @@ impl SettingsApp {
                 self.queue_title_cache_action(action);
                 true
             }
-            SettingsRowKind::DeviceSleepImageMode => {
-                self.sleep_image_mode =
-                    cycle_index(self.sleep_image_mode, SLEEP_IMAGE_MODE_COUNT, delta);
-                true
-            }
             _ => false,
         };
 
@@ -938,14 +881,11 @@ impl SettingsApp {
                     ["5 min", "10 min", "30 min", "Never"][self.device_sleep_timeout as usize]
                 );
             }
-            SettingsRowKind::DeviceSleepImageMode => {
-                let _ = write!(buf, "{}", sleep_image_mode_name(self.sleep_image_mode));
-            }
             SettingsRowKind::DeviceButtonTest => {
                 let _ = write!(buf, "Coming soon");
             }
             SettingsRowKind::AboutOs => {
-                let _ = write!(buf, "VaachakOS");
+                let _ = write!(buf, "Vaachak");
             }
             SettingsRowKind::AboutDevice => {
                 let _ = write!(buf, "Xteink X4");
@@ -954,7 +894,7 @@ impl SettingsApp {
                 let _ = write!(buf, "riscv32 release");
             }
             SettingsRowKind::AboutStorage => {
-                let _ = write!(buf, "_X4 + TITLES.BIN");
+                let _ = write!(buf, "VAACHAK + TITLES.BIN");
             }
         }
     }
@@ -1298,50 +1238,6 @@ fn title_cache_status_name(idx: u8) -> &'static str {
         .get(idx as usize)
         .copied()
         .unwrap_or("Run now")
-}
-
-fn sleep_image_mode_name(idx: u8) -> &'static str {
-    SLEEP_IMAGE_MODE_LABELS
-        .get(idx as usize)
-        .copied()
-        .unwrap_or("Daily")
-}
-
-fn sleep_image_mode_value(idx: u8) -> &'static str {
-    SLEEP_IMAGE_MODE_VALUES
-        .get(idx as usize)
-        .copied()
-        .unwrap_or("daily")
-}
-
-fn parse_sleep_image_mode(data: &[u8]) -> u8 {
-    let Ok(text) = core::str::from_utf8(data) else {
-        return 0;
-    };
-    let trimmed = text.trim();
-    for (idx, value) in SLEEP_IMAGE_MODE_VALUES.iter().enumerate() {
-        if trimmed.eq_ignore_ascii_case(value) {
-            return idx as u8;
-        }
-    }
-    if trimmed.eq_ignore_ascii_case("off") {
-        return 5;
-    }
-    0
-}
-
-fn write_sleep_image_mode(idx: u8, out: &mut [u8]) -> usize {
-    let value = sleep_image_mode_value(idx).as_bytes();
-    let mut pos = 0usize;
-    while pos < value.len() && pos < out.len() {
-        out[pos] = value[pos];
-        pos += 1;
-    }
-    if pos < out.len() {
-        out[pos] = b'\n';
-        pos += 1;
-    }
-    pos
 }
 
 fn cycle_index(value: u8, count: u8, delta: isize) -> u8 {

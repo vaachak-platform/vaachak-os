@@ -12,12 +12,12 @@ pub const STATE_DIR: &str = "state";
 pub const STATE_ROOT: &str = "/state";
 pub const BOOKMARK_INDEX_FILE: &str = "BMIDX.TXT";
 pub const FCACHE_ROOT: &str = "/FCACHE";
-pub const X4_ROOT: &str = "/_x4";
-pub const SETTINGS_PATH: &str = "/_x4/SETTINGS.TXT";
-pub const TITLE_CACHE_PATH: &str = "/_x4/TITLES.BIN";
+pub const X4_ROOT: &str = "/VAACHAK";
+pub const SETTINGS_PATH: &str = "/VAACHAK/SETTINGS.TXT";
+pub const TITLE_CACHE_PATH: &str = "/VAACHAK/TITLES.BIN";
 pub const SLEEP_ROOT: &str = "/sleep";
 pub const SLEEP_DAILY_ROOT: &str = "/sleep/daily";
-pub const SLEEP_MODE_PATH: &str = "/SLPMODE.TXT";
+pub const SLEEP_MODE_PATH: &str = "/VAACHAK/SLPMODE.TXT";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ReaderFileExtensionModel {
@@ -199,13 +199,17 @@ pub fn sleep_daily_image_path(file_name: &str) -> Option<StoragePathModel> {
 
 pub fn classify_storage_path(path: &str) -> StoragePathClassModel {
     let normalized = path.trim_start_matches('/');
-    if normalized.eq_ignore_ascii_case("_x4/SETTINGS.TXT") {
+    if normalized.eq_ignore_ascii_case("VAACHAK/SETTINGS.TXT")
+        || normalized.eq_ignore_ascii_case("_x4/SETTINGS.TXT")
+    {
         return StoragePathClassModel::Settings;
     }
     if normalized.eq_ignore_ascii_case("_x4/TITLES.BIN") {
         return StoragePathClassModel::TitleCache;
     }
-    if normalized.eq_ignore_ascii_case("SLPMODE.TXT") {
+    if normalized.eq_ignore_ascii_case("VAACHAK/SLPMODE.TXT")
+        || normalized.eq_ignore_ascii_case("SLPMODE.TXT")
+    {
         return StoragePathClassModel::SleepMode;
     }
     if normalized.eq_ignore_ascii_case("sleep") {
@@ -398,11 +402,11 @@ mod tests {
 
     #[test]
     fn title_cache_settings_and_sleep_paths_preserve_layout() {
-        assert_eq!(settings_path().as_str(), "/_x4/SETTINGS.TXT");
-        assert_eq!(title_cache_path().as_str(), "/_x4/TITLES.BIN");
+        assert_eq!(settings_path().as_str(), "/VAACHAK/SETTINGS.TXT");
+        assert_eq!(title_cache_path().as_str(), "/VAACHAK/TITLES.BIN");
         assert_eq!(sleep_root_path().as_str(), "/sleep");
         assert_eq!(sleep_daily_root_path().as_str(), "/sleep/daily");
-        assert_eq!(sleep_mode_path().as_str(), "/SLPMODE.TXT");
+        assert_eq!(sleep_mode_path().as_str(), "/VAACHAK/SLPMODE.TXT");
         assert_eq!(
             sleep_daily_image_path("monday.bmp").unwrap().as_str(),
             "/sleep/daily/monday.bmp"
@@ -414,7 +418,7 @@ mod tests {
         assert!(ReaderFileExtensionModel::from_path("book.epub").is_reader_book());
         assert!(ReaderFileExtensionModel::from_path("book.EPU").is_reader_book());
         assert_eq!(
-            ReaderFileExtensionModel::from_path("/_x4/TITLES.BIN"),
+            ReaderFileExtensionModel::from_path("/VAACHAK/TITLES.BIN"),
             ReaderFileExtensionModel::Bin
         );
         assert_eq!(

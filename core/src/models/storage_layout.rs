@@ -5,7 +5,7 @@ use super::BookId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StorageLayoutKind {
-    /// Long-term VaachakOS layout.
+    /// Long-term Vaachak layout.
     CanonicalVaachak,
     /// Proven X4-safe flat 8.3-style state files.
     X4CompatFlat83,

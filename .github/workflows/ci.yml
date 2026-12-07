@@ -8,7 +8,7 @@ on:
 
 jobs:
   validate:
-    name: Validate Vaachak OS
+    name: Validate Vaachak
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

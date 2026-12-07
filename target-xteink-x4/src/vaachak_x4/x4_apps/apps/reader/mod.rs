@@ -1,5 +1,6 @@
 const READER_STATUS_PREFIX: &str = "Read ";
 const READER_LOADING_LABEL: &str = "Reading";
+const RESTORE_SCAN_PAGES_PER_TICK: usize = 8;
 mod epubs;
 mod images;
 mod paging;
@@ -46,13 +47,13 @@ use crate::vaachak_x4::x4_kernel::kernel::QuickAction;
 use crate::vaachak_x4::x4_kernel::kernel::bookmarks;
 use crate::vaachak_x4::x4_kernel::kernel::work_queue;
 use crate::vaachak_x4::x4_kernel::kernel::work_queue::DecodedImage;
+use vaachak_core::models::{reader_viewport::ReaderViewportModel, state::ReaderOrientationModel};
 use smol_epub::cache;
 use smol_epub::epub::{self, EpubMeta, EpubSpine, EpubToc, TocSource};
 use smol_epub::html_strip::{
     BOLD_OFF, BOLD_ON, HEADING_OFF, HEADING_ON, ITALIC_OFF, ITALIC_ON, MARKER,
 };
 use smol_epub::zip::{self, ZipIndex};
-use vaachak_core::models::{reader_viewport::ReaderViewportModel, state::ReaderOrientationModel};
 
 // chrome margin: used for header, status, progress bar, loading indicator.
 // this never changes; only the text content area responds to the reading theme.
@@ -396,6 +397,7 @@ pub struct ReaderApp {
     pub(super) is_epub: bool,
     pub(super) goto_last_page: bool,
     pub(super) restore_offset: Option<u32>,
+    restore_scan_active: bool,
 
     pub(super) page_img: Option<DecodedImage>,
     pub(super) fullscreen_img: bool,
@@ -475,6 +477,7 @@ impl ReaderApp {
             is_epub: false,
             goto_last_page: false,
             restore_offset: None,
+            restore_scan_active: false,
 
             page_img: None,
             fullscreen_img: false,
@@ -917,7 +920,15 @@ impl ReaderApp {
 
     #[inline]
     pub fn byte_offset(&self) -> u32 {
-        if self.pg.page < self.pg.total_pages {
+        self.current_position_offset()
+    }
+
+    #[inline]
+    fn current_position_offset(&self) -> u32 {
+        if self.prepared_txt.is_active() {
+            return u32::try_from(self.pg.page).unwrap_or(u32::MAX);
+        }
+        if self.pg.page < self.pg.total_pages && self.pg.page < MAX_PAGES {
             self.pg.offsets[self.pg.page]
         } else {
             0
@@ -1751,10 +1762,10 @@ impl ReaderApp {
                 None
             };
             self.goto_last_page = false;
-            self.state = if self.is_epub {
-                State::NeedIndex
-            } else {
+            self.state = if self.prepared_txt.is_active() || !self.is_epub {
                 State::NeedPage
+            } else {
+                State::NeedIndex
             };
             ctx.mark_dirty(self.reader_page_region());
         }
@@ -1831,7 +1842,7 @@ impl ReaderApp {
         if self.state == State::Ready {
             bm.save(
                 &self.filename[..self.filename_len],
-                self.pg.offsets[self.pg.page],
+                self.current_position_offset(),
                 self.epub.chapter,
             );
         }
@@ -2212,8 +2223,38 @@ impl ReaderApp {
         self.epub.ch_cached.iter().filter(|cached| **cached).count()
     }
 
+    fn cache_progress_total(&self) -> usize {
+        let spine_len = self.epub.spine.len();
+        if spine_len > 0 {
+            spine_len
+        } else {
+            self.cached_chapter_count().max(1)
+        }
+    }
+
     fn set_cache_loading(&self, ctx: &mut AppContext) {
-        ctx.set_loading(self.reader_loading_region(), "Caching", 95);
+        let cached = self.cached_chapter_count();
+        let total = self.cache_progress_total();
+        let pct = if total > 0 {
+            ((cached.min(total) as u32 * 100) / total as u32) as u8
+        } else {
+            0
+        };
+        let mut msg = String::new();
+        let _ = write!(msg, "Cache {}/{}", cached.min(total), total);
+        ctx.set_loading(self.reader_loading_region(), msg.as_str(), pct);
+    }
+
+    fn set_restore_seek_loading(&self, ctx: &mut AppContext, target_off: u32) {
+        let mut msg = String::new();
+        let total = self.pg.total_pages.max(self.pg.page + 1).max(1);
+        let _ = write!(msg, "Seek {}/{}", self.pg.page + 1, total);
+        let pct = if self.file_size > 0 {
+            ((target_off.min(self.file_size) as u64 * 100) / self.file_size as u64).min(99) as u8
+        } else {
+            50
+        };
+        ctx.set_loading(self.reader_loading_region(), msg.as_str(), pct);
     }
 
     fn enter_error(&mut self, ctx: &mut AppContext, error: Error) {
@@ -2700,6 +2741,7 @@ impl App<AppId> for ReaderApp {
         self.show_position = false;
         self.defer_image_decode = true;
         self.goto_last_page = false;
+        self.restore_scan_active = false;
 
         self.apply_font_metrics();
         self.refresh_sd_font_selection(k);
@@ -2725,6 +2767,7 @@ impl App<AppId> for ReaderApp {
         self.pg.prefetch_page = NO_PREFETCH;
         self.pg.prefetch_len = 0;
         self.restore_offset = None;
+        self.restore_scan_active = false;
         self.show_position = false;
         self.prepared_txt.clear();
         self.clear_prepared_cache_error();
@@ -2908,49 +2951,53 @@ impl App<AppId> for ReaderApp {
                     }
                     self.rebuild_quick_actions();
                     self.state = State::NeedCache;
-                    ctx.set_loading(self.reader_loading_region(), "Caching", 55);
+                    self.set_cache_loading(ctx);
                 }
 
-                State::NeedCache => match self.epub.check_cache(k, &mut self.pg.buf) {
-                    Ok(true) => {
-                        self.state = State::NeedIndex;
-                        ctx.set_loading(self.reader_loading_region(), "Indexing", 75);
-                    }
-                    Ok(false) => {
-                        // cache the current chapter; async version yields
-                        // during deflate so the scheduler's select can
-                        // interrupt if the user presses back
-                        let ch = self.epub.chapter as usize;
-                        let (nb, nl) = self.name_copy();
-                        let epub_name = core::str::from_utf8(&nb[..nl]).unwrap_or("");
-                        match self.epub.cache_chapter_async(k, ch, epub_name).await {
-                            Ok(()) => {
-                                self.epub.chapters_cached = true;
-                                self.epub.cache_chapter = 0;
+                State::NeedCache => {
+                    self.set_cache_loading(ctx);
+                    match self.epub.check_cache(k, &mut self.pg.buf) {
+                        Ok(true) => {
+                            self.state = State::NeedIndex;
+                            ctx.set_loading(self.reader_loading_region(), "Indexing", 75);
+                        }
+                        Ok(false) => {
+                            // cache the current chapter; async version yields
+                            // during deflate so the scheduler's select can
+                            // interrupt if the user presses back
+                            let ch = self.epub.chapter as usize;
+                            let (nb, nl) = self.name_copy();
+                            let epub_name = core::str::from_utf8(&nb[..nl]).unwrap_or("");
+                            self.set_cache_loading(ctx);
+                            match self.epub.cache_chapter_async(k, ch, epub_name).await {
+                                Ok(()) => {
+                                    self.epub.chapters_cached = true;
+                                    self.epub.cache_chapter = 0;
 
-                                // eagerly dispatch nearby images to
-                                // the worker so they decode while the
-                                // user reads the first page
-                                if self.try_dispatch_nearby_image(k) {
-                                    self.epub.bg_cache = BgCacheState::WaitNearbyImage;
-                                } else {
-                                    self.epub.bg_cache = BgCacheState::CacheChapter;
+                                    // eagerly dispatch nearby images to
+                                    // the worker so they decode while the
+                                    // user reads the first page
+                                    if self.try_dispatch_nearby_image(k) {
+                                        self.epub.bg_cache = BgCacheState::WaitNearbyImage;
+                                    } else {
+                                        self.epub.bg_cache = BgCacheState::CacheChapter;
+                                    }
+
+                                    self.state = State::NeedIndex;
+                                    self.set_cache_loading(ctx);
                                 }
-
-                                self.state = State::NeedIndex;
-                                ctx.set_loading(self.reader_loading_region(), "Indexing", 75);
-                            }
-                            Err(e) => {
-                                log::info!("reader: cache ch{} failed: {}", ch, e);
-                                self.enter_error(ctx, e);
+                                Err(e) => {
+                                    log::info!("reader: cache ch{} failed: {}", ch, e);
+                                    self.enter_error(ctx, e);
+                                }
                             }
                         }
+                        Err(e) => {
+                            log::info!("reader: cache check failed: {}", e);
+                            self.enter_error(ctx, e);
+                        }
                     }
-                    Err(e) => {
-                        log::info!("reader: cache check failed: {}", e);
-                        self.enter_error(ctx, e);
-                    }
-                },
+                }
 
                 State::NeedIndex => {
                     // ensure the target chapter is cached before
@@ -2965,6 +3012,7 @@ impl App<AppId> for ReaderApp {
                         let ch = self.epub.chapter as usize;
                         let (nb, nl) = self.name_copy();
                         let epub_name = core::str::from_utf8(&nb[..nl]).unwrap_or("");
+                        self.set_cache_loading(ctx);
                         if let Err(e) = self.epub.cache_chapter_async(k, ch, epub_name).await {
                             self.enter_error(ctx, e);
                             break;
@@ -3030,8 +3078,13 @@ impl App<AppId> for ReaderApp {
                         }
                         break;
                     }
-                    if let Some(target_off) = self.restore_offset.take() {
-                        self.pg.page = 0;
+                    if let Some(target_off) = self.restore_offset {
+                        if !self.restore_scan_active {
+                            self.pg.page = 0;
+                            self.restore_scan_active = true;
+                        }
+                        let mut scanned = 0usize;
+                        let mut reached_target = false;
                         loop {
                             match self.load_and_prefetch(k) {
                                 Ok(()) => {}
@@ -3041,18 +3094,28 @@ impl App<AppId> for ReaderApp {
                                 }
                             }
                             if self.pg.page + 1 >= self.pg.total_pages {
+                                reached_target = true;
                                 break;
                             }
                             if self.pg.offsets[self.pg.page + 1] > target_off {
+                                reached_target = true;
                                 break;
                             }
                             self.pg.page += 1;
+                            scanned += 1;
+                            if scanned >= RESTORE_SCAN_PAGES_PER_TICK {
+                                break;
+                            }
                         }
-                        if self.state != State::Error {
+                        if self.state != State::Error && reached_target {
+                            self.restore_offset = None;
+                            self.restore_scan_active = false;
                             self.defer_image_decode = false;
                             self.state = State::Ready;
                             ctx.clear_loading();
                             ctx.mark_dirty(self.reader_page_region());
+                        } else if self.state != State::Error {
+                            self.set_restore_seek_loading(ctx, target_off);
                         }
                     } else {
                         match self.load_and_prefetch(k) {
@@ -3294,6 +3357,9 @@ impl App<AppId> for ReaderApp {
             ActionEvent::LongPress(Action::NextJump) => {
                 if self.state == State::Ready && self.pg.total_pages > 0 {
                     self.pg.page = self.pg.total_pages - 1;
+                    if self.prepared_txt.is_active() {
+                        self.state = State::NeedPage;
+                    }
                     ctx.mark_dirty(self.reader_page_region());
                 }
                 Transition::None
@@ -3303,6 +3369,9 @@ impl App<AppId> for ReaderApp {
             ActionEvent::LongPress(Action::PrevJump) => {
                 if self.state == State::Ready {
                     self.pg.page = 0;
+                    if self.prepared_txt.is_active() {
+                        self.state = State::NeedPage;
+                    }
                     ctx.mark_dirty(self.reader_page_region());
                 }
                 Transition::None

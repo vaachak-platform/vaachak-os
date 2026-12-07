@@ -1,197 +1,116 @@
-# Font Preparation Tool
+# Indic EPUB and TXT Font Preparation
 
-This tool prepares Vaachak Reader font caches for the X4.
+Vaachak X4 keeps complex-script shaping on the host. The firmware renders compact bitmap glyph assets and positioned glyph runs from `/FCACHE/<BOOKID>/`; it does not embed a full Indic shaping engine on the ESP32-C3.
 
-It supports:
+Use this tool for UTF-8 TXT and EPUB books containing Latin, Devanagari, Vedic marks, or Gujarati text.
 
-```text
-- TXT books
-- EPUB books
-- cache validation
-- exact SD upload instructions
-- generated artifact cleanup
-```
+## Production cache layout
 
-The output stays compatible with the current X4 Reader prepared cache layout:
+New caches use `cache_format=2` and deterministic FAT 8.3-safe page-local names:
 
 ```text
 /FCACHE/<BOOKID>/
   META.TXT
-  FONTS.IDX
-  PAGES.IDX
-  LAT18.VFN
-  DEV22.VFN
-  P000.VRN
+  P00000.VRN
+  L00000.VFN    # only when page 0 uses Latin glyphs
+  D00000.VFN    # only when page 0 uses Devanagari glyphs
+  G00000.VFN    # only when page 0 uses Gujarati glyphs
+  P00001.VRN
   ...
 ```
 
-## Required fonts
+Each page loads only its required font assets. This avoids retaining whole-book Devanagari or Gujarati glyph sets in the X4 heap. During host layout, the generator starts a new page before a shaped cluster would exceed the firmware-safe VRUN glyph-record, VRUN byte, or page-local VFN byte budget. It does not split a Devanagari or Gujarati shaping cluster merely to satisfy a cache limit. The firmware still accepts older `FONTS.IDX` + `PAGES.IDX` smoke caches for backward compatibility.
 
-Use Google Noto fonts:
+## Font prerequisites
 
-```text
-Latin:
-  NotoSans-Regular.ttf
-
-Devanagari:
-  NotoSansDevanagari-Regular.ttf
-```
-
-Example downloaded font layout:
+Use locally installed or downloaded **static** Google Noto TTF faces:
 
 ```text
-/Users/<you>/Downloads/Noto_Sans,Noto_Sans_Devanagari/
-  Noto_Sans/static/NotoSans-Regular.ttf
-  Noto_Sans_Devanagari/static/NotoSansDevanagari-Regular.ttf
+NotoSans-Regular.ttf
+NotoSansDevanagari-Regular.ttf
+NotoSansGujarati-Regular.ttf      # required only for Gujarati books
 ```
 
-You can either pass the two font files directly, or pass `--fonts-dir` and the tool will search recursively.
+Do not use files named like `NotoSans-VariableFont_wdth,wght.ttf`. The cache raster stage intentionally consumes one static TTF face per script so host preparation is deterministic. Font files are inputs on your computer. They are not committed into this repository.
 
-## Clean generated artifacts
+## Audit a book
 
-Run before committing:
+Audit script coverage without building a cache:
 
 ```bash
-python3 tools/font_prepare/prepare_book.py clean
+python3 tools/font_prepare/prepare_book.py audit \
+  --book /path/to/BOOK.EPUB
 ```
 
-This removes generated local build/cache artifacts such as:
+## Prepare a Devanagari EPUB
 
-```text
-tools/prepared_txt_real_vfnt/target
-tools/prepared_epub_smoke/__pycache__
-tools/font_prepare/__pycache__
-```
-
-## Prepare TXT
-
-One command:
-
-```bash
-python3 tools/font_prepare/prepare_book.py txt \
-  --book /path/to/BOOK.TXT \
-  --device-path BOOK.TXT \
-  --fonts-dir /Users/<you>/Downloads/Noto_Sans,Noto_Sans_Devanagari \
-  --out /tmp/FCACHE \
-  --clean
-```
-
-Or explicit font paths:
-
-```bash
-python3 tools/font_prepare/prepare_book.py txt \
-  --book /path/to/BOOK.TXT \
-  --device-path BOOK.TXT \
-  --latin-font /path/to/NotoSans-Regular.ttf \
-  --devanagari-font /path/to/NotoSansDevanagari-Regular.ttf \
-  --out /tmp/FCACHE
-```
-
-## Prepare EPUB
-
-One command:
+Use the exact 8.3 filename shown by the X4 browser as `--device-path`:
 
 ```bash
 python3 tools/font_prepare/prepare_book.py epub \
   --book /path/to/BOOK.EPUB \
-  --device-path BOOK.EPUB \
-  --fonts-dir /Users/<you>/Downloads/Noto_Sans,Noto_Sans_Devanagari \
+  --device-path GARUDPUR.EPU \
+  --fonts-dir /path/to/noto-font-folder \
   --out /tmp/FCACHE \
-  --keep-work
+  --clean
 ```
 
-If the X4 file browser shows a shortened filename, use that exact filename as `--device-path`.
+## Prepare a Gujarati EPUB
 
-Example:
+The same command detects Gujarati characters and requires `NotoSansGujarati-Regular.ttf` under `--fonts-dir`. An explicit path also works:
 
 ```bash
 python3 tools/font_prepare/prepare_book.py epub \
-  --book /tmp/MIXED_EPUB.EPUB \
-  --device-path MIXED_EP.EPU \
-  --fonts-dir /Users/<you>/Downloads/Noto_Sans,Noto_Sans_Devanagari \
+  --book /path/to/GUJARATI.EPUB \
+  --device-path RAMAYAN.EPU \
+  --latin-font /path/to/NotoSans-Regular.ttf \
+  --devanagari-font /path/to/NotoSansDevanagari-Regular.ttf \
+  --gujarati-font /path/to/NotoSansGujarati-Regular.ttf \
   --out /tmp/FCACHE
 ```
 
-## Validate cache
+## Prepare UTF-8 TXT
+
+```bash
+python3 tools/font_prepare/prepare_book.py txt \
+  --book /path/to/BOOK.TXT \
+  --device-path BOOK.TXT \
+  --fonts-dir /path/to/noto-font-folder \
+  --out /tmp/FCACHE
+```
+
+## Validate a generated cache
 
 ```bash
 python3 tools/font_prepare/prepare_book.py validate \
   --cache /tmp/FCACHE/<BOOKID> \
-  --device-path BOOK.EPUB
+  --device-path GARUDPUR.EPU
 ```
 
-The validator checks:
+The validator checks metadata, FAT 8.3 filenames, page limits, page-local font limits, VRUN font slots, and every referenced glyph.
 
-```text
-- META.TXT exists and is non-empty
-- FONTS.IDX exists and is non-empty
-- PAGES.IDX exists and is non-empty
-- LAT18.VFN exists
-- DEV22.VFN exists
-- P000.VRN exists
-- META.TXT source= matches the X4 device path
-```
+When caches are written directly to a FAT-formatted SD card on macOS, Finder or the filesystem may create AppleDouble `._*` files and `.DS_Store`. The preparation and validation commands remove these host-only metadata files automatically before inspecting the cache. They are not Reader assets.
 
-## SD upload using browser SD Manager
+## Troubleshoot generation failures
 
-After preparation, the tool prints exact upload instructions.
+The wrapper streams Cargo and generator output while retaining the same text for post-generation metadata parsing. If preparation fails, it preserves the extracted EPUB `BOOK.TXT` work directory and prints its path. A cache generator success is followed automatically by page-local cache validation.
 
-Generic workflow:
+## Copy to SD
 
-```text
-1. Open Wi-Fi Transfer on X4.
-2. Open http://x4.local/ or the shown IP address.
-3. At SD root, create/open: FCACHE
-4. Inside FCACHE, create/open: <BOOKID>
-5. Upload all files from local cache directory:
-   /tmp/FCACHE/<BOOKID>
-6. Open the book in Reader.
-```
-
-Expected Reader behavior:
-
-```text
-- Prepared cache opens from /FCACHE/<BOOKID>
-- Header shows prepared-cache mode
-- Latin and Devanagari render from VFNT/VRUN files
-- Normal EPUB/TXT parsing is bypassed when cache is valid
-```
-
-## Notes
-
-```text
-- Font shaping and rasterization stay host-side.
-- X4 only renders prepared glyph runs.
-- No network API is used.
-- Generated target directories must not be committed.
-```
-
-
-## Reader settings alignment
-
-The X4 Settings app now stores prepared-reader preferences in `_X4/SETTINGS.TXT`:
-
-```text
-prepared_font_profile=0   # 0=Compact, 1=Balanced, 2=Large
-prepared_fallback_policy=0 # 0=Visible, 1=Latin, 2=Reject
-```
-
-Meaning:
-
-```text
-Prepared profile:
-- Compact: smaller generated glyph sizes, more text per page
-- Balanced: default profile for mixed Latin + Devanagari
-- Large: larger generated glyph sizes for easier reading
-
-Fallback:
-- Visible: unsupported/missing glyphs should be visible
-- Latin: prefer Latin transliteration/fallback where available
-- Reject: fail preparation when unsupported script text is detected
-```
-
-Important: prepared books are generated host-side. Changing these settings on X4 does not reshape an already-generated cache. Regenerate the prepared cache with matching settings, then upload it to:
+Copy the generated directory to:
 
 ```text
 /FCACHE/<BOOKID>/
 ```
+
+Keep the original `.EPU`, `.EPUB`, or `.TXT` file at the exact `--device-path` used during preparation. The preparation command prints the computed `<BOOKID>` and an upload summary.
+
+## Repository validation
+
+```bash
+scripts/validate_prepared_indic_epub_support.sh \
+  /path/to/DEVANAGARI.EPUB \
+  /path/to/GUJARATI.EPUB
+```
+
+When Cargo is installed, the script also runs host-shaper unit tests. Use the standard root firmware build commands for the target build.

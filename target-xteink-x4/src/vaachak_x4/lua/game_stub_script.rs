@@ -1,4 +1,4 @@
-//! SD-loaded Lua game stub contract for Vaachak OS.
+//! SD-loaded Lua game stub contract for Vaachak.
 //!
 //! This module adds a first Games-category Lua app pack without adding full game
 //! logic yet. Each app follows the accepted deployment contract:

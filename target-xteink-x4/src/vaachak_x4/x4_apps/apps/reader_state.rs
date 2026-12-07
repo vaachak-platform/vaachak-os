@@ -5,7 +5,7 @@
 //! - no dynamic schema migration
 //! - plain UTF-8 line encoding for debugging on SD
 //!
-//! The goal is to make the future VaachakOS extraction easier without
+//! The goal is to make the future Vaachak extraction easier without
 //! disturbing the current X4 runtime path.
 //!
 //! This module makes the extraction surface explicit through BookIdentity,
@@ -77,7 +77,7 @@ impl BookId {
 /// Reader-state boundary: stable, portable identity for one reader item.
 ///
 /// This type is intentionally independent of X4 UI/kernel objects so the same
-/// identity contract can be moved into VaachakOS later. The current X4 build
+/// identity contract can be moved into Vaachak later. The current X4 build
 /// still fingerprints paths, but all typed state should now move through this
 /// identity model rather than raw UI strings.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -175,7 +175,7 @@ impl BookStateLayout {
     }
 }
 
-/// Reader-state manifest for the VaachakOS reader slice.
+/// Reader-state manifest for the Vaachak reader slice.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReaderSliceDescriptor {
     pub schema: &'static str,

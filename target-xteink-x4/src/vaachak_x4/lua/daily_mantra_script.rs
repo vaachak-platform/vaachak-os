@@ -1,4 +1,4 @@
-//! SD-backed Daily Mantra Lua app proof for Vaachak OS.
+//! SD-backed Daily Mantra Lua app proof for Vaachak.
 //!
 //! This module keeps the safe Lua declaration subset as the fallback path.
 //! The optional `lua-vm` feature can layer VM execution on top of this file.

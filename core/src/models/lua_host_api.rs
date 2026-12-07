@@ -313,7 +313,7 @@ mod tests {
     fn app_with_capabilities(capabilities: &[LuaAppCapabilityModel]) -> LuaAppManifestModel {
         LuaAppManifestModel::new(
             "daily_mantra",
-            "Daily Mantra",
+            "Daily Notes",
             LuaAppCategoryModel::Tools,
             LuaAppTypeModel::Activity,
             "0.1.0",

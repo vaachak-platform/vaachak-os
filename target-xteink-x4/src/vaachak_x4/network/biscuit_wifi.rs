@@ -257,12 +257,12 @@ pub async fn run_biscuit_wifi_setup_mode(
                 session.save_done_after_write = false;
                 session.state = SetupState::SaveDone;
                 session.message = if session.saved_ok {
-                    "Saved to SETTINGS.TXT"
+                    "Saved to /VAACHAK/SETTINGS.TXT"
                 } else {
                     "Save failed; check SD card"
                 };
             } else if session.saved_ok {
-                session.message = "Saved to SETTINGS.TXT";
+                session.message = "Saved to /VAACHAK/SETTINGS.TXT";
             } else {
                 session.message = "Save failed; check SD card";
             }

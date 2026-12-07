@@ -611,24 +611,7 @@ impl super::Kernel {
         );
 
         match mode {
-            SleepImageMode::NoRedraw => {
-                esp_println::println!(
-                    "sleep image: no-redraw total_ms={}",
-                    total_start.elapsed().as_millis()
-                );
-                return true;
-            }
-            SleepImageMode::TextFallback => {
-                esp_println::println!(
-                    "sleep image: text fallback requested total_ms={}",
-                    total_start.elapsed().as_millis()
-                );
-                return false;
-            }
-            SleepImageMode::DailyMantra
-            | SleepImageMode::FastDaily
-            | SleepImageMode::StaticBitmap
-            | SleepImageMode::Cached => {}
+            SleepImageMode::RandomFolder => {}
         }
 
         let bmp_decode_ms = Cell::new(0u64);
@@ -658,17 +641,6 @@ impl super::Kernel {
             cache_key
         );
 
-        if mode == SleepImageMode::Cached
-            && sleep_bitmap::sleep_bitmap_cache_hint_matches(&self.sd, &info)
-        {
-            esp_println::println!(
-                "sleep image: cached redraw skipped mode={} total_ms={}",
-                mode.name(),
-                total_start.elapsed().as_millis()
-            );
-            return true;
-        }
-
         let bmp_prefetch_ms = Cell::new(0u64);
         let prefetched =
             sleep_bitmap::prefetch_sleep_bitmap_timed(&self.sd, &info, &bmp_prefetch_ms);
@@ -692,38 +664,7 @@ impl super::Kernel {
         let epd_start = Instant::now();
 
         match mode {
-            SleepImageMode::FastDaily => {
-                self.epd
-                    .partial_refresh_async(
-                        self.strip,
-                        &mut self.delay,
-                        0,
-                        0,
-                        800,
-                        480,
-                        &|s: &mut StripBuffer| {
-                            let drawn = if let Some(bitmap) = prefetched.as_ref() {
-                                sleep_bitmap::draw_prefetched_sleep_bitmap_strip_timed(
-                                    bitmap,
-                                    s,
-                                    &bmp_draw_ms,
-                                )
-                            } else {
-                                sleep_bitmap::draw_sleep_bitmap_strip_timed(
-                                    sd,
-                                    &info,
-                                    s,
-                                    &bmp_draw_ms,
-                                )
-                            };
-                            if !drawn {
-                                ok.set(false);
-                            }
-                        },
-                    )
-                    .await;
-            }
-            SleepImageMode::DailyMantra | SleepImageMode::StaticBitmap | SleepImageMode::Cached => {
+            SleepImageMode::RandomFolder => {
                 self.epd
                     .full_refresh_async(self.strip, &mut self.delay, &|s: &mut StripBuffer| {
                         let drawn = if let Some(bitmap) = prefetched.as_ref() {
@@ -741,7 +682,6 @@ impl super::Kernel {
                     })
                     .await;
             }
-            SleepImageMode::TextFallback | SleepImageMode::NoRedraw => {}
         }
 
         let epd_refresh_ms = epd_start.elapsed().as_millis();

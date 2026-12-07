@@ -1,4 +1,4 @@
-//! SD-backed Calendar Lua app renderer for Vaachak OS.
+//! SD-backed Calendar Lua app renderer for Vaachak.
 //!
 //! This module intentionally keeps the current constrained Lua declaration
 //! subset plus the feature-gated VM event-selection proof. Calendar app data is

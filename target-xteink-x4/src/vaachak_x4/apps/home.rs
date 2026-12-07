@@ -95,7 +95,7 @@ const HOME_FOOTER_RESERVED_H: u16 = BUTTON_BAR_H + 8;
 const HOME_FOOTER_GAP: u16 = 10;
 const HOME_CARD_TEXT_GAP: u16 = 5;
 
-const TOOLS_CATEGORY_ITEM_COUNT: usize = 6;
+const TOOLS_CATEGORY_ITEM_COUNT: usize = 3;
 
 const MAX_ITEMS: usize = HOME_CARD_COUNT;
 const RECENT_BUF_LEN: usize = 160;
@@ -359,6 +359,7 @@ pub struct HomeApp {
     needs_load_flashcards: bool,
     flashcards_topic_index: usize,
     flashcards_card_index: usize,
+    flashcards_topic_open: bool,
     flashcards_show_back: bool,
     flashcards_image_buf: Vec<u8>,
     flashcards_image_ready: bool,
@@ -463,6 +464,7 @@ impl HomeApp {
             needs_load_flashcards: false,
             flashcards_topic_index: 0,
             flashcards_card_index: 0,
+            flashcards_topic_open: false,
             flashcards_show_back: false,
             flashcards_image_buf: Vec::new(),
             flashcards_image_ready: false,
@@ -1096,7 +1098,7 @@ impl HomeApp {
         let len = write_settings_txt(&settings, &wifi, &mut out);
         match k.write_app_data(config::SETTINGS_FILE, &out[..len]) {
             Ok(_) => {
-                self.wifi_editor_message = "Saved to _x4/SETTINGS.TXT";
+                self.wifi_editor_message = "Saved to /VAACHAK/SETTINGS.TXT";
                 true
             }
             Err(_) => {
@@ -2469,6 +2471,7 @@ impl HomeApp {
 
     fn open_lua_flashcards(&mut self, ctx: &mut AppContext) {
         self.return_target = ReturnTarget::CategoryItems;
+        self.flashcards_topic_open = false;
         self.flashcards_show_back = false;
         self.flashcards_image_buf.clear();
         self.flashcards_image_ready = false;
@@ -2544,15 +2547,16 @@ impl HomeApp {
                 let default_index = flashcards_script::FLASHCARDS_DEFAULT_TOPIC_INDEX.as_bytes();
                 let mut probe = [0u8; 1];
                 let has_seed_topic = k
-                    .read_lua_flashcards_topic_cards_start("SANSKRIT", &mut probe)
-                    .is_ok()
-                    || k.read_lua_flashcards_topic_cards_start("SPANISH", &mut probe)
-                        .is_ok();
+                    .read_lua_flashcards_topic_cards_start(
+                        flashcards_script::FLASHCARDS_DEFAULT_TEXT_TOPIC_FOLDER,
+                        &mut probe,
+                    )
+                    .is_ok();
                 if !has_seed_topic || default_index.len() > topic_index_buf.len() {
                     self.flashcards_screen = FlashcardsScreen::diagnostic(
                         flashcards_script::FlashcardsSource::MissingTopicIndex,
                         "TOPICS/INDEX.TXT is missing",
-                        "Add topic rows such as SANSKRIT|Learn Sanskrit|CARDS.TXT",
+                        "Add topic rows such as TEXTDEMO|Text Flashcards|TEXT",
                     );
                     return;
                 }
@@ -2577,13 +2581,28 @@ impl HomeApp {
             self.flashcards_screen = FlashcardsScreen::diagnostic(
                 flashcards_script::FlashcardsSource::EmptyTopicIndex,
                 "No topics found in TOPICS/INDEX.TXT",
-                "Add SANSKRIT and SPANISH topic rows",
+                "Add TEXTDEMO, IMGDEMO, or your own topic rows",
             );
             return;
         }
         self.flashcards_topic_index = self
             .flashcards_topic_index
             .min(topic_count.saturating_sub(1));
+
+        if !self.flashcards_topic_open {
+            self.flashcards_screen = flashcards_script::build_flashcards_topic_list_screen(
+                manifest,
+                script,
+                topic_index,
+                self.flashcards_topic_index,
+            );
+            log::info!(
+                "lua-app marker={} app=flashcards mode=topic-list source={}",
+                LUA_FLASHCARDS_APP_MARKER,
+                self.flashcards_screen.source.label()
+            );
+            return;
+        }
 
         let Some(topic_folder) =
             flashcards_script::topic_folder_at(topic_index, self.flashcards_topic_index)
@@ -2776,20 +2795,31 @@ impl HomeApp {
                 }
                 match core::str::from_utf8(&data_buf[..len]) {
                     Ok(data) => {
-                        self.dictionary.load_dictionary_json(data);
-                        self.lua_tool_screen.footer.set("Loaded fallback DICT.JSN");
+                        match self.dictionary.load_dictionary_json_with_source(data, true) {
+                            Ok(()) => {
+                                self.lua_tool_screen.footer.set("Loaded fallback DICT.JSN");
+                            }
+                            Err(_) => {
+                                self.dictionary.load_default();
+                                self.lua_tool_screen
+                                    .footer
+                                    .set("Using built-in dictionary fallback");
+                            }
+                        }
                     }
                     Err(_) => {
-                        self.dictionary.mark_parse_failed("DICT.JSN invalid UTF-8");
-                        self.lua_tool_screen.line2.set("DICT.JSN invalid UTF-8");
+                        self.dictionary.load_default();
+                        self.lua_tool_screen
+                            .line2
+                            .set("DICT.JSN invalid UTF-8; using built-in fallback");
                     }
                 }
             }
             Err(_) => {
-                self.dictionary.mark_missing_index();
+                self.dictionary.load_default();
                 self.lua_tool_screen
                     .line2
-                    .set("Missing INDEX.TXT and DICT.JSN");
+                    .set("Missing INDEX.TXT/DICT.JSN; using built-in fallback");
             }
         }
     }
@@ -2868,14 +2898,20 @@ impl HomeApp {
                 }
                 match core::str::from_utf8(&data_buf[..data_len]) {
                     Ok(data) => {
-                        let _ = self.dictionary.load_shard_json_with_label(
+                        match self.dictionary.load_shard_json_with_label(
                             self.dictionary.desired_shard_letter(),
                             data,
                             shard_path.as_str(),
-                        );
-                        self.lua_tool_screen
-                            .footer
-                            .set("Loaded dictionary prefix shard from DATA");
+                        ) {
+                            Ok(()) => {
+                                self.lua_tool_screen
+                                    .footer
+                                    .set("Loaded dictionary prefix shard from DATA");
+                            }
+                            Err(_) => {
+                                self.load_dictionary_fallback_json(k);
+                            }
+                        }
                     }
                     Err(_) => {
                         self.dictionary.mark_parse_failed("shard invalid UTF-8");
@@ -3408,23 +3444,11 @@ impl HomeApp {
             // Tools
             (5, 0) => Transition::Push(AppId::Files),
             (5, 1) => {
-                self.open_lua_daily_mantra(ctx);
-                Transition::None
-            }
-            (5, 2) => {
-                self.open_lua_panchang(ctx);
-                Transition::None
-            }
-            (5, 3) => {
                 self.open_lua_tool_stub(0, ctx);
                 Transition::None
             }
-            (5, 4) => {
+            (5, 2) => {
                 self.open_lua_tool_stub(1, ctx);
-                Transition::None
-            }
-            (5, 5) => {
-                self.open_lua_tool_stub(2, ctx);
                 Transition::None
             }
             (5, _) => {
@@ -3483,52 +3507,70 @@ impl HomeApp {
     fn on_event_lua_flashcards(&mut self, event: ActionEvent, ctx: &mut AppContext) -> Transition {
         match event {
             ActionEvent::Press(Action::Back) | ActionEvent::LongPress(Action::Back) => {
-                self.return_to_target(ctx)
-            }
-            ActionEvent::Press(Action::Next) | ActionEvent::Repeat(Action::Next) => {
-                let count = self.flashcards_screen.card_count.max(1);
-                self.flashcards_card_index = (self.flashcards_card_index + 1) % count;
-                self.flashcards_show_back = false;
-                self.needs_load_flashcards = true;
-                ctx.request_full_redraw();
-                Transition::None
-            }
-            ActionEvent::Press(Action::Prev) | ActionEvent::Repeat(Action::Prev) => {
-                let count = self.flashcards_screen.card_count.max(1);
-                self.flashcards_card_index = if self.flashcards_card_index == 0 {
-                    count.saturating_sub(1)
+                if self.flashcards_topic_open {
+                    self.flashcards_topic_open = false;
+                    self.flashcards_show_back = false;
+                    self.flashcards_image_buf.clear();
+                    self.flashcards_image_ready = false;
+                    self.needs_load_flashcards = true;
+                    ctx.request_full_redraw();
+                    Transition::None
                 } else {
-                    self.flashcards_card_index.saturating_sub(1)
-                };
-                self.flashcards_show_back = false;
-                self.needs_load_flashcards = true;
-                ctx.request_full_redraw();
-                Transition::None
+                    self.return_to_target(ctx)
+                }
             }
-            ActionEvent::Press(Action::NextJump) | ActionEvent::Repeat(Action::NextJump) => {
-                let count = self.flashcards_screen.topic_count.max(1);
-                self.flashcards_topic_index = (self.flashcards_topic_index + 1) % count;
-                self.flashcards_card_index = 0;
-                self.flashcards_show_back = false;
-                self.needs_load_flashcards = true;
-                ctx.request_full_redraw();
-                Transition::None
-            }
-            ActionEvent::Press(Action::PrevJump) | ActionEvent::Repeat(Action::PrevJump) => {
-                let count = self.flashcards_screen.topic_count.max(1);
-                self.flashcards_topic_index = if self.flashcards_topic_index == 0 {
-                    count.saturating_sub(1)
+            ActionEvent::Press(Action::Next)
+            | ActionEvent::Repeat(Action::Next)
+            | ActionEvent::Press(Action::NextJump)
+            | ActionEvent::Repeat(Action::NextJump) => {
+                if self.flashcards_topic_open {
+                    let count = self.flashcards_screen.card_count.max(1);
+                    self.flashcards_card_index = (self.flashcards_card_index + 1) % count;
+                    self.flashcards_show_back = false;
                 } else {
-                    self.flashcards_topic_index.saturating_sub(1)
-                };
-                self.flashcards_card_index = 0;
-                self.flashcards_show_back = false;
+                    let count = self.flashcards_screen.topic_count.max(1);
+                    self.flashcards_topic_index = (self.flashcards_topic_index + 1) % count;
+                    self.flashcards_card_index = 0;
+                    self.flashcards_show_back = false;
+                }
+                self.needs_load_flashcards = true;
+                ctx.request_full_redraw();
+                Transition::None
+            }
+            ActionEvent::Press(Action::Prev)
+            | ActionEvent::Repeat(Action::Prev)
+            | ActionEvent::Press(Action::PrevJump)
+            | ActionEvent::Repeat(Action::PrevJump) => {
+                if self.flashcards_topic_open {
+                    let count = self.flashcards_screen.card_count.max(1);
+                    self.flashcards_card_index = if self.flashcards_card_index == 0 {
+                        count.saturating_sub(1)
+                    } else {
+                        self.flashcards_card_index.saturating_sub(1)
+                    };
+                    self.flashcards_show_back = false;
+                } else {
+                    let count = self.flashcards_screen.topic_count.max(1);
+                    self.flashcards_topic_index = if self.flashcards_topic_index == 0 {
+                        count.saturating_sub(1)
+                    } else {
+                        self.flashcards_topic_index.saturating_sub(1)
+                    };
+                    self.flashcards_card_index = 0;
+                    self.flashcards_show_back = false;
+                }
                 self.needs_load_flashcards = true;
                 ctx.request_full_redraw();
                 Transition::None
             }
             ActionEvent::Press(Action::Select) => {
-                self.flashcards_show_back = !self.flashcards_show_back;
+                if self.flashcards_topic_open {
+                    self.flashcards_show_back = !self.flashcards_show_back;
+                } else {
+                    self.flashcards_topic_open = true;
+                    self.flashcards_card_index = 0;
+                    self.flashcards_show_back = false;
+                }
                 self.needs_load_flashcards = true;
                 ctx.request_full_redraw();
                 Transition::None
@@ -4133,7 +4175,7 @@ impl HomeApp {
     const fn category_detail(idx: usize) -> &'static str {
         match idx {
             0 => "Connect & diagnose",
-            1 => "Calendar, study & events",
+            1 => "Calendar & study apps",
             2 => "Puzzles & board games",
             3 => "Books & bookmarks",
             4 => "Device & settings",
@@ -4174,14 +4216,11 @@ impl HomeApp {
             (3, 2) => "Bookmarks",
             (4, 0) => "Settings",
             (4, 1) => "Date & Time",
-            (4, 2) => "Sleep Image",
+            (4, 2) => "Sleep Images",
             (4, 3) => "Device Info",
             (5, 0) => "File Browser",
-            (5, 1) => "Daily Mantra",
-            (5, 2) => "Panchang",
-            (5, 3) => "Dictionary",
-            (5, 4) => "Unit Converter",
-            (5, 5) => "Daily Gita Quote",
+            (5, 1) => "Dictionary",
+            (5, 2) => "Unit Converter",
             _ => "",
         }
     }
@@ -4205,14 +4244,11 @@ impl HomeApp {
             (3, 2) => "Open bookmark list",
             (4, 0) => "Preferences",
             (4, 1) => "Clock and sync",
-            (4, 2) => "Sleep image options",
+            (4, 2) => "Random /VAACHAK/SLEEP",
             (4, 3) => "Device and runtime",
             (5, 0) => "Open file library",
-            (5, 1) => "Daily SD Lua mantra",
-            (5, 2) => "Cached Hindu calendar",
-            (5, 3) => "Offline word lookup",
-            (5, 4) => "Offline units helper",
-            (5, 5) => "Daily Gita quote",
+            (5, 1) => "Offline word lookup",
+            (5, 2) => "Offline units helper",
             _ => "",
         }
     }
@@ -6533,20 +6569,20 @@ impl HomeApp {
     }
 
     fn draw_sleep_image_info(&self, strip: &mut StripBuffer) {
-        self.draw_screen_header(strip, "Sleep Image", "System");
+        self.draw_screen_header(strip, "Sleep Images", "System");
         let mut y = BM_TITLE_Y
             .saturating_add(self.ui_fonts.heading.line_height)
             .saturating_add(24);
 
-        y = self.draw_system_info_row(strip, y, "Mode", "Settings controlled");
-        y = self.draw_system_info_row(strip, y, "Daily path", "/sleep/daily/*.bmp");
-        y = self.draw_system_info_row(strip, y, "Cache", "Prefetch supported");
-        y = self.draw_system_info_row(strip, y, "Refresh", "Footer-safe chrome");
-        y = self.draw_system_info_row(strip, y, "Power", "Release guard active");
+        y = self.draw_system_info_row(strip, y, "Mode", "Random images");
+        y = self.draw_system_info_row(strip, y, "Folder", "/VAACHAK/SLEEP");
+        y = self.draw_system_info_row(strip, y, "Names", "SLEEP, SLEEP00..32");
+        y = self.draw_system_info_row(strip, y, "Format", "800x480 1-bit BMP");
+        y = self.draw_system_info_row(strip, y, "Policy", "folder only");
         let _ = self.draw_system_info_note(
             strip,
             y.saturating_add(6),
-            "Use Settings > Display to change sleep image mode.",
+            "Upload BMP images over Wi-Fi Transfer into /VAACHAK/SLEEP.",
         );
     }
 

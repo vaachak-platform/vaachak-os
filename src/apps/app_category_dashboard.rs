@@ -2,7 +2,7 @@
 //!
 //! This module is intentionally UI-framework independent. It only owns the
 //! category/item model, selection state, and semantic routes. The existing
-//! Home/File Browser/Reader/Bookmarks/Settings/Daily Mantra implementations
+//! Home/File Browser/Reader/Bookmarks/Settings implementations
 //! should continue to own their current behavior.
 
 #![allow(dead_code)]
@@ -52,7 +52,8 @@ pub enum DashboardRoute {
     WifiConnectPlaceholder,
     WifiTransferPlaceholder,
     NetworkStatusPlaceholder,
-    DailyMantraStatus,
+    Calendar,
+    Flashcards,
     GamesComingSoonPlaceholder,
     ContinueReading,
     Library,
@@ -61,7 +62,8 @@ pub enum DashboardRoute {
     SleepImagePlaceholder,
     DeviceInfoPlaceholder,
     FileBrowser,
-    QrGeneratorPlaceholder,
+    Dictionary,
+    UnitConverter,
 }
 
 impl DashboardRoute {
@@ -73,13 +75,15 @@ impl DashboardRoute {
             Self::GamesComingSoonPlaceholder => "Coming soon",
             Self::SleepImagePlaceholder => "Sleep Image",
             Self::DeviceInfoPlaceholder => "Device Info",
-            Self::QrGeneratorPlaceholder => "QR Generator",
-            Self::DailyMantraStatus
+            Self::Calendar
+            | Self::Flashcards
             | Self::ContinueReading
             | Self::Library
             | Self::Bookmarks
             | Self::Settings
-            | Self::FileBrowser => "",
+            | Self::FileBrowser
+            | Self::Dictionary
+            | Self::UnitConverter => "",
         }
     }
 
@@ -92,7 +96,7 @@ impl DashboardRoute {
                 | Self::GamesComingSoonPlaceholder
                 | Self::SleepImagePlaceholder
                 | Self::DeviceInfoPlaceholder
-                | Self::QrGeneratorPlaceholder
+
         )
     }
 }
@@ -144,10 +148,10 @@ pub const NETWORK_ITEMS: [DashboardItem; 3] = [
     DashboardItem::placeholder("Network Status", DashboardRoute::NetworkStatusPlaceholder),
 ];
 
-pub const PRODUCTIVITY_ITEMS: [DashboardItem; 1] = [DashboardItem::existing(
-    "Daily Mantra",
-    DashboardRoute::DailyMantraStatus,
-)];
+pub const PRODUCTIVITY_ITEMS: [DashboardItem; 2] = [
+    DashboardItem::existing("Calendar", DashboardRoute::Calendar),
+    DashboardItem::existing("Flashcards", DashboardRoute::Flashcards),
+];
 
 pub const GAMES_ITEMS: [DashboardItem; 1] = [DashboardItem::placeholder(
     "Coming soon",
@@ -166,9 +170,10 @@ pub const SYSTEM_ITEMS: [DashboardItem; 3] = [
     DashboardItem::placeholder("Device Info", DashboardRoute::DeviceInfoPlaceholder),
 ];
 
-pub const TOOLS_ITEMS: [DashboardItem; 2] = [
+pub const TOOLS_ITEMS: [DashboardItem; 3] = [
     DashboardItem::existing("File Browser", DashboardRoute::FileBrowser),
-    DashboardItem::placeholder("QR Generator", DashboardRoute::QrGeneratorPlaceholder),
+    DashboardItem::existing("Dictionary", DashboardRoute::Dictionary),
+    DashboardItem::existing("Unit Converter", DashboardRoute::UnitConverter),
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -315,7 +320,7 @@ mod tests {
         assert_eq!(dashboard.selected_category(), DashboardCategory::Productivity);
         assert_eq!(
             dashboard.handle_nav(DashboardNav::Select),
-            DashboardCommand::Open(DashboardRoute::DailyMantraStatus)
+            DashboardCommand::Open(DashboardRoute::Calendar)
         );
     }
 }

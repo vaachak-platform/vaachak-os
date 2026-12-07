@@ -9,5 +9,5 @@ mod vaachak_x4;
 
 #[cfg(not(target_arch = "riscv32"))]
 fn main() {
-    println!("VaachakOS X4 host placeholder: vaachak=x4-runtime-ready");
+    println!("Vaachak X4 host placeholder: vaachak=x4-runtime-ready");
 }

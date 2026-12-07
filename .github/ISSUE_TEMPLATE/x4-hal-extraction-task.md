@@ -1,6 +1,6 @@
 ---
 name: X4 HAL extraction task
-about: Track one seam of Xteink X4 HAL extraction into VaachakOS
+about: Track one seam of Xteink X4 HAL extraction into Vaachak
 title: "[X4 HAL] "
 labels: ["x4", "hal", "extraction"]
 assignees: []
@@ -25,7 +25,7 @@ List source files / modules:
 
 ```
 
-## Destination in vaachak-os
+## Destination in vaachak-x4-firmware
 
 List target files / modules:
 

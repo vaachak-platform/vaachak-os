@@ -1,4 +1,4 @@
-# Vaachak OS Roadmap
+# Vaachak Roadmap
 
 ## Principles
 
@@ -19,6 +19,7 @@
 - Stabilize recent-book ordering.
 - Improve title/metadata display.
 - Improve broken-file and missing-cache handling.
+- Continue validating long-book open/resume responsiveness on device.
 
 ### Reader data model freeze
 

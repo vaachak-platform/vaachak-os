@@ -1,4 +1,4 @@
-# VaachakOS Cargo configuration.
+# Vaachak Cargo configuration.
 #
 # Keep the default cargo target as the host platform so workspace checks/tests
 # continue to use std + libtest:

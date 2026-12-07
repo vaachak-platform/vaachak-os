@@ -1,4 +1,4 @@
-//! SD-backed Panchang Lua app for Vaachak OS.
+//! SD-backed Panchang Lua app for Vaachak.
 //!
 //! This app follows the accepted Lua deployment contract:
 //!

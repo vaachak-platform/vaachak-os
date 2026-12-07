@@ -25,7 +25,7 @@ embedded-sdmmc = { git = "https://github.com/hansmrtn/embedded-sdmmc-rs", branch
 
 # Embedded/X4 target dependencies. Pinned to the same ESP crate line that
 # worked in the x4-reader-os-rs firmware to avoid silent caret upgrades while
-# proving the first VaachakOS ESP32-C3 boot target.
+# proving the first Vaachak ESP32-C3 boot target.
 esp-hal = { version = "=1.0.0", features = ["esp32c3", "log-04", "unstable"] }
 esp-backtrace = { version = "=0.18.1", features = ["esp32c3", "panic-handler", "println"] }
 esp-println = { version = "=0.16.1", features = ["esp32c3", "log-04"] }

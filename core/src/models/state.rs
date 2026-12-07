@@ -9,9 +9,9 @@ use core::fmt::{self, Write};
 use heapless::String;
 use serde::{Deserialize, Serialize};
 
-pub const X4_APP_DATA_DIR: &str = "_X4";
+pub const X4_APP_DATA_DIR: &str = "VAACHAK";
 pub const X4_SETTINGS_FILE_NAME: &str = "SETTINGS.TXT";
-pub const X4_SETTINGS_COMPAT_PATH: &str = "_X4/SETTINGS.TXT";
+pub const X4_SETTINGS_COMPAT_PATH: &str = "VAACHAK/SETTINGS.TXT";
 pub const X4_SLEEP_IMAGE_MODE_FILE: &str = "SLPMODE.TXT";
 pub const X4_TIME_STATE_FILE: &str = "TIME.TXT";
 pub const X4_FCACHE_ROOT: &str = "/FCACHE";
@@ -323,10 +323,7 @@ impl SystemSettingsModel {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SleepImageModeModel {
     #[default]
-    Daily,
-    FastDaily,
     Static,
-    Cached,
     Text,
     NoRedraw,
 }
@@ -334,20 +331,10 @@ pub enum SleepImageModeModel {
 impl SleepImageModeModel {
     pub fn parse(data: &[u8]) -> Self {
         let Ok(text) = core::str::from_utf8(data) else {
-            return Self::Daily;
+            return Self::Static;
         };
         let trimmed = trim_ascii(text);
-        if trimmed.eq_ignore_ascii_case("daily") {
-            Self::Daily
-        } else if trimmed.eq_ignore_ascii_case("fast-daily")
-            || trimmed.eq_ignore_ascii_case("fast_daily")
-        {
-            Self::FastDaily
-        } else if trimmed.eq_ignore_ascii_case("static") {
-            Self::Static
-        } else if trimmed.eq_ignore_ascii_case("cached") {
-            Self::Cached
-        } else if trimmed.eq_ignore_ascii_case("text") {
+        if trimmed.eq_ignore_ascii_case("text") {
             Self::Text
         } else if trimmed.eq_ignore_ascii_case("off")
             || trimmed.eq_ignore_ascii_case("no-redraw")
@@ -355,16 +342,15 @@ impl SleepImageModeModel {
         {
             Self::NoRedraw
         } else {
-            Self::Daily
+            // Backward-compatible fallback: old daily/fast-daily/cached values
+            // now render the neutral root /sleep.bmp static bitmap path.
+            Self::Static
         }
     }
 
     pub const fn value(self) -> &'static str {
         match self {
-            Self::Daily => "daily",
-            Self::FastDaily => "fast-daily",
             Self::Static => "static",
-            Self::Cached => "cached",
             Self::Text => "text",
             Self::NoRedraw => "no-redraw",
         }
@@ -372,10 +358,7 @@ impl SleepImageModeModel {
 
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Daily => "Daily",
-            Self::FastDaily => "Fast Daily",
             Self::Static => "Static",
-            Self::Cached => "Cached",
             Self::Text => "Text",
             Self::NoRedraw => "No Redraw",
         }
@@ -924,20 +907,20 @@ wifi_pass=secret\n";
     #[test]
     fn sleep_mode_parser_matches_current_runtime_values() {
         assert_eq!(
-            SleepImageModeModel::parse(b"daily\n"),
-            SleepImageModeModel::Daily
-        );
-        assert_eq!(
-            SleepImageModeModel::parse(b"fast-daily"),
-            SleepImageModeModel::FastDaily
-        );
-        assert_eq!(
             SleepImageModeModel::parse(b"static"),
             SleepImageModeModel::Static
         );
         assert_eq!(
+            SleepImageModeModel::parse(b"daily\n"),
+            SleepImageModeModel::Static
+        );
+        assert_eq!(
+            SleepImageModeModel::parse(b"fast-daily"),
+            SleepImageModeModel::Static
+        );
+        assert_eq!(
             SleepImageModeModel::parse(b"cached"),
-            SleepImageModeModel::Cached
+            SleepImageModeModel::Static
         );
         assert_eq!(
             SleepImageModeModel::parse(b"text"),
@@ -952,8 +935,8 @@ wifi_pass=secret\n";
             SleepImageModeModel::NoRedraw
         );
         let mut buf = [0u8; 16];
-        let n = SleepImageModeModel::FastDaily.write_to(&mut buf);
-        assert_eq!(&buf[..n], b"fast-daily");
+        let n = SleepImageModeModel::Static.write_to(&mut buf);
+        assert_eq!(&buf[..n], b"static");
     }
 
     #[test]

@@ -551,10 +551,10 @@ fn copy_string<const N: usize>(value: &str) -> Result<String<N>, LuaAppManifestE
 mod tests {
     use super::*;
 
-    const DAILY_MANTRA_MANIFEST: &str = r#"
+    const SAMPLE_LUA_MANIFEST: &str = r#"
         # Vaachak SD-loaded optional app
-        id = "daily_mantra"
-        name = "Daily Mantra"
+        id = "daily_notes"
+        name = "Daily Notes"
         category = "Tools"
         type = "activity"
         version = "0.1.0"
@@ -576,10 +576,10 @@ mod tests {
     }
 
     #[test]
-    fn parses_daily_mantra_manifest() {
-        let manifest = parse_lua_app_manifest(DAILY_MANTRA_MANIFEST).expect("manifest parses");
-        assert_eq!(manifest.id.as_str(), "daily_mantra");
-        assert_eq!(manifest.name.as_str(), "Daily Mantra");
+    fn parses_daily_notes_manifest() {
+        let manifest = parse_lua_app_manifest(SAMPLE_LUA_MANIFEST).expect("manifest parses");
+        assert_eq!(manifest.id.as_str(), "daily_notes");
+        assert_eq!(manifest.name.as_str(), "Daily Notes");
         assert_eq!(manifest.category, LuaAppCategoryModel::Tools);
         assert_eq!(manifest.app_type, LuaAppTypeModel::Activity);
         assert_eq!(manifest.version.as_str(), "0.1.0");
@@ -636,19 +636,19 @@ mod tests {
 
     #[test]
     fn rejects_unknown_category_type_and_capability() {
-        let invalid_category = DAILY_MANTRA_MANIFEST.replace("Tools", "Fun");
+        let invalid_category = SAMPLE_LUA_MANIFEST.replace("Tools", "Fun");
         assert_eq!(
             parse_lua_app_manifest(invalid_category.as_str()).unwrap_err(),
             LuaAppManifestErrorModel::InvalidCategory
         );
 
-        let invalid_type = DAILY_MANTRA_MANIFEST.replace("activity", "widget");
+        let invalid_type = SAMPLE_LUA_MANIFEST.replace("activity", "widget");
         assert_eq!(
             parse_lua_app_manifest(invalid_type.as_str()).unwrap_err(),
             LuaAppManifestErrorModel::InvalidType
         );
 
-        let invalid_capability = DAILY_MANTRA_MANIFEST.replace("time", "bluetooth");
+        let invalid_capability = SAMPLE_LUA_MANIFEST.replace("time", "bluetooth");
         assert_eq!(
             parse_lua_app_manifest(invalid_capability.as_str()).unwrap_err(),
             LuaAppManifestErrorModel::InvalidCapability
@@ -657,7 +657,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_capability_and_duplicate_key() {
-        let duplicate_capability = DAILY_MANTRA_MANIFEST.replace(
+        let duplicate_capability = SAMPLE_LUA_MANIFEST.replace(
             "\"display\", \"input\", \"storage\", \"time\"",
             "\"display\", \"input\", \"display\"",
         );
@@ -667,9 +667,9 @@ mod tests {
         );
 
         let duplicate_key = r#"
-            id = "daily_mantra"
-            id = "daily_mantra_2"
-            name = "Daily Mantra"
+            id = "daily_notes"
+            id = "daily_notes_2"
+            name = "Daily Notes"
             category = "Tools"
             type = "activity"
             version = "0.1.0"
@@ -685,8 +685,8 @@ mod tests {
     #[test]
     fn rejects_missing_required_field() {
         let missing_capabilities = r#"
-            id = "daily_mantra"
-            name = "Daily Mantra"
+            id = "daily_notes"
+            name = "Daily Notes"
             category = "Tools"
             type = "activity"
             version = "0.1.0"
@@ -700,10 +700,10 @@ mod tests {
 
     #[test]
     fn validates_app_id_version_and_entry_path() {
-        assert!(is_valid_lua_app_id("daily_mantra"));
+        assert!(is_valid_lua_app_id("daily_notes"));
         assert!(is_valid_lua_app_id("reader-tool"));
         assert!(!is_valid_lua_app_id("DailyMantra"));
-        assert!(!is_valid_lua_app_id("_daily_mantra"));
+        assert!(!is_valid_lua_app_id("_daily_notes"));
 
         assert!(is_valid_lua_app_version("0.1.0"));
         assert!(is_valid_lua_app_version("1.0.0-alpha+1"));
@@ -737,16 +737,16 @@ mod tests {
 
     #[test]
     fn registry_tracks_discovered_apps_and_rejects_duplicates() {
-        let daily = sample_manifest("daily_mantra", LuaAppCategoryModel::Tools);
+        let daily = sample_manifest("daily_notes", LuaAppCategoryModel::Tools);
         let calendar = sample_manifest("calendar", LuaAppCategoryModel::Productivity);
-        let duplicate_daily = sample_manifest("daily_mantra", LuaAppCategoryModel::Tools);
+        let duplicate_daily = sample_manifest("daily_notes", LuaAppCategoryModel::Tools);
 
         let mut registry = LuaAppRegistryModel::new();
         registry
             .add(
                 LuaDiscoveredAppModel::new(
-                    "/VAACHAK/APPS/daily_mantra",
-                    "/VAACHAK/APPS/daily_mantra/app.toml",
+                    "/VAACHAK/APPS/daily_notes",
+                    "/VAACHAK/APPS/daily_notes/app.toml",
                     daily,
                 )
                 .expect("discovered daily app is valid"),
@@ -776,8 +776,8 @@ mod tests {
         );
 
         let duplicate = LuaDiscoveredAppModel::new(
-            "/VAACHAK/APPS/daily_mantra_copy",
-            "/VAACHAK/APPS/daily_mantra_copy/app.toml",
+            "/VAACHAK/APPS/daily_notes_copy",
+            "/VAACHAK/APPS/daily_notes_copy/app.toml",
             duplicate_daily,
         )
         .expect("duplicate discovered app record is structurally valid");

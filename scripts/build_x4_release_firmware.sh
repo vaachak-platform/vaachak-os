@@ -36,7 +36,7 @@ else
 fi
 
 {
-  echo "Vaachak OS X4 firmware artifact"
+  echo "Vaachak X4 firmware artifact"
   echo "package=${PACKAGE}"
   echo "target=${TARGET}"
   echo "chip=${CHIP}"

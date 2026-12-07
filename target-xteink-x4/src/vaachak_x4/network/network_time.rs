@@ -218,7 +218,7 @@ pub async fn run_time_sync_mode(
             let date_line = core::str::from_utf8(&date_buf[..date_len]).unwrap_or("Date synced");
 
             let status = if save_ok {
-                "Saved to /_x4/TIME.TXT"
+                "Saved to /VAACHAK/TIME.TXT"
             } else {
                 "Synced, save failed"
             };

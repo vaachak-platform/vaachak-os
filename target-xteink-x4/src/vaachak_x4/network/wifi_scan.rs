@@ -233,7 +233,7 @@ impl WifiSetupSession {
             TextKeyboardAction::Done => {
                 if save_selected_profile(sd, self) {
                     self.state = WifiSetupState::Saved;
-                    self.message = "Saved to _x4/SETTINGS.TXT";
+                    self.message = "Saved to /VAACHAK/SETTINGS.TXT";
                 } else {
                     self.state = WifiSetupState::Error;
                     self.message = "Save failed";

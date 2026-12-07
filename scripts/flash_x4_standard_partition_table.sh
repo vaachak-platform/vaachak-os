@@ -17,7 +17,7 @@ cargo build -p target-xteink-x4 --release --target riscv32imc-unknown-none-elf
 
 cat <<EOF
 
-About to erase flash on $PORT and flash Vaachak OS using the Xteink X4 /
+About to erase flash on $PORT and flash Vaachak using the Xteink X4 /
 CrossPoint-compatible partition table from espflash.toml:
 
   partitions/xteink_x4_standard.bin

@@ -1433,6 +1433,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "vaachak-core"
+version = "0.1.0"
+dependencies = [
+ "heapless 0.8.0",
+ "postcard",
+ "serde",
+]
+
+[[package]]
+name = "vaachak-lua-vm"
+version = "0.1.0"
+
+[[package]]
 name = "rustversion"
 version = "1.0.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1628,10 +1641,10 @@ dependencies = [
  "hal-xteink-x4",
  "log",
  "nb 1.1.0",
- "smol-epub",
- "static_cell",
  "vaachak-core",
  "vaachak-lua-vm",
+ "smol-epub",
+ "static_cell",
 ]
 
 [[package]]
@@ -1728,19 +1741,6 @@ name = "unsafe-libyaml"
 version = "0.2.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "673aac59facbab8a9007c7f6108d11f63b603f7cabff99fabf650fea5c32b861"
-
-[[package]]
-name = "vaachak-core"
-version = "0.1.0"
-dependencies = [
- "heapless 0.8.0",
- "postcard",
- "serde",
-]
-
-[[package]]
-name = "vaachak-lua-vm"
-version = "0.1.0"
 
 [[package]]
 name = "vcell"

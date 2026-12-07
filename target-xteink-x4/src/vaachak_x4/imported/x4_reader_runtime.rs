@@ -133,8 +133,13 @@ async fn main(spawner: embassy_executor::Spawner) -> ! {
     if sd_ok {
         console.push("sd: fat32 mounted");
         if let Err(e) = storage::ensure_x4_dir_async(&sd).await {
-            console.push("sd: x4 dir failed");
-            log::warn!("ensure_X4_DIR: {:?}", e);
+            console.push("sd: vaachak dir failed");
+            log::warn!("ensure_VAACHAK_DIR: {:?}", e);
+        } else if let Err(e) = storage::provision_vaachak_sd_defaults(&sd) {
+            console.push("sd: vaachak defaults skipped");
+            log::warn!("provision_VAACHAK_defaults: {:?}", e);
+        } else {
+            console.push("sd: /VAACHAK ready");
         }
     }
 

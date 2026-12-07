@@ -74,7 +74,7 @@ if rg -n 'pulp_os::|package = "x4-os"|x4-kernel =' Cargo.toml target-xteink-x4/C
   fail "active old Pulp package references remain"
 fi
 
-if rg -n -i 'phase[[:space:]_-]*[0-9]|README-APPLY|MANIFEST\.txt|overlay|patch deliverable|deliverable zip|repair pack' \
+if rg -n -i 'phase[[:space:]_-]*[0-9]|README-APPLY|overlay|patch deliverable|deliverable zip|repair pack' \
   README.md ARCHITECTURE.md USERGUIDE.md SCOPE.md ROADMAP.md AGENTS.md .github --glob '*.md' --glob '*.yml' --glob '*.yaml' >/tmp/vaachak_doc_delivery_refs.txt; then
   cat /tmp/vaachak_doc_delivery_refs.txt >&2
   fail "delivery-history references remain in current docs or workflows"

@@ -20,7 +20,7 @@ pub const STORAGE_READONLY_X4_BRIDGE_MARKER: &str = "x4-storage-readonly-x4-brid
 pub const X4_READONLY_BRIDGE_OWNER: &str = "target-xteink-x4 Vaachak adapter bridge";
 pub const X4_READONLY_ACTIVE_BACKEND_OWNER: &str = "Vaachak-owned X4 runtime";
 pub const X4_READONLY_MAX_DIR_ENTRIES: usize = 32;
-pub const X4_READONLY_X4_DIR: &str = "_x4";
+pub const X4_READONLY_X4_DIR: &str = "VAACHAK";
 
 pub struct VaachakStorageReadonlyX4BridgeContract;
 

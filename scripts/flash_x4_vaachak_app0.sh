@@ -9,7 +9,7 @@ if [ -z "$PORT" ]; then
   cat >&2 <<'EOF'
 usage: scripts/flash_x4_vaachak_app0.sh /dev/cu.usbmodemXXXX
 
-Build and flash Vaachak OS to the Xteink X4 app0 slot, then force the
+Build and flash Vaachak to the Xteink X4 app0 slot, then force the
 ESP-IDF OTA selector back to app0 by erasing otadata before reset/monitor.
 
 Use this script for normal cable flashing. It preserves the accepted
@@ -28,7 +28,7 @@ cargo build -p target-xteink-x4 --release --target riscv32imc-unknown-none-elf
 
 cat <<EOF
 
-Flashing Vaachak OS to X4 app0 on $PORT.
+Flashing Vaachak to X4 app0 on $PORT.
 
 Policy:
   app0 offset:    0x10000

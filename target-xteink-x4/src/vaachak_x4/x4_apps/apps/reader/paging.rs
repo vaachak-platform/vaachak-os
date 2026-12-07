@@ -311,6 +311,16 @@ impl ReaderApp {
         if self.state != State::Ready {
             return false;
         }
+        if self.prepared_txt.is_active() {
+            let last = self.pg.total_pages.saturating_sub(1);
+            let target = (self.pg.page + 10).min(last);
+            if target != self.pg.page {
+                self.pg.page = target;
+                self.state = State::NeedPage;
+                return true;
+            }
+            return false;
+        }
         if self.is_epub && true {
             if (self.epub.chapter as usize + 1) < self.epub.spine.len() {
                 self.epub.chapter += 1;
@@ -337,6 +347,15 @@ impl ReaderApp {
     // prev chapter (EPUB) or -10 pages (TXT)
     pub(super) fn jump_backward(&mut self) -> bool {
         if self.state != State::Ready {
+            return false;
+        }
+        if self.prepared_txt.is_active() {
+            let target = self.pg.page.saturating_sub(10);
+            if target != self.pg.page {
+                self.pg.page = target;
+                self.state = State::NeedPage;
+                return true;
+            }
             return false;
         }
         if self.is_epub && true {

@@ -72,51 +72,74 @@ impl PrefetchedSleepBitmap {
     }
 }
 
-pub const DAILY_MANTRA_TODAY_FILE: SleepBitmapCandidate =
-    SleepBitmapCandidate::nested("sleep", "daily", "today.txt");
-pub const DAILY_MANTRA_DEFAULT_BITMAP: SleepBitmapCandidate =
-    SleepBitmapCandidate::nested("sleep", "daily", "default.bmp");
-pub const ROOT_SLEEP_BITMAP: SleepBitmapCandidate = SleepBitmapCandidate::root("sleep.bmp");
-pub const SLEEP_IMAGE_MODE_FILE: SleepBitmapCandidate = SleepBitmapCandidate::root("SLPMODE.TXT");
+pub const VAACHAK_SLEEP_DIR: &str = "VAACHAK/SLEEP";
+
+// Images in /VAACHAK/SLEEP are intentionally restricted to 8.3-safe BMP
+// names so they work reliably with the embedded FAT/SFN storage layer.  Users
+// can upload any subset of these files; the resolver randomly chooses from
+// the valid 800x480 1bpp BMP files that exist.
+pub const VAACHAK_SLEEP_BITMAP_CANDIDATES: &[SleepBitmapCandidate] = &[
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP00.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP01.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP02.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP03.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP04.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP05.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP06.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP07.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP08.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP09.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP10.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP11.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP12.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP13.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP14.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP15.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP16.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP17.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP18.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP19.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP20.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP21.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP22.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP23.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP24.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP25.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP26.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP27.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP28.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP29.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP30.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP31.BMP"),
+    SleepBitmapCandidate::nested("VAACHAK", "SLEEP", "SLEEP32.BMP"),
+];
 pub const SLEEP_IMAGE_CACHE_HINT_FILE: SleepBitmapCandidate =
     SleepBitmapCandidate::root("SLPCACHE.TXT");
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SleepImageMode {
-    DailyMantra,
-    FastDaily,
-    StaticBitmap,
-    Cached,
-    TextFallback,
-    NoRedraw,
+    /// Randomly choose a valid 800x480 1bpp BMP from /VAACHAK/SLEEP.
+    RandomFolder,
 }
 
 impl SleepImageMode {
     pub const fn name(self) -> &'static str {
         match self {
-            Self::DailyMantra => "daily",
-            Self::FastDaily => "fast-daily",
-            Self::StaticBitmap => "static",
-            Self::Cached => "cached",
-            Self::TextFallback => "text",
-            Self::NoRedraw => "no-redraw",
+            Self::RandomFolder => "random",
         }
     }
 
     pub const fn renders_bitmap(self) -> bool {
-        match self {
-            Self::DailyMantra | Self::FastDaily | Self::StaticBitmap | Self::Cached => true,
-            Self::TextFallback | Self::NoRedraw => false,
-        }
+        matches!(self, Self::RandomFolder)
     }
 }
 
-pub fn read_sleep_image_mode(sd: &SdStorage) -> SleepImageMode {
-    let mut buf = [0u8; 32];
-    let Ok((_size, n)) = read_start(sd, SLEEP_IMAGE_MODE_FILE, &mut buf) else {
-        return SleepImageMode::DailyMantra;
-    };
-    parse_sleep_image_mode(&buf[..n]).unwrap_or(SleepImageMode::DailyMantra)
+/// Vaachak release policy: sleep always uses random images from /VAACHAK/SLEEP.
+/// Legacy sleep-mode settings are ignored so old configuration cannot leave
+/// the device in text/no-redraw/static modes after an app-only firmware update.
+pub fn read_sleep_image_mode(_sd: &SdStorage) -> SleepImageMode {
+    SleepImageMode::RandomFolder
 }
 
 pub fn resolve_sleep_bitmap(sd: &SdStorage) -> Option<SleepBitmapInfo> {
@@ -124,15 +147,7 @@ pub fn resolve_sleep_bitmap(sd: &SdStorage) -> Option<SleepBitmapInfo> {
 }
 
 pub fn resolve_sleep_bitmap_at_uptime(sd: &SdStorage, uptime_secs: u32) -> Option<SleepBitmapInfo> {
-    if let Some(info) = resolve_daily_mantra_sleep_bitmap_at_uptime(sd, uptime_secs) {
-        return Some(info);
-    }
-
-    if let Some(info) = probe_sleep_bitmap(sd, ROOT_SLEEP_BITMAP) {
-        return Some(info);
-    }
-
-    None
+    resolve_random_sleep_bitmap(sd, uptime_secs)
 }
 
 pub fn resolve_sleep_bitmap_for_mode(
@@ -148,12 +163,45 @@ pub fn resolve_sleep_bitmap_for_mode_at_uptime(
     uptime_secs: u32,
 ) -> Option<SleepBitmapInfo> {
     match mode {
-        SleepImageMode::DailyMantra | SleepImageMode::FastDaily | SleepImageMode::Cached => {
-            resolve_daily_mantra_sleep_bitmap_at_uptime(sd, uptime_secs)
-        }
-        SleepImageMode::StaticBitmap => probe_sleep_bitmap(sd, ROOT_SLEEP_BITMAP),
-        SleepImageMode::TextFallback | SleepImageMode::NoRedraw => None,
+        SleepImageMode::RandomFolder => resolve_random_sleep_bitmap(sd, uptime_secs),
     }
+}
+
+pub fn resolve_random_sleep_bitmap(sd: &SdStorage, uptime_secs: u32) -> Option<SleepBitmapInfo> {
+    let mut valid_count = 0usize;
+    for candidate in VAACHAK_SLEEP_BITMAP_CANDIDATES.iter().copied() {
+        if probe_sleep_bitmap(sd, candidate).is_some() {
+            valid_count += 1;
+        }
+    }
+
+    if valid_count == 0 {
+        return None;
+    }
+
+    let target = random_sleep_index(uptime_secs, valid_count);
+    let mut seen = 0usize;
+    for candidate in VAACHAK_SLEEP_BITMAP_CANDIDATES.iter().copied() {
+        if let Some(info) = probe_sleep_bitmap(sd, candidate) {
+            if seen == target {
+                return Some(info);
+            }
+            seen += 1;
+        }
+    }
+
+    None
+}
+
+fn random_sleep_index(uptime_secs: u32, valid_count: usize) -> usize {
+    if valid_count <= 1 {
+        return 0;
+    }
+    let mixed = uptime_secs
+        .wrapping_mul(1_664_525)
+        .wrapping_add(1_013_904_223)
+        .rotate_left((uptime_secs & 15) + 1);
+    (mixed as usize) % valid_count
 }
 
 pub fn resolve_sleep_bitmap_for_mode_timed(
@@ -166,54 +214,6 @@ pub fn resolve_sleep_bitmap_for_mode_timed(
     let resolved = resolve_sleep_bitmap_for_mode_at_uptime(sd, mode, uptime_secs);
     bmp_decode_ms.set(bmp_decode_ms.get() + start.elapsed().as_millis());
     resolved
-}
-
-pub fn resolve_daily_mantra_sleep_bitmap(sd: &SdStorage) -> Option<SleepBitmapInfo> {
-    resolve_daily_mantra_sleep_bitmap_at_uptime(sd, 0)
-}
-
-pub fn resolve_daily_mantra_sleep_bitmap_at_uptime(
-    sd: &SdStorage,
-    uptime_secs: u32,
-) -> Option<SleepBitmapInfo> {
-    if let Some(candidate) = daily_mantra_candidate_from_time_file(sd, uptime_secs) {
-        if let Some(info) = probe_sleep_bitmap(sd, candidate) {
-            return Some(info);
-        }
-        log::warn!("sleep image: date-selected daily bitmap missing or invalid");
-    }
-
-    if let Some(candidate) = daily_mantra_candidate_from_today_file(sd) {
-        if let Some(info) = probe_sleep_bitmap(sd, candidate) {
-            return Some(info);
-        }
-        log::warn!("sleep image: selected daily bitmap missing or invalid");
-    }
-
-    probe_sleep_bitmap(sd, DAILY_MANTRA_DEFAULT_BITMAP)
-}
-
-pub fn daily_mantra_candidate_from_today_file(sd: &SdStorage) -> Option<SleepBitmapCandidate> {
-    let mut buf = [0u8; 32];
-    let (_size, n) = read_start(sd, DAILY_MANTRA_TODAY_FILE, &mut buf).ok()?;
-    let key = parse_weekday_key(&buf[..n])?;
-    Some(daily_mantra_candidate_for_key(key))
-}
-
-pub fn daily_mantra_candidate_from_time_file(
-    sd: &SdStorage,
-    uptime_secs: u32,
-) -> Option<SleepBitmapCandidate> {
-    let mut buf = [0u8; 256];
-    let (_size, n) =
-        storage::read_file_start_in_dir(sd, storage::X4_DIR, "TIME.TXT", &mut buf).ok()?;
-    let unix = parse_daily_mantra_time_unix(&buf[..n], uptime_secs)?;
-    let key = weekday_key_from_display_unix(unix);
-    Some(daily_mantra_candidate_for_key(key))
-}
-
-fn daily_mantra_candidate_for_key(key: WeekdayKey) -> SleepBitmapCandidate {
-    SleepBitmapCandidate::nested("sleep", "daily", weekday_bitmap_name(key))
 }
 
 pub fn probe_sleep_bitmap(
@@ -428,55 +428,65 @@ pub fn parse_sleep_image_mode(data: &[u8]) -> Option<SleepImageMode> {
     }
     let s = trim_ascii(&lower[..n]);
 
-    if eq_ascii(s, b"daily") {
-        Some(SleepImageMode::DailyMantra)
-    } else if eq_ascii(s, b"fast-daily") || eq_ascii(s, b"fast_daily") || eq_ascii(s, b"fastdaily")
-    {
-        Some(SleepImageMode::FastDaily)
-    } else if eq_ascii(s, b"static") {
-        Some(SleepImageMode::StaticBitmap)
-    } else if eq_ascii(s, b"cached") {
-        Some(SleepImageMode::Cached)
-    } else if eq_ascii(s, b"text") {
-        Some(SleepImageMode::TextFallback)
-    } else if eq_ascii(s, b"off")
+    if eq_ascii(s, b"random")
+        || eq_ascii(s, b"rand")
+        || eq_ascii(s, b"folder")
+        || eq_ascii(s, b"random-folder")
+        || eq_ascii(s, b"random_folder")
+        || eq_ascii(s, b"static")
+        || eq_ascii(s, b"daily")
+        || eq_ascii(s, b"fast-daily")
+        || eq_ascii(s, b"cached")
+        || eq_ascii(s, b"text")
+        || eq_ascii(s, b"off")
         || eq_ascii(s, b"none")
         || eq_ascii(s, b"no-redraw")
         || eq_ascii(s, b"no_redraw")
     {
-        Some(SleepImageMode::NoRedraw)
+        Some(SleepImageMode::RandomFolder)
     } else {
         None
     }
 }
 
-const fn weekday_bitmap_name(key: WeekdayKey) -> &'static str {
-    match key {
-        WeekdayKey::Monday => "mon.bmp",
-        WeekdayKey::Tuesday => "tue.bmp",
-        WeekdayKey::Wednesday => "wed.bmp",
-        WeekdayKey::Thursday => "thu.bmp",
-        WeekdayKey::Friday => "fri.bmp",
-        WeekdayKey::Saturday => "sat.bmp",
-        WeekdayKey::Sunday => "sun.bmp",
-    }
-}
-
 fn candidate_cache_key(candidate: SleepBitmapCandidate) -> &'static str {
     match candidate.location {
-        SleepBitmapLocation::Root => match candidate.name {
-            "sleep.bmp" => "/sleep.bmp",
-            _ => candidate.name,
-        },
+        SleepBitmapLocation::Root => candidate.name,
         SleepBitmapLocation::Subdir { dir, subdir } => match (dir, subdir, candidate.name) {
-            ("sleep", "daily", "mon.bmp") => "/sleep/daily/mon.bmp",
-            ("sleep", "daily", "tue.bmp") => "/sleep/daily/tue.bmp",
-            ("sleep", "daily", "wed.bmp") => "/sleep/daily/wed.bmp",
-            ("sleep", "daily", "thu.bmp") => "/sleep/daily/thu.bmp",
-            ("sleep", "daily", "fri.bmp") => "/sleep/daily/fri.bmp",
-            ("sleep", "daily", "sat.bmp") => "/sleep/daily/sat.bmp",
-            ("sleep", "daily", "sun.bmp") => "/sleep/daily/sun.bmp",
-            ("sleep", "daily", "default.bmp") => "/sleep/daily/default.bmp",
+            ("VAACHAK", "SLEEP", "SLEEP.BMP") => "/VAACHAK/SLEEP/SLEEP.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP00.BMP") => "/VAACHAK/SLEEP/SLEEP00.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP01.BMP") => "/VAACHAK/SLEEP/SLEEP01.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP02.BMP") => "/VAACHAK/SLEEP/SLEEP02.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP03.BMP") => "/VAACHAK/SLEEP/SLEEP03.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP04.BMP") => "/VAACHAK/SLEEP/SLEEP04.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP05.BMP") => "/VAACHAK/SLEEP/SLEEP05.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP06.BMP") => "/VAACHAK/SLEEP/SLEEP06.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP07.BMP") => "/VAACHAK/SLEEP/SLEEP07.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP08.BMP") => "/VAACHAK/SLEEP/SLEEP08.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP09.BMP") => "/VAACHAK/SLEEP/SLEEP09.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP10.BMP") => "/VAACHAK/SLEEP/SLEEP10.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP11.BMP") => "/VAACHAK/SLEEP/SLEEP11.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP12.BMP") => "/VAACHAK/SLEEP/SLEEP12.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP13.BMP") => "/VAACHAK/SLEEP/SLEEP13.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP14.BMP") => "/VAACHAK/SLEEP/SLEEP14.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP15.BMP") => "/VAACHAK/SLEEP/SLEEP15.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP16.BMP") => "/VAACHAK/SLEEP/SLEEP16.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP17.BMP") => "/VAACHAK/SLEEP/SLEEP17.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP18.BMP") => "/VAACHAK/SLEEP/SLEEP18.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP19.BMP") => "/VAACHAK/SLEEP/SLEEP19.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP20.BMP") => "/VAACHAK/SLEEP/SLEEP20.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP21.BMP") => "/VAACHAK/SLEEP/SLEEP21.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP22.BMP") => "/VAACHAK/SLEEP/SLEEP22.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP23.BMP") => "/VAACHAK/SLEEP/SLEEP23.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP24.BMP") => "/VAACHAK/SLEEP/SLEEP24.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP25.BMP") => "/VAACHAK/SLEEP/SLEEP25.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP26.BMP") => "/VAACHAK/SLEEP/SLEEP26.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP27.BMP") => "/VAACHAK/SLEEP/SLEEP27.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP28.BMP") => "/VAACHAK/SLEEP/SLEEP28.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP29.BMP") => "/VAACHAK/SLEEP/SLEEP29.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP30.BMP") => "/VAACHAK/SLEEP/SLEEP30.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP31.BMP") => "/VAACHAK/SLEEP/SLEEP31.BMP",
+            ("VAACHAK", "SLEEP", "SLEEP32.BMP") => "/VAACHAK/SLEEP/SLEEP32.BMP",
             _ => candidate.name,
         },
     }
@@ -609,95 +619,6 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
         .any(|window| window == needle)
 }
 
-fn parse_daily_mantra_time_unix(data: &[u8], uptime_secs: u32) -> Option<u64> {
-    let text = core::str::from_utf8(data).ok()?;
-    let mut last_sync_unix = None;
-    let mut last_sync_uptime_secs = None;
-    let mut last_sync_ok = false;
-    let mut display_offset_minutes = -300i16;
-
-    for line in text.lines() {
-        let Some((raw_key, raw_value)) = line.split_once('=') else {
-            continue;
-        };
-
-        let key = raw_key.trim();
-        let value = raw_value.trim();
-
-        match key {
-            "last_sync_unix" => last_sync_unix = parse_u64(value),
-            "last_sync_monotonic_ms" => {
-                last_sync_uptime_secs =
-                    parse_u64(value).map(|ms| (ms / 1000).min(u64::from(u32::MAX)) as u32);
-            }
-            "last_sync_ok" => last_sync_ok = value == "1",
-            "display_offset_minutes" => {
-                if let Some(offset) = parse_i16(value) {
-                    display_offset_minutes = offset;
-                }
-            }
-            _ => {}
-        }
-    }
-
-    if !last_sync_ok {
-        return None;
-    }
-
-    let base = last_sync_unix?;
-    let live_unix = match last_sync_uptime_secs {
-        Some(synced_at) if uptime_secs >= synced_at => {
-            base.saturating_add(u64::from(uptime_secs - synced_at))
-        }
-        _ => base,
-    };
-
-    Some(apply_offset_minutes(live_unix, display_offset_minutes))
-}
-
-fn apply_offset_minutes(unix: u64, offset_minutes: i16) -> u64 {
-    if offset_minutes < 0 {
-        unix.saturating_sub((-offset_minutes) as u64 * 60)
-    } else {
-        unix.saturating_add(offset_minutes as u64 * 60)
-    }
-}
-
-fn weekday_key_from_display_unix(display_unix: u64) -> WeekdayKey {
-    let days = (display_unix / 86_400) as i64;
-
-    match ((days + 4).rem_euclid(7)) as u8 {
-        0 => WeekdayKey::Sunday,
-        1 => WeekdayKey::Monday,
-        2 => WeekdayKey::Tuesday,
-        3 => WeekdayKey::Wednesday,
-        4 => WeekdayKey::Thursday,
-        5 => WeekdayKey::Friday,
-        _ => WeekdayKey::Saturday,
-    }
-}
-
-fn parse_u64(input: &str) -> Option<u64> {
-    if input.is_empty() {
-        return None;
-    }
-
-    let mut value = 0u64;
-    for b in input.bytes() {
-        if !b.is_ascii_digit() {
-            return None;
-        }
-
-        value = value.checked_mul(10)?.checked_add(u64::from(b - b'0'))?;
-    }
-
-    Some(value)
-}
-
-fn parse_i16(input: &str) -> Option<i16> {
-    input.parse().ok()
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
@@ -713,35 +634,24 @@ mod tests {
     }
 
     #[test]
-    fn sleep_image_mode_parser_accepts_supported_modes() {
-        assert_eq!(
-            parse_sleep_image_mode(b"daily\n"),
-            Some(SleepImageMode::DailyMantra)
-        );
-        assert_eq!(
-            parse_sleep_image_mode(b"fast-daily"),
-            Some(SleepImageMode::FastDaily)
-        );
-        assert_eq!(
-            parse_sleep_image_mode(b"static"),
-            Some(SleepImageMode::StaticBitmap)
-        );
-        assert_eq!(
-            parse_sleep_image_mode(b"cached"),
-            Some(SleepImageMode::Cached)
-        );
-        assert_eq!(
-            parse_sleep_image_mode(b"text"),
-            Some(SleepImageMode::TextFallback)
-        );
-        assert_eq!(
-            parse_sleep_image_mode(b"off"),
-            Some(SleepImageMode::NoRedraw)
-        );
-        assert_eq!(
-            parse_sleep_image_mode(b"no-redraw"),
-            Some(SleepImageMode::NoRedraw)
-        );
+    fn sleep_image_mode_parser_maps_legacy_values_to_random_folder() {
+        for value in [
+            b"daily
+"
+            .as_slice(),
+            b"fast-daily".as_slice(),
+            b"static".as_slice(),
+            b"random".as_slice(),
+            b"cached".as_slice(),
+            b"text".as_slice(),
+            b"off".as_slice(),
+            b"no-redraw".as_slice(),
+        ] {
+            assert_eq!(
+                parse_sleep_image_mode(value),
+                Some(SleepImageMode::RandomFolder)
+            );
+        }
     }
 
     #[test]

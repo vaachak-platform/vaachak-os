@@ -148,7 +148,11 @@ impl ButtonFeedback {
         }
     }
 
-    fn label_for_action(&self, action: Action) -> &'static str {
+    fn label_for_action_with_quick_menu(
+        &self,
+        action: Action,
+        reader_quick_menu_open: bool,
+    ) -> &'static str {
         if self.mode == LabelMode::Settings
             && matches!(action, Action::Select)
             && self.settings_focus_tabs
@@ -156,10 +160,26 @@ impl ButtonFeedback {
             let next = (self.settings_tab as usize + 1) % DEFAULT_SETTINGS_TABS.len();
             return DEFAULT_SETTINGS_TABS[next];
         }
+
+        if self.mode == LabelMode::Reader
+            && reader_quick_menu_open
+            && matches!(action, Action::Select)
+        {
+            return "OK";
+        }
+
         default_action_label(self.mode, action)
     }
 
     pub fn draw(&self, strip: &mut StripBuffer) {
+        self.draw_with_reader_quick_menu(strip, false)
+    }
+
+    pub fn draw_with_reader_quick_menu(
+        &self,
+        strip: &mut StripBuffer,
+        reader_quick_menu_open: bool,
+    ) {
         let font = fonts::ui_body_font_fixed();
         let mapper = if self.swap {
             let mut m = ButtonMapper::new();
@@ -186,7 +206,7 @@ impl ButtonFeedback {
                 .unwrap();
 
             let action = mapper.map_button(*button);
-            let label = self.label_for_action(action);
+            let label = self.label_for_action_with_quick_menu(action, reader_quick_menu_open);
             if label.is_empty() {
                 continue;
             }

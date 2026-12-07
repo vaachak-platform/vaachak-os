@@ -8,7 +8,7 @@
 /// in the imported `target-xteink-x4/src/vaachak_x4` runtime.
 pub struct VaachakStorageBoundary;
 
-/// High-level storage resource groups that VaachakOS must preserve when it later
+/// High-level storage resource groups that Vaachak must preserve when it later
 /// takes over storage orchestration from the imported X4 runtime.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VaachakStorageResourceKind {
