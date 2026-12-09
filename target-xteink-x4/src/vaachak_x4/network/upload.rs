@@ -1,7 +1,10 @@
 // Vaachak Wi-Fi transfer server: HTTP file upload + mDNS (x4.local)
 
+use crate::vaachak_x4::ui::crossink_internal;
+use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight;
 use alloc::string::String;
 use core::fmt::Write as FmtWrite;
+use embedded_graphics::{pixelcolor::BinaryColor, prelude::*, primitives::PrimitiveStyle};
 
 use embassy_futures::select::{Either, select};
 use embassy_net::IpListenEndpoint;
@@ -16,7 +19,7 @@ use log::info;
 use crate::vaachak_x4::x4_apps::fonts;
 use crate::vaachak_x4::x4_apps::fonts::bitmap::BitmapFont;
 use crate::vaachak_x4::x4_apps::ui::{
-    Alignment, BitmapLabel, ButtonFeedback, CONTENT_TOP, LARGE_MARGIN, Region, stack_fmt,
+    Alignment, BitmapLabel, ButtonFeedback, LARGE_MARGIN, Region, stack_fmt,
 };
 use crate::vaachak_x4::x4_kernel::board::action::{Action, ActionEvent, ButtonMapper};
 use crate::vaachak_x4::x4_kernel::board::{Epd, SCREEN_H, SCREEN_W};
@@ -109,12 +112,12 @@ pub async fn run_upload_mode(
             heading,
             body,
             &[
-                "Wi-Fi credentials missing",
-                "Set wifi_ssid and wifi_pass in",
-                "_x4/SETTINGS.TXT",
-                "Password is never shown",
+                "No Wi-Fi network saved yet",
+                "Open Settings > Wi-Fi networks",
+                "and join your network first.",
+                "Then come back here.",
             ],
-            Some("Press BACK to exit"),
+            Some("Press Back to leave"),
             bumps,
             false,
         )
@@ -145,8 +148,11 @@ pub async fn run_upload_mode(
                 delay,
                 heading,
                 body,
-                &["Radio init failed", "Back exits; retry later"],
-                Some("Press BACK to exit"),
+                &[
+                    "The Wi-Fi radio did not start.",
+                    "Press Back, then try again.",
+                ],
+                Some("Press Back to leave"),
                 bumps,
                 false,
             )
@@ -166,8 +172,11 @@ pub async fn run_upload_mode(
                 delay,
                 heading,
                 body,
-                &["Wi-Fi init failed", "Back exits; retry later"],
-                Some("Press BACK to exit"),
+                &[
+                    "The Wi-Fi radio did not start.",
+                    "Press Back, then try again.",
+                ],
+                Some("Press Back to leave"),
                 bumps,
                 false,
             )
@@ -189,8 +198,12 @@ pub async fn run_upload_mode(
             delay,
             heading,
             body,
-            &["Wi-Fi config failed", "Check settings file"],
-            Some("Press BACK to exit"),
+            &[
+                "The saved Wi-Fi settings",
+                "could not be used. Join the",
+                "network again in Settings.",
+            ],
+            Some("Press Back to leave"),
             bumps,
             false,
         )
@@ -207,8 +220,11 @@ pub async fn run_upload_mode(
             delay,
             heading,
             body,
-            &["Wi-Fi start failed", "Back exits; retry later"],
-            Some("Press BACK to exit"),
+            &[
+                "The Wi-Fi radio did not start.",
+                "Press Back, then try again.",
+            ],
+            Some("Press Back to leave"),
             bumps,
             false,
         )
@@ -228,11 +244,11 @@ pub async fn run_upload_mode(
             heading,
             body,
             &[
-                "Connection failed",
-                "Check SSID/password",
-                "Back exits; retry later",
+                "Could not join the network.",
+                "Check the password in",
+                "Settings > Wi-Fi networks.",
             ],
-            Some("Press BACK to exit"),
+            Some("Press Back to leave"),
             bumps,
             false,
         )
@@ -285,7 +301,7 @@ pub async fn run_upload_mode(
     let ip_str = core::str::from_utf8(&ip_buf[..ip_len]).unwrap_or("???");
 
     let mut time_sync_done = false;
-    let sync_line = "Time sync: pending";
+    let sync_line = "Setting the clock...";
 
     info!(
         "upload: serving at http://x4.local/  ({})",
@@ -298,8 +314,8 @@ pub async fn run_upload_mode(
         delay,
         heading,
         body,
-        &["http://x4.local/", ip_str, sync_line],
-        Some("Press BACK to exit"),
+        &["On a computer, open", "http://x4.local/", ip_str, sync_line],
+        Some("Press Back to leave"),
         bumps,
         false,
     )
@@ -387,8 +403,13 @@ pub async fn run_upload_mode(
                     delay,
                     heading,
                     body,
-                    &["http://x4.local/", ip_str, "Time sync: updated"],
-                    Some("Press BACK to exit"),
+                    &[
+                        "On a computer, open",
+                        "http://x4.local/",
+                        ip_str,
+                        "Clock set from the internet",
+                    ],
+                    Some("Press Back to leave"),
                     bumps,
                     false,
                 )
@@ -526,6 +547,18 @@ where
         return ServerEvent::Nothing;
     }
 
+    if is_get && path == b"/v2/dupe" {
+        handle_v2_dupe(&mut socket, sd, target).await;
+        close_socket(&mut socket).await;
+        return ServerEvent::Nothing;
+    }
+
+    if is_post && path == b"/v2/cmp" {
+        handle_v2_cmp(&mut socket, sd, headers, initial_body, target).await;
+        close_socket(&mut socket).await;
+        return ServerEvent::Nothing;
+    }
+
     if is_post && path == b"/v2/mkdir" {
         handle_v2_mkdir(&mut socket, sd, target).await;
         close_socket(&mut socket).await;
@@ -542,7 +575,11 @@ where
         let boundary = match find_boundary(headers) {
             Some(b) => b,
             None => {
-                send_error_response(&mut socket, "Missing multipart boundary").await;
+                send_error_response(
+                    &mut socket,
+                    "The browser's upload was not understood. Reload this page and try again.",
+                )
+                .await;
                 close_socket(&mut socket).await;
                 return ServerEvent::UploadFailed;
             }
@@ -621,6 +658,150 @@ async fn handle_v2_stat(socket: &mut TcpSocket<'_>, sd: &SdStorage, target: &[u8
     }
 }
 
+// Duplicate check before an upload. Query: p = folder, n = the file name as
+// the browser has it, s = its size. Answers with the 8.3 name the upload
+// would get, whether that file already exists, whether it is the same size
+// (a copy, see library::dedupe), and up to four other files of the same size
+// whose bytes the page can compare with /v2/cmp.
+async fn handle_v2_dupe(socket: &mut TcpSocket<'_>, sd: &SdStorage, target: &[u8]) {
+    let mut dir_buf = [0u8; MANAGER_PATH_BUF_LEN];
+    let dir_len = match decode_query_path(target, &mut dir_buf) {
+        Ok(n) => n,
+        Err(e) => {
+            send_error_response(socket, e).await;
+            return;
+        }
+    };
+    let dir = if dir_len == 0 {
+        None
+    } else {
+        core::str::from_utf8(&dir_buf[..dir_len]).ok()
+    };
+
+    let mut raw_name = [0u8; 160];
+    let raw_len = match query_value(target, b"n").and_then(|v| url_decode_to_buf(v, &mut raw_name))
+    {
+        Some(n) => n,
+        None => {
+            send_error_response(socket, "The file name could not be read.").await;
+            return;
+        }
+    };
+    let (name_buf, name_len) = sanitize_83(&raw_name[..raw_len]);
+    let name = core::str::from_utf8(&name_buf[..name_len as usize]).unwrap_or("");
+    let size = decode_query_u32(target, b"s").unwrap_or(u32::MAX);
+
+    let mut entries = [storage::DirEntry::EMPTY; DIR_LIST_MAX];
+    let count = manager_list_entries(sd, dir, &mut entries).unwrap_or(0);
+
+    let mut exists = false;
+    let mut same = false;
+    let mut out = [0u8; 256];
+    let mut pos = 0usize;
+    let mut push = |bytes: &[u8], pos: &mut usize| {
+        let n = bytes.len().min(out.len().saturating_sub(*pos));
+        out[*pos..*pos + n].copy_from_slice(&bytes[..n]);
+        *pos += n;
+    };
+    push(b"{\"name\":\"", &mut pos);
+    push(name.as_bytes(), &mut pos);
+    push(b"\",\"candidates\":[", &mut pos);
+    let mut listed = 0usize;
+    for entry in entries.iter().take(count).filter(|e| !e.is_dir) {
+        let entry_name = entry.name_str();
+        if entry_name.eq_ignore_ascii_case(name) {
+            exists = true;
+            same = crate::vaachak_x4::library::dedupe::same_file_name_and_size(
+                entry_name, entry.size, name, size,
+            );
+        } else if entry.size == size && listed < 4 {
+            if listed > 0 {
+                push(b",", &mut pos);
+            }
+            push(b"\"", &mut pos);
+            push(entry_name.as_bytes(), &mut pos);
+            push(b"\"", &mut pos);
+            listed += 1;
+        }
+    }
+    push(b"],\"exists\":", &mut pos);
+    push(if exists { b"true" } else { b"false" }, &mut pos);
+    push(b",\"same\":", &mut pos);
+    push(if same { b"true" } else { b"false" }, &mut pos);
+    push(b"}", &mut pos);
+
+    let _ = socket.write_all(HTTP_200_JSON).await;
+    let _ = socket.write_all(&out[..pos]).await;
+    let _ = socket.flush().await;
+}
+
+// Compares one piece of the file being uploaded (the body) with the same
+// range of a file already on the card. Query: p = folder, n = 8.3 name of
+// the file on the card, o = offset. Nothing is written.
+async fn handle_v2_cmp(
+    socket: &mut TcpSocket<'_>,
+    sd: &SdStorage,
+    headers: &[u8],
+    initial_body: &[u8],
+    target: &[u8],
+) {
+    let mut dir_buf = [0u8; MANAGER_PATH_BUF_LEN];
+    let dir_len = match decode_query_path(target, &mut dir_buf) {
+        Ok(n) => n,
+        Err(e) => {
+            send_error_response(socket, e).await;
+            return;
+        }
+    };
+    let dir = if dir_len == 0 {
+        None
+    } else {
+        core::str::from_utf8(&dir_buf[..dir_len]).ok()
+    };
+    let mut name_buf = [0u8; 13];
+    let name_len = match decode_query_name(target, b"n", &mut name_buf) {
+        Ok(n) => n,
+        Err(e) => {
+            send_error_response(socket, e).await;
+            return;
+        }
+    };
+    let name = core::str::from_utf8(&name_buf[..name_len]).unwrap_or("");
+    let offset = decode_query_u32(target, b"o").unwrap_or(0);
+
+    let wanted = extract_content_length(headers).unwrap_or(0);
+    if wanted == 0 || wanted > WIFI_V2_MAX_CHUNK {
+        send_error_response(socket, "That piece of the file is too large to compare.").await;
+        return;
+    }
+    let mut body = [0u8; WIFI_V2_MAX_CHUNK];
+    let have = initial_body.len().min(wanted);
+    body[..have].copy_from_slice(&initial_body[..have]);
+    let mut body_len = have;
+    while body_len < wanted {
+        match socket.read(&mut body[body_len..wanted]).await {
+            Ok(0) | Err(_) => break,
+            Ok(n) => body_len += n,
+        }
+    }
+
+    let mut on_card = [0u8; WIFI_V2_MAX_CHUNK];
+    let matched = body_len == wanted
+        && manager_read_file(sd, dir, name, offset, &mut on_card[..wanted])
+            .map(|n| n == wanted && on_card[..wanted] == body[..wanted])
+            .unwrap_or(false);
+
+    let _ = socket.write_all(HTTP_200_JSON).await;
+    let _ = socket
+        .write_all(if matched {
+            b"{\"match\":true}"
+        } else {
+            b"{\"match\":false}"
+        })
+        .await;
+    let _ = socket.flush().await;
+}
+
 async fn handle_v2_mkdir(socket: &mut TcpSocket<'_>, sd: &SdStorage, target: &[u8]) {
     let mut path_buf = [0u8; MANAGER_PATH_BUF_LEN];
     let path_len = match decode_query_path(target, &mut path_buf) {
@@ -641,7 +822,13 @@ async fn handle_v2_mkdir(socket: &mut TcpSocket<'_>, sd: &SdStorage, target: &[u
         None => send_ok(socket).await,
         Some(path) => match v2_ensure_path(sd, path) {
             Ok(()) => send_ok(socket).await,
-            Err(_) => send_error_response(socket, "mkdir failed").await,
+            Err(_) => {
+                send_error_response(
+                    socket,
+                    "The folder could not be created. Check that the SD card has free space.",
+                )
+                .await
+            }
         },
     }
 }
@@ -672,7 +859,7 @@ async fn handle_v2_chunk(
 
     let wanted = extract_content_length(headers).unwrap_or(0);
     if wanted == 0 || wanted > WIFI_V2_MAX_CHUNK {
-        send_error_response(socket, "bad chunk size").await;
+        send_error_response(socket, "The browser sent a piece of the file in a size the device can't take. Reload this page and try again.").await;
         return;
     }
 
@@ -688,7 +875,11 @@ async fn handle_v2_chunk(
     }
 
     if body_len != wanted {
-        send_error_response(socket, "short chunk").await;
+        send_error_response(
+            socket,
+            "Part of the file did not arrive. The upload will retry it.",
+        )
+        .await;
         return;
     }
 
@@ -711,10 +902,12 @@ async fn handle_v2_chunk(
 }
 
 fn decode_query_full_path(target: &[u8], out: &mut [u8]) -> Result<usize, &'static str> {
-    let raw = query_value(target, b"p").ok_or("missing path")?;
+    let raw = query_value(target, b"p")
+        .ok_or("No folder was given. Go back to the top folder and try again.")?;
 
     let mut decoded = [0u8; MANAGER_PATH_BUF_LEN];
-    let len = url_decode_to_buf(raw, &mut decoded).ok_or("bad path encoding")?;
+    let len = url_decode_to_buf(raw, &mut decoded)
+        .ok_or("The folder name could not be read. Go back to the top folder and try again.")?;
 
     normalize_v2_full_path(&decoded[..len], out)
 }
@@ -731,7 +924,7 @@ fn normalize_v2_full_path(raw: &[u8], out: &mut [u8]) -> Result<usize, &'static 
     }
 
     if raw.is_empty() || raw.len() >= out.len() {
-        return Err("bad path length");
+        return Err("That folder path is too long for the card.");
     }
 
     let mut pos = 0usize;
@@ -743,15 +936,17 @@ fn normalize_v2_full_path(raw: &[u8], out: &mut [u8]) -> Result<usize, &'static 
             let component = &raw[component_start..i];
 
             if component.is_empty() || component == b"." || component == b".." {
-                return Err("invalid path component");
+                return Err("One of the folder names can't be used on the card.");
             }
 
             if component.iter().any(|&b| b == b'\\' || b == b':') {
-                return Err("invalid path separator");
+                return Err("Folder names can't contain slashes.");
             }
 
             if component_count >= MANAGER_MAX_PATH_COMPONENTS {
-                return Err("path depth exceeds Wi-Fi transfer limit");
+                return Err(
+                    "That folder is nested too deeply. Use a folder closer to the top of the card.",
+                );
             }
 
             let mut checked = [0u8; 13];
@@ -773,11 +968,12 @@ fn normalize_v2_full_path(raw: &[u8], out: &mut [u8]) -> Result<usize, &'static 
 }
 
 fn decode_query_u32(target: &[u8], key: &[u8]) -> Result<u32, &'static str> {
-    let raw = query_value(target, key).ok_or("missing number")?;
+    let raw = query_value(target, key)
+        .ok_or("The request was incomplete. Reload this page and try again.")?;
     let mut value = 0u32;
     for &b in raw {
         if !b.is_ascii_digit() {
-            return Err("bad number");
+            return Err("The request was incomplete. Reload this page and try again.");
         }
         value = value.saturating_mul(10).saturating_add((b - b'0') as u32);
     }
@@ -785,10 +981,11 @@ fn decode_query_u32(target: &[u8], key: &[u8]) -> Result<u32, &'static str> {
 }
 
 fn v2_file_parts(path: &[u8]) -> Result<(Option<&str>, &str), &'static str> {
-    let path = core::str::from_utf8(path).map_err(|_| "invalid path")?;
+    let path = core::str::from_utf8(path)
+        .map_err(|_| "That folder can't be used. Go back to the top folder and try again.")?;
     let Some(pos) = path.rfind('/') else {
         if path.is_empty() {
-            return Err("missing filename");
+            return Err("No file name was sent. Choose the file again.");
         }
         return Ok((None, path));
     };
@@ -796,7 +993,7 @@ fn v2_file_parts(path: &[u8]) -> Result<(Option<&str>, &str), &'static str> {
     let dir = &path[..pos];
     let name = &path[pos + 1..];
     if name.is_empty() {
-        return Err("missing filename");
+        return Err("No file name was sent. Choose the file again.");
     }
     Ok((Some(dir), name))
 }
@@ -830,13 +1027,19 @@ fn v2_write_chunk(
         return Ok(current);
     }
     if current != offset {
-        return Err("resume offset mismatch");
+        return Err(
+            "The copy on the card doesn't match where the upload stopped. Delete it and upload again.",
+        );
     }
 
     if offset == 0 {
-        manager_write_file(sd, dir, name, data).map_err(|_| "write failed")?;
+        manager_write_file(sd, dir, name, data).map_err(
+            |_| "The SD card could not be written. Check that it is inserted and has free space.",
+        )?;
     } else {
-        manager_append_file(sd, dir, name, data).map_err(|_| "append failed")?;
+        manager_append_file(sd, dir, name, data).map_err(
+            |_| "The SD card could not be written. Check that it is inserted and has free space.",
+        )?;
     }
     Ok(next)
 }
@@ -863,7 +1066,7 @@ async fn handle_upload(
 where
 {
     if boundary.len() > MAX_BOUNDARY_LEN {
-        return Err("boundary too long");
+        return Err("The browser's upload was not understood. Reload this page and try again.");
     }
 
     let em_len = 4 + boundary.len();
@@ -884,10 +1087,13 @@ where
         if let Some(pos) = find_subsequence(&work[..filled], b"\r\n\r\n") {
             let part_headers = &work[..pos];
 
-            let raw_name = extract_filename(part_headers).ok_or("no filename in upload")?;
+            let raw_name = extract_filename(part_headers)
+                .ok_or("No file name was sent. Choose the file again.")?;
             let (name_buf, name_len) = sanitize_83(raw_name);
             if name_len == 0 {
-                return Err("invalid filename");
+                return Err(
+                    "That file name can't be used on the card. Rename it with plain letters and numbers.",
+                );
             }
 
             if raw_name != &name_buf[..name_len as usize] {
@@ -906,25 +1112,30 @@ where
         }
 
         if filled >= work.len() {
-            return Err("part headers too large");
+            return Err(
+                "The browser sent more than the device can handle. Try again with fewer files at once.",
+            );
         }
 
         let n = socket
             .read(&mut work[filled..])
             .await
-            .map_err(|_| "read error")?;
+            .map_err(|_| "The connection dropped before the whole file arrived. Try again.")?;
         if n == 0 {
-            return Err("connection closed during headers");
+            return Err("The connection dropped before the upload started. Try again.");
         }
         filled += n;
     };
 
-    let name_str = core::str::from_utf8(&file_name_buf[..file_name_len as usize])
-        .map_err(|_| "filename encoding error")?;
+    let name_str = core::str::from_utf8(&file_name_buf[..file_name_len as usize]).map_err(
+        |_| "The file name could not be read. Rename it with plain letters and numbers.",
+    )?;
 
     info!("upload: receiving file '{}'", name_str);
 
-    manager_write_file(sd, target_dir, name_str, &[]).map_err(|_| "write failed")?;
+    manager_write_file(sd, target_dir, name_str, &[]).map_err(
+        |_| "The SD card could not be written. Check that it is inserted and has free space.",
+    )?;
 
     let mut total_written: u32 = 0;
 
@@ -932,7 +1143,7 @@ where
         if let Some(pos) = find_subsequence(&work[..filled], end_marker) {
             if pos > 0 {
                 manager_append_file(sd, target_dir, name_str, &work[..pos])
-                    .map_err(|_| "write failed")?;
+                    .map_err(|_| "The SD card could not be written. Check that it is inserted and has free space.")?;
                 total_written += pos as u32;
             }
             info!("upload: complete, {} bytes written", total_written);
@@ -942,7 +1153,7 @@ where
         if filled > end_marker.len() {
             let safe = filled - end_marker.len();
             manager_append_file(sd, target_dir, name_str, &work[..safe])
-                .map_err(|_| "write failed")?;
+                .map_err(|_| "The SD card could not be written. Check that it is inserted and has free space.")?;
             total_written += safe as u32;
 
             work.copy_within(safe..filled, 0);
@@ -952,12 +1163,12 @@ where
         let n = socket
             .read(&mut work[filled..])
             .await
-            .map_err(|_| "read error during upload")?;
+            .map_err(|_| "The connection dropped before the whole file arrived. Try again.")?;
         if n == 0 {
             if filled > 0 {
                 let _ = manager_append_file(sd, target_dir, name_str, &work[..filled]);
             }
-            return Err("upload incomplete");
+            return Err("The connection dropped before the whole file arrived. Try again.");
         }
         filled += n;
     }
@@ -985,7 +1196,11 @@ async fn handle_manager_list(socket: &mut TcpSocket<'_>, sd: &SdStorage, target:
     let count = match count {
         Ok(n) => n,
         Err(_) => {
-            send_error_response(socket, "directory list failed").await;
+            send_error_response(
+                socket,
+                "The files in this folder could not be listed. Check the SD card and try again.",
+            )
+            .await;
             return;
         }
     };
@@ -1057,7 +1272,11 @@ async fn handle_manager_download(socket: &mut TcpSocket<'_>, sd: &SdStorage, tar
         core::str::from_utf8(&path_buf[..path_len]).ok()
     };
     let Some(name) = core::str::from_utf8(&name_buf[..name_len]).ok() else {
-        send_error_response(socket, "invalid filename").await;
+        send_error_response(
+            socket,
+            "That file name can't be used on the card. Rename it with plain letters and numbers.",
+        )
+        .await;
         return;
     };
 
@@ -1132,13 +1351,23 @@ async fn handle_manager_mkdir(
     };
 
     let Some(name) = core::str::from_utf8(&name_buf[..name_len as usize]).ok() else {
-        send_error_response(socket, "invalid directory name").await;
+        send_error_response(
+            socket,
+            "That folder name can't be used on the card. Use up to 8 letters or numbers.",
+        )
+        .await;
         return;
     };
 
     match manager_ensure_dir(sd, dir, name) {
         Ok(()) => send_ok(socket).await,
-        Err(_) => send_error_response(socket, "create directory failed").await,
+        Err(_) => {
+            send_error_response(
+                socket,
+                "The folder could not be created. Check that the SD card has free space.",
+            )
+            .await
+        }
     }
 }
 
@@ -1187,11 +1416,11 @@ async fn handle_manager_rename(
         core::str::from_utf8(&path_buf[..path_len]).ok()
     };
     let Some(old_name) = core::str::from_utf8(&old_buf[..old_len]).ok() else {
-        send_error_response(socket, "invalid old filename").await;
+        send_error_response(socket, "The file to rename could not be found.").await;
         return;
     };
     let Some(new_name) = core::str::from_utf8(&new_buf[..new_len as usize]).ok() else {
-        send_error_response(socket, "invalid new filename").await;
+        send_error_response(socket, "That new name can't be used on the card. Use up to 8 letters or numbers, plus a 3-letter extension.").await;
         return;
     };
 
@@ -1202,7 +1431,13 @@ async fn handle_manager_rename(
 
     match copy_file_for_rename(sd, dir, old_name, new_name) {
         Ok(()) => send_ok(socket).await,
-        Err(_) => send_error_response(socket, "rename failed").await,
+        Err(_) => {
+            send_error_response(
+                socket,
+                "The file could not be renamed. A file with the new name may already exist.",
+            )
+            .await
+        }
     }
 }
 
@@ -1244,7 +1479,11 @@ async fn handle_manager_delete(
     };
 
     let Some(name) = core::str::from_utf8(&name_buf[..name_len]).ok() else {
-        send_error_response(socket, "invalid filename").await;
+        send_error_response(
+            socket,
+            "That file name can't be used on the card. Rename it with plain letters and numbers.",
+        )
+        .await;
         return;
     };
 
@@ -1260,9 +1499,17 @@ async fn handle_manager_delete(
         Ok(()) => send_ok(socket).await,
         Err(_) => {
             if is_dir {
-                send_error_response(socket, "directory delete failed").await;
+                send_error_response(
+                    socket,
+                    "The folder could not be deleted. Check the SD card and try again.",
+                )
+                .await;
             } else {
-                send_error_response(socket, "delete failed").await;
+                send_error_response(
+                    socket,
+                    "The file could not be deleted. Check the SD card and try again.",
+                )
+                .await;
             }
         }
     }
@@ -1369,16 +1616,18 @@ fn decode_query_path(target: &[u8], out: &mut [u8]) -> Result<usize, &'static st
     let raw = query_value(target, b"p").unwrap_or(b"");
 
     let mut decoded = [0u8; MANAGER_PATH_BUF_LEN];
-    let len = url_decode_to_buf(raw, &mut decoded).ok_or("bad path encoding")?;
+    let len = url_decode_to_buf(raw, &mut decoded)
+        .ok_or("The folder name could not be read. Go back to the top folder and try again.")?;
 
     normalize_manager_path(&decoded[..len], out)
 }
 
 fn decode_query_name(target: &[u8], key: &[u8], out: &mut [u8; 13]) -> Result<usize, &'static str> {
-    let raw = query_value(target, key).ok_or("missing filename")?;
+    let raw = query_value(target, key).ok_or("No file name was sent. Choose the file again.")?;
 
     let mut decoded = [0u8; 13];
-    let len = url_decode_to_buf(raw, &mut decoded).ok_or("bad filename encoding")?;
+    let len = url_decode_to_buf(raw, &mut decoded)
+        .ok_or("The file name could not be read. Rename it with plain letters and numbers.")?;
 
     normalize_manager_name(&decoded[..len], out)
 }
@@ -1446,7 +1695,7 @@ fn normalize_manager_path(raw: &[u8], out: &mut [u8]) -> Result<usize, &'static 
     }
 
     if raw.len() >= out.len() {
-        return Err("path too long");
+        return Err("That folder path is too long for the card.");
     }
 
     let mut pos = 0usize;
@@ -1458,15 +1707,17 @@ fn normalize_manager_path(raw: &[u8], out: &mut [u8]) -> Result<usize, &'static 
             let component = &raw[component_start..i];
 
             if component.is_empty() || component == b"." || component == b".." {
-                return Err("invalid path component");
+                return Err("One of the folder names can't be used on the card.");
             }
 
             if component.iter().any(|&b| b == b'\\' || b == b':') {
-                return Err("invalid path separator");
+                return Err("Folder names can't contain slashes.");
             }
 
             if component_count >= MANAGER_MAX_PATH_COMPONENTS {
-                return Err("path depth exceeds Wi-Fi transfer limit");
+                return Err(
+                    "That folder is nested too deeply. Use a folder closer to the top of the card.",
+                );
             }
 
             let mut checked = [0u8; 13];
@@ -1491,22 +1742,28 @@ fn normalize_manager_name(raw: &[u8], out: &mut [u8; 13]) -> Result<usize, &'sta
     let raw = trim_ascii(raw);
 
     if raw.is_empty() || raw == b"." || raw == b".." {
-        return Err("invalid name");
+        return Err(
+            "That name can't be used on the card. Use up to 8 letters or numbers, plus a 3-letter extension.",
+        );
     }
 
     if raw.len() > 12 {
-        return Err("name must fit 8.3 format");
+        return Err(
+            "Names on the card can have up to 8 letters or numbers, plus a 3-letter extension.",
+        );
     }
 
     let mut dot_seen = false;
     for (idx, &b) in raw.iter().enumerate() {
         if b == b'.' {
             if dot_seen || idx == 0 || idx + 1 == raw.len() {
-                return Err("invalid dot in name");
+                return Err("A name can have only one dot, before the extension.");
             }
             dot_seen = true;
         } else if !is_valid_83_char(b) {
-            return Err("invalid name character");
+            return Err(
+                "That name has a character the card can't store. Use plain letters and numbers.",
+            );
         }
     }
 
@@ -1518,20 +1775,24 @@ fn sanitize_new_manager_name(raw: &[u8], directory: bool) -> Result<([u8; 13], u
     let raw = trim_ascii(raw);
 
     if raw.is_empty() || raw == b"." || raw == b".." {
-        return Err("invalid name");
+        return Err(
+            "That name can't be used on the card. Use up to 8 letters or numbers, plus a 3-letter extension.",
+        );
     }
 
     if raw.iter().any(|&b| b == b'/' || b == b'\\' || b == b':') {
-        return Err("path separators are not allowed");
+        return Err("Names can't contain slashes.");
     }
 
     if directory && raw.iter().any(|&b| b == b'.') {
-        return Err("directory names must not contain dot");
+        return Err("Folder names can't contain a dot.");
     }
 
     let (name, len) = sanitize_83(raw);
     if len == 0 {
-        return Err("invalid name");
+        return Err(
+            "That name can't be used on the card. Use up to 8 letters or numbers, plus a 3-letter extension.",
+        );
     }
 
     Ok((name, len))
@@ -2093,49 +2354,51 @@ async fn render_screen(
     bumps: &ButtonFeedback,
     full_refresh: bool,
 ) {
-    let heading_h = heading.line_height;
-    let body_h = body.line_height;
-    let body_stride = body_h + BODY_LINE_GAP;
-
-    let heading_region = Region::new(HEADING_X, CONTENT_TOP + 12, HEADING_W, heading_h);
-
-    let body_area_top = CONTENT_TOP + 12 + heading_h + 40;
-    let body_area_bottom = FOOTER_Y.saturating_sub(20);
-    let body_area_h = body_area_bottom.saturating_sub(body_area_top);
-    let total_body_h = if lines.is_empty() {
-        0
-    } else {
-        (lines.len() as u16 - 1) * body_stride + body_h
-    };
-    let body_start_y = body_area_top + body_area_h.saturating_sub(total_body_h) / 2;
-
-    let footer_region = Region::new(BODY_X, FOOTER_Y, BODY_W, body_h);
-
+    let _ = heading;
     let draw = |s: &mut StripBuffer| {
-        BitmapLabel::new(heading_region, "Wi-Fi Transfer", heading)
-            .alignment(Alignment::CenterLeft)
-            .draw(s)
-            .unwrap();
-
-        for (i, line) in lines.iter().enumerate() {
-            if line.is_empty() {
+        crossink_internal::draw_header(s, "Wi-Fi Transfer", "Wi-Fi on");
+        let mut y = crossink_internal::BODY_TOP;
+        let mut first = true;
+        for line in lines.iter().filter(|l| !l.is_empty()) {
+            if first {
+                y = crossink_internal::draw_empty_state(s, y, line, "");
+                first = false;
                 continue;
             }
-            let y = body_start_y + (i as u16) * body_stride;
-            let region = Region::new(BODY_X, y, BODY_W, body_h);
-            BitmapLabel::new(region, line, body)
-                .alignment(Alignment::Center)
-                .draw(s)
-                .unwrap();
+            if line.starts_with("http://") {
+                // The address to type, large and boxed, as in the design.
+                let big = fonts::ui_heading_font_fixed();
+                let boxed = Region::new(
+                    crossink_internal::BODY_X,
+                    y + 10,
+                    crossink_internal::BODY_W,
+                    big.line_height + 24,
+                );
+                boxed
+                    .to_rect()
+                    .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 2))
+                    .draw(s)
+                    .unwrap();
+                BitmapLabel::new(boxed, line, big)
+                    .alignment(Alignment::Center)
+                    .semibold()
+                    .draw(s)
+                    .unwrap();
+                y = boxed.y + boxed.h + 12;
+                continue;
+            }
+            y = crossink_internal::draw_wrapped(
+                s,
+                y + 4,
+                crossink_internal::BODY_BOTTOM,
+                line,
+                body,
+                BitmapTextWeight::Regular,
+            );
         }
-
         if let Some(text) = footer {
-            BitmapLabel::new(footer_region, text, body)
-                .alignment(Alignment::Center)
-                .draw(s)
-                .unwrap();
+            crossink_internal::draw_hint_line(s, text);
         }
-
         bumps.draw(s);
     };
 

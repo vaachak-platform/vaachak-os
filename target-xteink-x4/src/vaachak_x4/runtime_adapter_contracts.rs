@@ -62,7 +62,6 @@ pub enum StoragePathContractKind {
     TitleCacheFile,
     SleepRoot,
     SleepDailyRoot,
-    SleepModeFile,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,31 +124,25 @@ pub const STORAGE_PATH_RUNTIME_CONTRACTS: &[StoragePathRuntimeContract] = &[
     StoragePathRuntimeContract {
         kind: StoragePathContractKind::SettingsFile,
         core_owner: "Settings state model path",
-        runtime_path: "/_x4/SETTINGS.TXT",
+        runtime_path: "/VAACHAK/SETTINGS.TXT",
         behavior_owner: ACTIVE_RUNTIME_NAME,
     },
     StoragePathRuntimeContract {
         kind: StoragePathContractKind::TitleCacheFile,
         core_owner: "TitleCacheRecordModel path",
-        runtime_path: "/_x4/TITLES.BIN",
+        runtime_path: "/VAACHAK/TITLES.BIN",
         behavior_owner: ACTIVE_RUNTIME_NAME,
     },
     StoragePathRuntimeContract {
         kind: StoragePathContractKind::SleepRoot,
         core_owner: "SleepImageModeModel path",
-        runtime_path: "/sleep",
+        runtime_path: "/VAACHAK/SLEEP",
         behavior_owner: ACTIVE_RUNTIME_NAME,
     },
     StoragePathRuntimeContract {
         kind: StoragePathContractKind::SleepDailyRoot,
-        core_owner: "SleepImageModeModel daily path",
-        runtime_path: "/sleep/daily",
-        behavior_owner: ACTIVE_RUNTIME_NAME,
-    },
-    StoragePathRuntimeContract {
-        kind: StoragePathContractKind::SleepModeFile,
-        core_owner: "SleepImageModeModel persistence path",
-        runtime_path: "/SLPMODE.TXT",
+        core_owner: "SleepImageModeModel random image path",
+        runtime_path: "/VAACHAK/SLEEP/SLEEPnn.BMP",
         behavior_owner: ACTIVE_RUNTIME_NAME,
     },
 ];

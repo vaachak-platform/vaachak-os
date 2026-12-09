@@ -12,21 +12,33 @@ use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::{BitmapLabel, Bitma
 use crate::vaachak_x4::x4_apps::fonts;
 use crate::vaachak_x4::x4_apps::fonts::bitmap::BitmapFont;
 use crate::vaachak_x4::x4_apps::ui::{Alignment, Region};
-use crate::vaachak_x4::x4_kernel::board::SCREEN_H;
 use crate::vaachak_x4::x4_kernel::board::action::{Action, ButtonMapper};
 use crate::vaachak_x4::x4_kernel::board::button::Button;
+use crate::vaachak_x4::x4_kernel::board::{SCREEN_H, SCREEN_W};
 use crate::vaachak_x4::x4_kernel::drivers::strip::StripBuffer;
 
 const FOOTER_TAB_COUNT: usize = 4;
 const FOOTER_BUTTON_W: u16 = 106;
-const TAB_H: u16 = 34;
-const BOTTOM_INSET: u16 = 10;
+const TAB_H: u16 = 36;
+const BOTTOM_INSET: u16 = 8;
 const FOOTER_X4_POSITIONS: [u16; FOOTER_TAB_COUNT] = [25, 130, 245, 350];
 
 pub const BUTTON_BAR_H: u16 = TAB_H + BOTTOM_INSET;
 
+// X4: the four bezel buttons under the screen.
+#[cfg(not(feature = "board-sticky"))]
 const FOOTER_BUTTONS: [Button; FOOTER_TAB_COUNT] =
     [Button::Back, Button::Confirm, Button::Left, Button::Right];
+
+// Sticky: Back (UP+DOWN chord), OK, UP (Prev), DOWN (Next); it has no
+// jump buttons, so the footer shows what its three buttons do.
+#[cfg(feature = "board-sticky")]
+const FOOTER_BUTTONS: [Button; FOOTER_TAB_COUNT] = [
+    Button::Back,
+    Button::Confirm,
+    Button::VolUp,
+    Button::VolDown,
+];
 
 fn footer_tab_region(index: usize) -> Region {
     let x = FOOTER_X4_POSITIONS
@@ -44,6 +56,7 @@ fn footer_tab_region(index: usize) -> Region {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum LabelMode {
     Default,
+    Home,
     Reader,
     Settings,
     Games,
@@ -57,6 +70,15 @@ fn default_action_label(mode: LabelMode, action: Action) -> &'static str {
             Action::NextJump => ">>",
             Action::PrevJump => "<<",
             Action::Select => "OK",
+            Action::Back => "Back",
+            Action::Menu => "",
+        },
+        LabelMode::Home => match action {
+            Action::Next => "Down",
+            Action::Prev => "Up",
+            Action::NextJump => "Next",
+            Action::PrevJump => "Prev",
+            Action::Select => "Open",
             Action::Back => "Back",
             Action::Menu => "",
         },
@@ -148,7 +170,11 @@ impl ButtonFeedback {
         }
     }
 
-    fn label_for_action(&self, action: Action) -> &'static str {
+    fn label_for_action_with_quick_menu(
+        &self,
+        action: Action,
+        reader_quick_menu_open: bool,
+    ) -> &'static str {
         if self.mode == LabelMode::Settings
             && matches!(action, Action::Select)
             && self.settings_focus_tabs
@@ -156,10 +182,29 @@ impl ButtonFeedback {
             let next = (self.settings_tab as usize + 1) % DEFAULT_SETTINGS_TABS.len();
             return DEFAULT_SETTINGS_TABS[next];
         }
+
+        if self.mode == LabelMode::Reader && reader_quick_menu_open {
+            match action {
+                Action::Select => return "OK",
+                Action::Back => return "Close",
+                Action::PrevJump => return "\u{2039} Less",
+                Action::NextJump => return "More \u{203A}",
+                _ => {}
+            }
+        }
+
         default_action_label(self.mode, action)
     }
 
     pub fn draw(&self, strip: &mut StripBuffer) {
+        self.draw_with_reader_quick_menu(strip, false)
+    }
+
+    pub fn draw_with_reader_quick_menu(
+        &self,
+        strip: &mut StripBuffer,
+        reader_quick_menu_open: bool,
+    ) {
         let font = fonts::ui_body_font_fixed();
         let mapper = if self.swap {
             let mut m = ButtonMapper::new();
@@ -168,6 +213,17 @@ impl ButtonFeedback {
         } else {
             ButtonMapper::new()
         };
+
+        // One rule across the top of the bar, plain labels, and the OK
+        // button's action in a dark pill so the main action stands out.
+        let bar_top = SCREEN_H.saturating_sub(BUTTON_BAR_H);
+        let rule = Region::new(0, bar_top, SCREEN_W, 2);
+        if rule.intersects(strip.logical_window()) {
+            rule.to_rect()
+                .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+                .draw(strip)
+                .unwrap();
+        }
 
         for (idx, button) in FOOTER_BUTTONS.iter().enumerate() {
             let r = footer_tab_region(idx);
@@ -180,20 +236,31 @@ impl ButtonFeedback {
                 .into_styled(PrimitiveStyle::with_fill(BinaryColor::Off))
                 .draw(strip)
                 .unwrap();
-            r.to_rect()
-                .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1))
-                .draw(strip)
-                .unwrap();
 
             let action = mapper.map_button(*button);
-            let label = self.label_for_action(action);
+            let label = self.label_for_action_with_quick_menu(action, reader_quick_menu_open);
             if label.is_empty() {
                 continue;
+            }
+
+            let primary = matches!(action, Action::Select);
+            if primary {
+                Region::new(
+                    r.x + 8,
+                    r.y + 3,
+                    r.w.saturating_sub(16),
+                    r.h.saturating_sub(6),
+                )
+                .to_rect()
+                .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+                .draw(strip)
+                .unwrap();
             }
 
             BitmapLabel::new(r, label, font)
                 .alignment(Alignment::Center)
                 .weight(BitmapTextWeight::SemiBold)
+                .inverted(primary)
                 .draw(strip)
                 .unwrap();
         }

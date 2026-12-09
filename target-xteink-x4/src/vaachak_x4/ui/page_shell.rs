@@ -29,7 +29,7 @@ pub const TOUCHES_VENDOR_PULP_OS: bool = false;
 pub const TOUCHES_DISPLAY_REFRESH_SCHEDULER: bool = false;
 pub const TOUCHES_SSD1677_DRIVER: bool = false;
 
-pub const DEFAULT_SETTINGS_TABS: [&str; 4] = ["Display", "Reader", "Controls", "System"];
+pub const DEFAULT_SETTINGS_TABS: [&str; 4] = ["Display", "Reading", "Buttons", "Device"];
 pub const DEFAULT_READER_TABS: [&str; 4] = ["Recent", "Books", "Files", "Bookmarks"];
 pub const DEFAULT_NETWORK_TABS: [&str; 4] = ["Wi-Fi", "Transfer", "Time", "Status"];
 pub const DEFAULT_FOOTER_LABELS: [&str; 4] = ["Back", "Select", "Up", "Down"];
@@ -99,11 +99,11 @@ pub const UI_SHELL_TOKENS: UiShellTokens = UiShellTokens {
     header_height: 88,
     tab_bar_height: 34,
     footer_height: 48,
-    row_height: 42,
-    section_height: 30,
+    row_height: crate::vaachak_x4::ui::ui_metrics::LIST_ROW_H,
+    section_height: crate::vaachak_x4::ui::ui_metrics::LIST_SECTION_H,
     row_gap: 0,
     content_top_gap: 16,
-    value_column_width: 142,
+    value_column_width: crate::vaachak_x4::ui::ui_metrics::VALUE_COLUMN_W + 4,
     value_pill_min_width: 76,
     scrollbar_width: 3,
 };

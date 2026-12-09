@@ -5,9 +5,7 @@
 //! catalog remains authoritative; Lua catalog entries are optional additions
 //! produced from already-discovered model records.
 
-use crate::vaachak_x4::apps::app_catalog::{
-    DAILY_MANTRA_APP, READER_APP, SystemAppDescriptor, SystemAppKind,
-};
+use crate::vaachak_x4::apps::app_catalog::{READER_APP, SystemAppDescriptor, SystemAppKind};
 use vaachak_core::models::lua_app_catalog::{
     LuaAppDashboardCatalogModel, LuaDashboardCategoryModel, native_apps_are_authoritative,
 };
@@ -54,25 +52,18 @@ impl NativeDashboardCatalogBridgeEntry {
 /// Keep this list aligned with `apps::app_catalog`; do not make Lua apps part of
 /// this list. Lua apps remain optional catalog additions built from registry
 /// model records.
-pub const BUILTIN_NATIVE_DASHBOARD_CATALOG: [NativeDashboardCatalogBridgeEntry; 2] = [
-    NativeDashboardCatalogBridgeEntry::from_system_app(
+pub const BUILTIN_NATIVE_DASHBOARD_CATALOG: [NativeDashboardCatalogBridgeEntry; 1] =
+    [NativeDashboardCatalogBridgeEntry::from_system_app(
         READER_APP,
         LuaDashboardCategoryModel::Reader,
         0,
-    ),
-    NativeDashboardCatalogBridgeEntry::from_system_app(
-        DAILY_MANTRA_APP,
-        LuaDashboardCategoryModel::Tools,
-        1,
-    ),
-];
+    )];
 
 /// Maps current native app kinds into the dashboard categories understood by the
 /// Lua catalog model.
 pub const fn dashboard_category_for_native_kind(kind: SystemAppKind) -> LuaDashboardCategoryModel {
     match kind {
         SystemAppKind::Reading => LuaDashboardCategoryModel::Reader,
-        SystemAppKind::SleepScreen => LuaDashboardCategoryModel::Tools,
     }
 }
 
@@ -156,8 +147,6 @@ pub fn describe_lua_catalog_bridge(registry: &LuaAppRegistryModel) -> LuaCatalog
 pub const fn native_snapshot_categories_match_native_kinds() -> bool {
     category_code(BUILTIN_NATIVE_DASHBOARD_CATALOG[0].category)
         == category_code(dashboard_category_for_native_kind(READER_APP.kind))
-        && category_code(BUILTIN_NATIVE_DASHBOARD_CATALOG[1].category)
-            == category_code(dashboard_category_for_native_kind(DAILY_MANTRA_APP.kind))
 }
 
 const fn category_code(category: LuaDashboardCategoryModel) -> u8 {

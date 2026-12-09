@@ -168,7 +168,7 @@ impl<'k> KernelHandle<'k> {
 
     #[inline]
     pub fn read_app_data_start(&mut self, name: &str, buf: &mut [u8]) -> Result<(u32, usize)> {
-        storage::read_file_start_in_dir(&self.kernel.sd, storage::X4_DIR, name, buf)
+        storage::read_app_data_start(&self.kernel.sd, name, buf)
     }
 
     /// Reads the first chunk of `/VAACHAK/APPS/<app_id>/<name>` for the
@@ -448,6 +448,16 @@ impl<'k> KernelHandle<'k> {
         let k = &mut *self.kernel;
         k.dir_cache.ensure_loaded(&k.sd)?;
         Ok(k.dir_cache.page(offset, buf))
+    }
+
+    /// The on-screen title for a book, the same in every list. See
+    /// `library::titles::choose_title`.
+    pub fn book_title(&mut self, source_path: &str, stored: &str) -> String {
+        let k = &mut *self.kernel;
+        let _ = k.dir_cache.ensure_loaded(&k.sd);
+        let base = source_path.trim().rsplit('/').next().unwrap_or("");
+        let scanned = k.dir_cache.find_real_title(base);
+        crate::vaachak_x4::library::titles::choose_title(source_path, scanned, stored)
     }
 
     pub fn invalidate_dir_cache(&mut self) {

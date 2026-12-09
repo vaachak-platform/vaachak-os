@@ -105,6 +105,21 @@ where
         self.rotation
     }
 
+    // rotation as addressed in panel RAM: the logical rotation plus the
+    // board's mounting offset (half a turn on the reTerminal Sticky)
+    const fn panel_rotation(&self) -> Rotation {
+        if crate::vaachak_x4::x4_kernel::board::profile::PANEL_ROTATE_180 {
+            match self.rotation {
+                Rotation::Deg0 => Rotation::Deg180,
+                Rotation::Deg90 => Rotation::Deg270,
+                Rotation::Deg180 => Rotation::Deg0,
+                Rotation::Deg270 => Rotation::Deg90,
+            }
+        } else {
+            self.rotation
+        }
+    }
+
     pub fn reset(&mut self, delay: &mut Delay) {
         let _ = self.rst.set_high();
         delay.delay_millis(20);
@@ -144,7 +159,7 @@ where
         let mut y = py;
         while y < py + ph {
             let rows = max_rows.min(py + ph - y);
-            strip.begin_window(self.rotation, px, y, pw, rows);
+            strip.begin_window(self.panel_rotation(), px, y, pw, rows);
             draw(strip);
 
             if needs_mask && row_bytes > 0 {
@@ -180,7 +195,7 @@ where
         let mut y = py;
         while y < py + ph {
             let rows = max_rows.min(py + ph - y);
-            strip.begin_window(self.rotation, px, y, pw, rows);
+            strip.begin_window(self.panel_rotation(), px, y, pw, rows);
             draw(strip);
 
             if needs_mask && row_bytes > 0 {
@@ -223,7 +238,7 @@ where
         let mut y = py;
         while y < py + ph {
             let rows = max_rows.min(py + ph - y);
-            strip.begin_window(self.rotation, px, y, pw, rows);
+            strip.begin_window(self.panel_rotation(), px, y, pw, rows);
             draw(strip);
 
             if needs_mask && row_bytes > 0 {
@@ -267,7 +282,7 @@ where
     }
 
     fn transform_region(&self, x: u16, y: u16, w: u16, h: u16) -> (u16, u16, u16, u16) {
-        match self.rotation {
+        match self.panel_rotation() {
             Rotation::Deg0 => (x, y, w, h),
             Rotation::Deg90 => (WIDTH - y - h, x, h, w),
             Rotation::Deg180 => (WIDTH - x - w, HEIGHT - y - h, w, h),
@@ -350,6 +365,8 @@ where
             unsafe {
                 core::arch::asm!("wfi", options(nomem, nostack));
             }
+            #[cfg(not(target_arch = "riscv32"))]
+            core::hint::spin_loop();
         }
     }
 
@@ -522,7 +539,7 @@ where
             delay.delay_millis(1);
 
             for i in 0..STRIP_COUNT {
-                strip.begin_strip(self.rotation, i);
+                strip.begin_strip(self.panel_rotation(), i);
                 draw(strip);
                 self.send_data(strip.data());
             }

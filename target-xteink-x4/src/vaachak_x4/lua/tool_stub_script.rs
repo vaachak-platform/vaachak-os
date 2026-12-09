@@ -1,12 +1,10 @@
-//! SD-loaded Lua tools stub contract for Vaachak OS.
+//! SD-loaded Lua tools stub contract for Vaachak.
 //!
 //! Physical folders remain uppercase 8.3-safe under `/VAACHAK/APPS`, while
 //! logical app ids remain descriptive snake_case in APP.TOM.
 
 pub const LUA_TOOLS_DICTIONARY_UNIT_CONVERTER_STUB_PACK_MARKER: &str =
     "vaachak-lua-tools-dictionary-unit-converter-stub-pack-ok";
-
-pub const LUA_DAILY_BHAGVAT_GEETA_QUOTE_MARKER: &str = "vaachak-lua-daily-bhagvat-geeta-quote-ok";
 
 pub const LUA_DAILY_BHAGVAT_GEETA_QUOTE_DATA_FILE: &str = "QUOTES.TXT";
 
@@ -37,7 +35,7 @@ pub const LUA_TOOL_APPS: [LuaToolApp; 3] = [
     LuaToolApp {
         folder: "BGQUOTE",
         logical_id: "daily_bhagvat_geeta_quote",
-        display_name: "Daily Bhagvat Geeta Quote",
+        display_name: "Daily Gita Quote",
         detail: "Daily quote selected by Date & Time",
         data_file: LUA_DAILY_BHAGVAT_GEETA_QUOTE_DATA_FILE,
     },
@@ -149,8 +147,8 @@ impl LuaToolStubScreen {
             source: LuaToolStubSource::BuiltInFallback,
             title: LuaToolText::from_str(app.display_name),
             line1: LuaToolText::from_str(app.detail),
-            line2: LuaToolText::from_str("Upload APP.TOM + MAIN.LUA over Wi-Fi Transfer."),
-            line3: LuaToolText::from_str("Back exits safely to Tools."),
+            line2: LuaToolText::from_str("Copy this tool's folder again with Wi-Fi."),
+            line3: LuaToolText::from_str("Press Back to return"),
             footer,
         }
     }
@@ -167,8 +165,10 @@ impl LuaToolStubScreen {
         screen.title.set(app.display_name);
         screen.line1.set(primary);
         screen.line2.set(remediation);
-        screen.line3.set("Back exits safely to Tools.");
-        screen.footer.set("Canonical root: /VAACHAK/APPS");
+        screen.line3.set("Press Back to return");
+        screen
+            .footer
+            .set("App folders live in /VAACHAK/APPS on the SD card");
         screen
     }
 
@@ -407,7 +407,7 @@ mod tests {
     #[test]
     fn selects_geeta_quote_by_day_index() {
         let manifest = "id = \"daily_bhagvat_geeta_quote\"";
-        let script = "display_title = \"Daily Bhagvat Geeta Quote\"";
+        let script = "display_title = \"Example Quote\"";
         let quotes = "1|2.47|First quote\n2|4.7|Second quote";
         let screen = build_daily_bhagvat_geeta_quote_runtime(
             2,
@@ -420,5 +420,14 @@ mod tests {
         assert_eq!(screen.source, LuaToolStubSource::SdLuaScript);
         assert_eq!(screen.line1(), "Second quote");
         assert_eq!(screen.line3(), "4.7");
+    }
+
+    #[test]
+    fn gita_quote_tool_reads_bgquote_folder() {
+        assert_eq!(lua_tool_count(), 3);
+        let app = lua_tool_app(2);
+        assert_eq!(app.folder, "BGQUOTE");
+        assert_eq!(app.logical_id, "daily_bhagvat_geeta_quote");
+        assert_eq!(app.data_file, "QUOTES.TXT");
     }
 }

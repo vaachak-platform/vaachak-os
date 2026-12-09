@@ -2,7 +2,7 @@
 //
 // The active runtime already owns AppId::Settings.  This screen keeps the
 // existing loaded SystemSettings available to the app manager, while the reader-preference work
-// persists the safe Settings rows through the existing _X4/SETTINGS.TXT path.
+// persists Settings rows through /VAACHAK/SETTINGS.TXT.
 
 use core::fmt::Write as _;
 
@@ -24,10 +24,10 @@ use crate::vaachak_x4::x4_kernel::kernel::config::{
     self, ReaderPreferences, SystemSettings, WifiConfig, parse_settings_txt, write_settings_txt,
 };
 
-const ROW_H: u16 = 40;
+const ROW_H: u16 = crate::vaachak_x4::ui::ui_metrics::by_board(48, 56);
 const ROW_GAP: u16 = 0;
 const ROW_STRIDE: u16 = ROW_H + ROW_GAP;
-const FIXED_INTERFACE_FONT_LABEL: &str = "Inter";
+const FIXED_INTERFACE_FONT_LABEL: &str = "Atkinson";
 pub const SETTINGS_CROSSINK_VISUAL_MARKER: &str = "crossink-visual-parity-vaachak-ok";
 pub const SETTINGS_CROSSINK_RENDERER_MARKER: &str = "crossink-settings-renderer-vaachak-ok";
 pub const SETTINGS_CROSSINK_VISUAL_PARITY_MARKER: &str =
@@ -54,25 +54,6 @@ const CONTENT_PAD_X: u16 = 20;
 const VALUE_W: u16 = 170;
 const VALUE_PAD: u16 = 8;
 const TAB_COUNT: u8 = DEFAULT_SETTINGS_TABS.len() as u8;
-const SLEEP_IMAGE_MODE_FILE: &str = "SLPMODE.TXT";
-const SLEEP_IMAGE_MODE_COUNT: u8 = 6;
-const SLEEP_IMAGE_MODE_VALUES: [&str; SLEEP_IMAGE_MODE_COUNT as usize] = [
-    "daily",
-    "fast-daily",
-    "static",
-    "cached",
-    "text",
-    "no-redraw",
-];
-const SLEEP_IMAGE_MODE_LABELS: [&str; SLEEP_IMAGE_MODE_COUNT as usize] = [
-    "Daily",
-    "Fast Daily",
-    "Static",
-    "Cached",
-    "Text",
-    "No Redraw",
-];
-
 const TITLE_CACHE_ACTION_NONE: u8 = 0;
 const TITLE_CACHE_ACTION_RELOAD: u8 = 1;
 const TITLE_CACHE_ACTION_REBUILD: u8 = 2;
@@ -108,7 +89,6 @@ enum SettingsRowKind {
     StorageRebuildCache,
     DeviceBattery,
     DeviceSleepTimeout,
-    DeviceSleepImageMode,
     DeviceButtonTest,
     AboutOs,
     AboutDevice,
@@ -122,22 +102,14 @@ struct SettingsRow {
     kind: SettingsRowKind,
 }
 
-const DISPLAY_ROWS: [SettingsRow; 8] = [
+const DISPLAY_ROWS: [SettingsRow; 6] = [
     SettingsRow {
-        label: "Sleep Screen",
-        kind: SettingsRowKind::DeviceSleepImageMode,
+        label: "Sleep Images",
+        kind: SettingsRowKind::StaticValue("/VAACHAK/SLEEP"),
     },
     SettingsRow {
-        label: "Sleep Screen Cover Mode",
-        kind: SettingsRowKind::StaticValue("Fit"),
-    },
-    SettingsRow {
-        label: "Sleep Screen Cover Filter",
-        kind: SettingsRowKind::StaticValue("None"),
-    },
-    SettingsRow {
-        label: "Hide Battery %",
-        kind: SettingsRowKind::StaticValue("Never"),
+        label: "Sleep Format",
+        kind: SettingsRowKind::StaticValue("800x480 1-bit BMP"),
     },
     SettingsRow {
         label: "Refresh Frequency",
@@ -285,11 +257,11 @@ const SYSTEM_ROWS: [SettingsRow; 12] = [
         kind: SettingsRowKind::Section("About"),
     },
     SettingsRow {
-        label: "VaachakOS",
+        label: "Firmware",
         kind: SettingsRowKind::AboutOs,
     },
     SettingsRow {
-        label: "Xteink X4",
+        label: "Device",
         kind: SettingsRowKind::AboutDevice,
     },
     SettingsRow {
@@ -297,7 +269,7 @@ const SYSTEM_ROWS: [SettingsRow; 12] = [
         kind: SettingsRowKind::AboutBuild,
     },
     SettingsRow {
-        label: "Storage Layout",
+        label: "Data folder",
         kind: SettingsRowKind::AboutStorage,
     },
 ];
@@ -332,7 +304,6 @@ pub struct SettingsApp {
     ui_font_source: u8,
     device_sleep_timeout: u8,
     device_battery_mv: u16,
-    sleep_image_mode: u8,
     title_cache_mode: u8,
     title_cache_status: u8,
     title_cache_action: u8,
@@ -364,7 +335,6 @@ impl SettingsApp {
             ui_font_source: 1,
             device_sleep_timeout: 1,
             device_battery_mv: 0,
-            sleep_image_mode: 0,
             title_cache_mode: 0,
             title_cache_status: TITLE_CACHE_STATUS_READY,
             title_cache_action: TITLE_CACHE_ACTION_NONE,
@@ -431,7 +401,6 @@ impl SettingsApp {
         }
 
         self.sync_local_from_system_settings();
-        self.load_sleep_image_mode(k);
         self.loaded = true;
     }
 
@@ -457,26 +426,6 @@ impl SettingsApp {
         let existing = Self::read_wifi_credentials_from_settings_file(k);
         if existing.has_credentials() && !existing.password().is_empty() {
             self.wifi = existing;
-        }
-    }
-
-    fn load_sleep_image_mode(&mut self, k: &mut KernelHandle<'_>) {
-        let mut buf = [0u8; 32];
-        self.sleep_image_mode = match k.read_file_start(SLEEP_IMAGE_MODE_FILE, &mut buf) {
-            Ok((_size, n)) if n > 0 => parse_sleep_image_mode(&buf[..n]),
-            _ => 0,
-        };
-    }
-
-    fn save_sleep_image_mode(&self, k: &mut KernelHandle<'_>) -> bool {
-        let mut buf = [0u8; 16];
-        let len = write_sleep_image_mode(self.sleep_image_mode, &mut buf);
-        match k.write_file(SLEEP_IMAGE_MODE_FILE, &buf[..len]) {
-            Ok(_) => true,
-            Err(e) => {
-                log::error!("settings: sleep image mode save failed: {}", e);
-                false
-            }
         }
     }
 
@@ -609,8 +558,7 @@ impl SettingsApp {
             }
         };
 
-        let sleep_mode_saved = self.save_sleep_image_mode(k);
-        settings_saved && sleep_mode_saved
+        settings_saved
     }
 
     fn active_rows(&self) -> &'static [SettingsRow] {
@@ -829,11 +777,6 @@ impl SettingsApp {
                 self.queue_title_cache_action(action);
                 true
             }
-            SettingsRowKind::DeviceSleepImageMode => {
-                self.sleep_image_mode =
-                    cycle_index(self.sleep_image_mode, SLEEP_IMAGE_MODE_COUNT, delta);
-                true
-            }
             _ => false,
         };
 
@@ -938,23 +881,28 @@ impl SettingsApp {
                     ["5 min", "10 min", "30 min", "Never"][self.device_sleep_timeout as usize]
                 );
             }
-            SettingsRowKind::DeviceSleepImageMode => {
-                let _ = write!(buf, "{}", sleep_image_mode_name(self.sleep_image_mode));
-            }
             SettingsRowKind::DeviceButtonTest => {
                 let _ = write!(buf, "Coming soon");
             }
             SettingsRowKind::AboutOs => {
-                let _ = write!(buf, "VaachakOS");
+                let _ = write!(buf, "Vaachak {}", env!("CARGO_PKG_VERSION"));
             }
             SettingsRowKind::AboutDevice => {
-                let _ = write!(buf, "Xteink X4");
+                let _ = write!(
+                    buf,
+                    "{}",
+                    crate::vaachak_x4::x4_kernel::board::profile::DEVICE_NAME
+                );
             }
             SettingsRowKind::AboutBuild => {
-                let _ = write!(buf, "riscv32 release");
+                let _ = write!(
+                    buf,
+                    "{}",
+                    crate::vaachak_x4::x4_kernel::board::profile::BUILD_LABEL
+                );
             }
             SettingsRowKind::AboutStorage => {
-                let _ = write!(buf, "_X4 + TITLES.BIN");
+                let _ = write!(buf, "/VAACHAK");
             }
         }
     }
@@ -1099,7 +1047,7 @@ impl SettingsApp {
             SCREEN_W.saturating_sub(HEADER_TEXT_X + STATUS_W + 16),
             HEADER_H.saturating_sub(10),
         );
-        BitmapLabel::new(title_region, "Settings", self.ui_fonts.heading)
+        BitmapLabel::new(title_region, "Preferences", fonts::ui_heading_font_fixed())
             .alignment(Alignment::CenterLeft)
             .semibold()
             .draw(strip)
@@ -1123,59 +1071,57 @@ impl SettingsApp {
             .draw(strip)
             .unwrap();
 
+        // Heavy inset rule under the title, as on Home and every page.
         draw_region_fill(
             strip,
-            Region::new(PAGE_X, TAB_Y.saturating_sub(1), PAGE_W, 1),
+            Region::new(16, TAB_Y.saturating_sub(3), PAGE_W.saturating_sub(32), 2),
             BinaryColor::On,
         );
         self.draw_tab_bar(strip);
     }
 
     fn draw_tab_bar(&self, strip: &mut StripBuffer) {
-        let tab_font = fonts::ui_list_font_fixed();
+        // Boxed tab control from the design: one outlined box split into
+        // equal segments with the current tab filled dark.
+        let tab_font = fonts::ui_body_font_fixed();
         let bar = Region::new(PAGE_X, TAB_Y, PAGE_W, TAB_H);
+        draw_region_fill(strip, bar, BinaryColor::Off);
 
-        draw_region_dither(strip, bar);
-        draw_region_fill(
-            strip,
-            Region::new(PAGE_X, TAB_Y + TAB_H - 1, PAGE_W, 1),
-            BinaryColor::On,
-        );
-
-        let mut x = TAB_TEXT_X;
+        let box_x: u16 = 20;
+        let box_w = SCREEN_W - box_x * 2;
+        let box_y = TAB_Y + 6;
+        let box_h = TAB_H.saturating_sub(12);
+        let count = DEFAULT_SETTINGS_TABS.len() as u16;
+        let seg_w = box_w / count;
         for (idx, label) in DEFAULT_SETTINGS_TABS.iter().enumerate() {
             let selected = idx as u8 == self.selected_tab;
-            let text_w = tab_font.measure_str(label).saturating_add(8);
-            let label_region = Region::new(x, TAB_Y + 6, text_w, TAB_H.saturating_sub(12));
-
+            let x = box_x + idx as u16 * seg_w;
+            let w = if idx as u16 + 1 == count {
+                box_x + box_w - x
+            } else {
+                seg_w
+            };
+            let seg = Region::new(x, box_y, w, box_h);
             if selected {
-                if self.focus_tabs {
-                    draw_region_fill(strip, label_region, BinaryColor::On);
-                } else {
-                    let underline_y = label_region
-                        .y
-                        .saturating_add(label_region.h.saturating_sub(3));
-                    draw_region_fill(
-                        strip,
-                        Region::new(x + 3, underline_y, text_w.saturating_sub(6), 2),
-                        BinaryColor::On,
-                    );
-                }
+                draw_region_fill(strip, seg, BinaryColor::On);
             }
-
-            BitmapLabel::new(label_region, label, tab_font)
+            if idx > 0 {
+                draw_region_fill(strip, Region::new(x, box_y, 2, box_h), BinaryColor::On);
+            }
+            BitmapLabel::new(seg, label, tab_font)
                 .alignment(Alignment::Center)
-                .inverted(selected && self.focus_tabs)
-                .weight(if selected {
-                    crate::vaachak_x4::x4_apps::ui::BitmapTextWeight::SemiBold
-                } else {
-                    crate::vaachak_x4::x4_apps::ui::BitmapTextWeight::Medium
-                })
+                .inverted(selected)
+                .weight(crate::vaachak_x4::x4_apps::ui::BitmapTextWeight::SemiBold)
                 .draw(strip)
                 .unwrap();
-
-            x = x.saturating_add(text_w).saturating_add(TAB_SPACING);
         }
+        let outline = Region::new(box_x, box_y, box_w, box_h);
+        draw_region_stroke(strip, outline, BinaryColor::On);
+        draw_region_stroke(
+            strip,
+            Region::new(box_x + 1, box_y + 1, box_w - 2, box_h - 2),
+            BinaryColor::On,
+        );
     }
 
     fn draw_rows(&self, strip: &mut StripBuffer) {
@@ -1192,11 +1138,22 @@ impl SettingsApp {
             let is_section = matches!(row.kind, SettingsRowKind::Section(_));
             let row_region = self.row_region(vi);
 
+            let inset = Region::new(
+                row_region.x + CONTENT_PAD_X / 2,
+                row_region.y,
+                row_region.w.saturating_sub(CONTENT_PAD_X),
+                row_region.h,
+            );
             draw_region_fill(strip, row_region, BinaryColor::Off);
-
             if selected && !is_section {
-                // CrossInk list focus is row-based. Vaachak keeps the setting value
-                // pill behavior for editable values, but only when the list has focus.
+                // Design: the focused row is filled dark.
+                draw_region_fill(strip, inset, BinaryColor::On);
+            } else if !is_section {
+                draw_region_fill(
+                    strip,
+                    Region::new(inset.x, inset.y + inset.h.saturating_sub(1), inset.w, 1),
+                    BinaryColor::On,
+                );
             }
 
             if is_section {
@@ -1214,16 +1171,28 @@ impl SettingsApp {
                 fonts::ui_list_font_fixed(),
             )
             .alignment(Alignment::CenterLeft)
-            .medium()
+            .inverted(selected)
+            .weight(if selected {
+                crate::vaachak_x4::x4_apps::ui::BitmapTextWeight::SemiBold
+            } else {
+                crate::vaachak_x4::x4_apps::ui::BitmapTextWeight::Medium
+            })
             .draw(strip)
             .unwrap();
 
             self.format_value(row.kind, &mut val_buf);
             let value_region = self.value_region(vi);
             if selected && !val_buf.as_str().is_empty() {
-                draw_region_fill(strip, value_region, BinaryColor::On);
-                BitmapLabel::new(value_region, val_buf.as_str(), fonts::ui_list_font_fixed())
-                    .alignment(Alignment::CenterRight)
+                // Value in an outlined pill on the dark row.
+                let pill = Region::new(
+                    value_region.x,
+                    value_region.y + 4,
+                    value_region.w.saturating_sub(4),
+                    value_region.h.saturating_sub(8),
+                );
+                draw_region_stroke(strip, pill, BinaryColor::Off);
+                BitmapLabel::new(pill, val_buf.as_str(), fonts::ui_list_font_fixed())
+                    .alignment(Alignment::Center)
                     .inverted(true)
                     .semibold()
                     .draw(strip)
@@ -1298,50 +1267,6 @@ fn title_cache_status_name(idx: u8) -> &'static str {
         .get(idx as usize)
         .copied()
         .unwrap_or("Run now")
-}
-
-fn sleep_image_mode_name(idx: u8) -> &'static str {
-    SLEEP_IMAGE_MODE_LABELS
-        .get(idx as usize)
-        .copied()
-        .unwrap_or("Daily")
-}
-
-fn sleep_image_mode_value(idx: u8) -> &'static str {
-    SLEEP_IMAGE_MODE_VALUES
-        .get(idx as usize)
-        .copied()
-        .unwrap_or("daily")
-}
-
-fn parse_sleep_image_mode(data: &[u8]) -> u8 {
-    let Ok(text) = core::str::from_utf8(data) else {
-        return 0;
-    };
-    let trimmed = text.trim();
-    for (idx, value) in SLEEP_IMAGE_MODE_VALUES.iter().enumerate() {
-        if trimmed.eq_ignore_ascii_case(value) {
-            return idx as u8;
-        }
-    }
-    if trimmed.eq_ignore_ascii_case("off") {
-        return 5;
-    }
-    0
-}
-
-fn write_sleep_image_mode(idx: u8, out: &mut [u8]) -> usize {
-    let value = sleep_image_mode_value(idx).as_bytes();
-    let mut pos = 0usize;
-    while pos < value.len() && pos < out.len() {
-        out[pos] = value[pos];
-        pos += 1;
-    }
-    if pos < out.len() {
-        out[pos] = b'\n';
-        pos += 1;
-    }
-    pos
 }
 
 fn cycle_index(value: u8, count: u8, delta: isize) -> u8 {

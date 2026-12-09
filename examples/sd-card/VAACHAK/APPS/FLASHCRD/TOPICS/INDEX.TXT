@@ -1,3 +1,5 @@
-# folder|display name|card file
-SANSKRIT|Learn Sanskrit|CARDS.TXT
-SPANISH|Learn Spanish|CARDS.TXT
+# folder|display name|type
+TEXTDEMO|Text Flashcards|TEXT
+IMGDEMO|Image Flashcards|IMAGE
+SANSKRIT|Learn Sanskrit|IMAGE
+SPANISH|Learn Spanish|IMAGE

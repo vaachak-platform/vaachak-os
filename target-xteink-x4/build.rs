@@ -2,13 +2,19 @@ fn main() {
     println!("cargo:rerun-if-env-changed=TARGET");
 
     let target = std::env::var("TARGET").unwrap_or_default();
-    if target == "riscv32imc-unknown-none-elf" {
+    // Xteink X4 (ESP32-C3) and reTerminal Sticky (ESP32-S3) firmware builds
+    // both link through esp-hal's linkall.x script.
+    if target == "riscv32imc-unknown-none-elf" || target == "xtensa-esp32s3-none-elf" {
         println!("cargo:rustc-link-arg=-Tlinkall.x");
+    }
+    if target == "xtensa-esp32s3-none-elf" {
+        println!("cargo:rustc-link-arg=-nostartfiles");
     }
 
     generate_bitmap_fonts();
 }
 
+use std::env;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -439,6 +445,67 @@ fn generate_bitmap_fonts() {
         Path::new("assets/fonts-static/lexend"),
         &ext_codepoints,
     );
+    emit_ui_font_family(
+        &mut out,
+        "ATKUI",
+        Path::new("assets/fonts-static/atkinson-next"),
+        &ext_codepoints,
+    );
+}
+
+// OS chrome font roles and their pixel sizes per board. The Sticky panel
+// has the same 800x480 pixels as the X4 on a 3.97 inch glass instead of
+// 4.3 inch, so its chrome is set about one step larger to read the same.
+//                    chrome body heading list
+const UI_PX_X4: [f32; 4] = [19.0, 23.0, 27.0, 28.0];
+const UI_PX_STICKY: [f32; 4] = [22.0, 26.0, 31.0, 32.0];
+const UI_ROLES: [&str; 4] = ["CHROME", "BODY", "HEADING", "LIST"];
+
+fn ui_px_for_board() -> [f32; 4] {
+    if env::var_os("CARGO_FEATURE_BOARD_STICKY").is_some() {
+        UI_PX_STICKY
+    } else {
+        UI_PX_X4
+    }
+}
+
+// Emits {prefix}_REGULAR_{role} for every role and {prefix}_BOLD_{role}
+// for body and list, or stubs when the family is missing so the firmware
+// falls back to Inter.
+fn emit_ui_font_family(out: &mut fs::File, prefix: &str, font_dir: &Path, ext_codepoints: &[u32]) {
+    println!("cargo:rerun-if-changed={}", font_dir.display());
+    println!("cargo:rerun-if-env-changed=CARGO_FEATURE_BOARD_STICKY");
+    let sizes = ui_px_for_board();
+    let load = |path: Option<PathBuf>| {
+        path.map(|p| {
+            let data = fs::read(&p).unwrap();
+            fontdue::Font::from_bytes(data.as_slice(), fontdue::FontSettings::default())
+                .unwrap_or_else(|_| panic!("failed to parse UI font {}", p.display()))
+        })
+    };
+    let regular = load(find_ttf(font_dir, &["Regular"]));
+    let bold = load(find_ttf(font_dir, &["SemiBold", "Bold"]));
+    eprintln!(
+        "cargo:warning=font: UI family {} chrome/body/heading/list {:.0}/{:.0}/{:.0}/{:.0} px",
+        prefix, sizes[0], sizes[1], sizes[2], sizes[3]
+    );
+    for (role, px) in UI_ROLES.iter().zip(sizes.iter()) {
+        let name = format!("{prefix}_REGULAR_{role}");
+        match &regular {
+            Some(font) => emit_font(out, font, &name, *px, ext_codepoints),
+            None => emit_stub(out, &name),
+        }
+    }
+    for (role, px) in UI_ROLES.iter().zip(sizes.iter()) {
+        if *role != "BODY" && *role != "LIST" {
+            continue;
+        }
+        let name = format!("{prefix}_BOLD_{role}");
+        match &bold {
+            Some(font) => emit_font(out, font, &name, *px, ext_codepoints),
+            None => emit_stub(out, &name),
+        }
+    }
 }
 
 fn emit_optional_font_family(

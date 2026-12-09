@@ -26,7 +26,7 @@ else
 fi
 
 cat > "${OUT_DIR}/FLASHING.txt" <<'TXT'
-Vaachak OS Xteink X4 firmware artifact
+Vaachak Xteink X4 firmware artifact
 ======================================
 
 Recommended source-tree flashing:

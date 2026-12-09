@@ -216,6 +216,17 @@ impl TimeCache {
         }
     }
 
+    /// "10:24 AM" when the clock was set since the device last started;
+    /// nothing otherwise, so the reader never shows a stale time.
+    pub fn write_live_clock<W: Write>(&self, uptime_secs: u32, out: &mut W) -> bool {
+        let Some(unix) = self.live_unix(uptime_secs) else {
+            return false;
+        };
+        let local = local_datetime(unix);
+        let (hour, suffix) = hour12(local.hour);
+        write!(out, "{}:{:02} {}", hour, local.minute, suffix).is_ok()
+    }
+
     pub fn write_date_value<W: Write>(&self, uptime_secs: u32, out: &mut W) -> fmt::Result {
         if let Some(unix) = self.display_unix(uptime_secs) {
             let local = local_datetime(unix);
@@ -777,5 +788,34 @@ mod tests {
     #[test]
     fn rejects_short_ntp_response() {
         assert_eq!(parse_ntp_unix_seconds(&[0; 16]), None);
+    }
+}
+
+// Last successful sync kept in RAM for this boot, so the clock works even
+// when TIME.TXT could not be written (for example a read-only or full card).
+static RAM_SYNC_UNIX: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+static RAM_SYNC_UPTIME: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+
+/// Remember a successful sync for the rest of this boot.
+pub fn remember_sync(unix: u64, uptime_secs: u32) {
+    use core::sync::atomic::Ordering;
+    RAM_SYNC_UPTIME.store(uptime_secs, Ordering::Relaxed);
+    RAM_SYNC_UNIX.store(unix.min(u64::from(u32::MAX)) as u32, Ordering::Relaxed);
+}
+
+/// Prefer this boot's in-memory sync over an older (or missing) TIME.TXT.
+pub fn apply_ram_sync(cache: &mut TimeCache) {
+    use core::sync::atomic::Ordering;
+    let unix = u64::from(RAM_SYNC_UNIX.load(Ordering::Relaxed));
+    if unix == 0 {
+        return;
+    }
+    let uptime = RAM_SYNC_UPTIME.load(Ordering::Relaxed);
+    let newer = match (cache.last_sync_unix, cache.last_sync_uptime_secs) {
+        (Some(file_unix), Some(_)) => unix > file_unix,
+        _ => true,
+    };
+    if newer || !cache.last_sync_ok {
+        *cache = TimeCache::synced(unix, uptime, None, "ntp");
     }
 }

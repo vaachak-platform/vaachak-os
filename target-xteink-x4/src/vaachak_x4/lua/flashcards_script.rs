@@ -1,11 +1,11 @@
-//! SD-backed Flashcards app model for Vaachak OS.
+//! SD-backed Flashcards app model for Vaachak.
 //!
 //! The app is displayed from Productivity and keeps subjects on the SD card
-//! under `/VAACHAK/APPS/FLASHCRD/TOPICS/<TOPIC>`.  Text cards and image
-//! cards are both supported.  Image cards avoid device-side font rendering by
-//! using pre-rendered X4B bitmaps generated on the host.
+//! under `/VAACHAK/APPS/FLASHCRD/TOPICS/<TOPIC>`.  Each topic is either a
+//! text-card topic or an image-card topic. Image cards avoid device-side font
+//! rendering by using pre-rendered X4B bitmaps generated on the host.
 
-pub const LUA_FLASHCARDS_APP_MARKER: &str = "vaachak-lua-flashcards-image-cards-ok";
+pub const LUA_FLASHCARDS_APP_MARKER: &str = "vaachak-lua-flashcards-topic-navigation-ok";
 pub const LUA_FLASHCARDS_APP_FOLDER: &str = "FLASHCRD";
 pub const LUA_FLASHCARDS_MANIFEST_FILE: &str = "APP.TOM";
 pub const LUA_FLASHCARDS_ENTRY_FILE: &str = "MAIN.LUA";
@@ -13,7 +13,8 @@ pub const LUA_FLASHCARDS_TOPICS_DIR: &str = "TOPICS";
 pub const LUA_FLASHCARDS_TOPIC_INDEX_FILE: &str = "INDEX.TXT";
 pub const LUA_FLASHCARDS_CARD_FILE: &str = "CARDS.TXT";
 pub const FLASHCARDS_DEFAULT_TOPIC_INDEX: &str =
-    "SANSKRIT|Learn Sanskrit|CARDS.TXT\nSPANISH|Learn Spanish|CARDS.TXT\n";
+    "TEXTDEMO|Text Flashcards|TEXT\nIMGDEMO|Image Flashcards|IMAGE\n";
+pub const FLASHCARDS_DEFAULT_TEXT_TOPIC_FOLDER: &str = "TEXTDEMO";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FlashcardsSource {
@@ -127,8 +128,8 @@ impl FlashcardsScreen {
             source: FlashcardsSource::BuiltInFallback,
             title: FlashcardsText::from_str("Flashcards"),
             topic: FlashcardsText::from_str("Upload topics to /VAACHAK/APPS/FLASHCRD/TOPICS"),
-            line1: FlashcardsText::from_str("Select a topic and review cards offline."),
-            line2: FlashcardsText::from_str("Add folders through TOPICS/INDEX.TXT."),
+            line1: FlashcardsText::from_str("Topics support TEXT or IMAGE mode."),
+            line2: FlashcardsText::from_str("Default topics: TEXTDEMO and IMGDEMO."),
             line3: FlashcardsText::from_str("Use Back to return to Productivity."),
             footer: FlashcardsText::from_str("Folder: /VAACHAK/APPS/FLASHCRD"),
             image_file: FlashcardsText::empty(),
@@ -143,9 +144,7 @@ impl FlashcardsScreen {
         screen.source = source;
         screen.line1.set(primary);
         screen.line2.set(remediation);
-        screen
-            .line3
-            .set("Expected: TOPICS/INDEX.TXT + TOPIC/CARDS.TXT");
+        screen.line3.set("Expected: INDEX.TXT + TOPIC/CARDS.TXT");
         screen.footer.set("Back returns to Productivity");
         screen
     }
@@ -183,9 +182,25 @@ impl Default for FlashcardsScreen {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FlashcardsTopicKind {
+    Text,
+    Image,
+}
+
+impl FlashcardsTopicKind {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Text => "TEXT",
+            Self::Image => "IMAGE",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FlashcardsTopic<'a> {
     pub folder: &'a str,
     pub name: &'a str,
+    pub kind: FlashcardsTopicKind,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -200,6 +215,73 @@ pub struct FlashcardRecord<'a> {
     pub front: &'a str,
     pub back: &'a str,
     pub hint: &'a str,
+}
+
+pub fn build_flashcards_topic_list_screen(
+    manifest: &str,
+    _script: &str,
+    topic_index: &str,
+    selected_topic: usize,
+) -> FlashcardsScreen {
+    if !manifest_declares_flashcards(manifest) {
+        return FlashcardsScreen::diagnostic(
+            FlashcardsSource::InvalidManifestContract,
+            "APP.TOM id must be FLASHCRD or flashcards",
+            "Fix APP.TOM and reopen Flashcards",
+        );
+    }
+
+    let topic_count = topic_count(topic_index);
+    if topic_count == 0 {
+        return FlashcardsScreen::diagnostic(
+            FlashcardsSource::EmptyTopicIndex,
+            "No topics found in TOPICS/INDEX.TXT",
+            "Add rows like: TEXTDEMO|Text Flashcards|TEXT",
+        );
+    }
+
+    let selected_topic_index = selected_topic.min(topic_count.saturating_sub(1));
+    let Some(topic) = topic_at(topic_index, selected_topic_index) else {
+        return FlashcardsScreen::diagnostic(
+            FlashcardsSource::EmptyTopicIndex,
+            "Selected topic could not be parsed",
+            "Check TOPICS/INDEX.TXT rows",
+        );
+    };
+
+    let mut screen = FlashcardsScreen::fallback();
+    screen.source = FlashcardsSource::SdLuaScript;
+    screen.title.set("Flashcards");
+    screen.topic.set("Choose a topic");
+    screen.topic_count = topic_count;
+    screen.card_count = 0;
+    screen.line1.set("Selected: ");
+    screen.line1.push_str(topic.name);
+    screen.line1.push_str(" [");
+    screen.line1.push_str(topic.kind.label());
+    screen.line1.push_str("]");
+
+    if let Some(prev_topic) = circular_topic_at(topic_index, selected_topic_index, -1) {
+        screen.line2.set("Prev: ");
+        screen.line2.push_str(prev_topic.name);
+    } else {
+        screen.line2.set("Prev: -");
+    }
+
+    if let Some(next_topic) = circular_topic_at(topic_index, selected_topic_index, 1) {
+        screen.line3.set("Next: ");
+        screen.line3.push_str(next_topic.name);
+    } else {
+        screen.line3.set("Next: -");
+    }
+
+    screen
+        .footer
+        .set("OK opens | Back exits | arrows change topic | ");
+    push_usize(&mut screen.footer, selected_topic_index + 1);
+    screen.footer.push_str("/");
+    push_usize(&mut screen.footer, topic_count);
+    screen
 }
 
 pub fn build_flashcards_screen(
@@ -224,7 +306,7 @@ pub fn build_flashcards_screen(
         return FlashcardsScreen::diagnostic(
             FlashcardsSource::EmptyTopicIndex,
             "No topics found in TOPICS/INDEX.TXT",
-            "Add rows like: SANSKRIT|Learn Sanskrit|CARDS.TXT",
+            "Add rows like: TEXTDEMO|Text Flashcards|TEXT",
         );
     }
 
@@ -237,12 +319,13 @@ pub fn build_flashcards_screen(
         );
     };
 
-    let card_count = card_count(cards);
+    let effective_kind = effective_topic_kind(topic.kind, cards);
+    let card_count = card_count_for_topic(cards, effective_kind);
     if card_count == 0 {
         let mut screen = FlashcardsScreen::diagnostic(
             FlashcardsSource::EmptyCards,
             "No cards found for selected topic",
-            "Add rows to CARDS.TXT: front|back|hint or IMG|front|back|hint",
+            "TEXT rows: front|back|hint; IMAGE rows: IMG|front|back|hint",
         );
         screen.topic.set(topic.name);
         screen.topic_count = topic_count;
@@ -250,7 +333,7 @@ pub fn build_flashcards_screen(
     }
 
     let card_index = selected_card.min(card_count.saturating_sub(1));
-    let Some(card) = card_at(cards, card_index) else {
+    let Some(card) = card_at_for_topic(cards, effective_kind, card_index) else {
         return FlashcardsScreen::diagnostic(
             FlashcardsSource::EmptyCards,
             "Selected card could not be parsed",
@@ -277,7 +360,11 @@ pub fn build_flashcards_screen(
             screen.image_card = true;
             screen.image_file.set(image_file);
             screen.line1.set("Image card");
-            screen.line2.set("Loading pre-rendered X4B bitmap");
+            screen.line2.set(if show_back {
+                "Back image"
+            } else {
+                "Front image"
+            });
             screen.line3.set(card.hint);
         }
         FlashcardKind::Text => {
@@ -295,14 +382,20 @@ pub fn build_flashcards_screen(
             } else {
                 screen.line1.set("Question");
                 screen.line2.set(card.front);
-                screen
-                    .line3
-                    .set("Select shows answer; Prev/Next changes card");
+                if card.hint.is_empty() {
+                    screen
+                        .line3
+                        .set("Select shows answer; Prev/Next changes card");
+                } else {
+                    screen.line3.set("Hint: ");
+                    screen.line3.push_str(card.hint);
+                }
             }
         }
     }
 
-    screen.footer.set("Card ");
+    screen.footer.set(effective_kind.label());
+    screen.footer.push_str(" | Card ");
     push_usize(&mut screen.footer, card_index + 1);
     screen.footer.push_str("/");
     push_usize(&mut screen.footer, card_count);
@@ -321,6 +414,10 @@ pub fn topic_folder_at(index: &str, selected: usize) -> Option<&str> {
     topic_at(index, selected).map(|topic| topic.folder)
 }
 
+pub fn topic_kind_at(index: &str, selected: usize) -> Option<FlashcardsTopicKind> {
+    topic_at(index, selected).map(|topic| topic.kind)
+}
+
 pub fn topic_at(index: &str, selected: usize) -> Option<FlashcardsTopic<'_>> {
     index.lines().filter_map(parse_topic_row).nth(selected)
 }
@@ -329,8 +426,28 @@ pub fn card_count(cards: &str) -> usize {
     cards.lines().filter_map(parse_card_row).count()
 }
 
+pub fn card_count_for_topic(cards: &str, topic_kind: FlashcardsTopicKind) -> usize {
+    cards
+        .lines()
+        .filter_map(parse_card_row)
+        .filter(|card| card_matches_topic_kind(*card, topic_kind))
+        .count()
+}
+
 pub fn card_at(cards: &str, selected: usize) -> Option<FlashcardRecord<'_>> {
     cards.lines().filter_map(parse_card_row).nth(selected)
+}
+
+pub fn card_at_for_topic(
+    cards: &str,
+    topic_kind: FlashcardsTopicKind,
+    selected: usize,
+) -> Option<FlashcardRecord<'_>> {
+    cards
+        .lines()
+        .filter_map(parse_card_row)
+        .filter(|card| card_matches_topic_kind(*card, topic_kind))
+        .nth(selected)
 }
 
 pub fn is_safe_topic_folder(folder: &str) -> bool {
@@ -361,6 +478,49 @@ fn is_safe_x4b_file(file: &str) -> bool {
         .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_' || *b == b'-')
 }
 
+fn circular_topic_at(index: &str, selected: usize, delta: i8) -> Option<FlashcardsTopic<'_>> {
+    let count = topic_count(index);
+    if count == 0 {
+        return None;
+    }
+    let selected = selected.min(count.saturating_sub(1));
+    let target = if delta < 0 {
+        if selected == 0 {
+            count.saturating_sub(1)
+        } else {
+            selected.saturating_sub(1)
+        }
+    } else if selected + 1 >= count {
+        0
+    } else {
+        selected + 1
+    };
+    topic_at(index, target)
+}
+
+fn effective_topic_kind(topic_kind: FlashcardsTopicKind, cards: &str) -> FlashcardsTopicKind {
+    match topic_kind {
+        FlashcardsTopicKind::Image => FlashcardsTopicKind::Image,
+        FlashcardsTopicKind::Text => {
+            let text_count = card_count_for_topic(cards, FlashcardsTopicKind::Text);
+            let image_count = card_count_for_topic(cards, FlashcardsTopicKind::Image);
+            if text_count == 0 && image_count > 0 {
+                FlashcardsTopicKind::Image
+            } else {
+                FlashcardsTopicKind::Text
+            }
+        }
+    }
+}
+
+fn card_matches_topic_kind(card: FlashcardRecord<'_>, topic_kind: FlashcardsTopicKind) -> bool {
+    matches!(
+        (card.kind, topic_kind),
+        (FlashcardKind::Text, FlashcardsTopicKind::Text)
+            | (FlashcardKind::Image, FlashcardsTopicKind::Image)
+    )
+}
+
 fn parse_topic_row(line: &str) -> Option<FlashcardsTopic<'_>> {
     let line = line.split('#').next().unwrap_or("").trim();
     if line.is_empty() {
@@ -369,10 +529,22 @@ fn parse_topic_row(line: &str) -> Option<FlashcardsTopic<'_>> {
     let mut parts = line.split('|');
     let folder = parts.next()?.trim();
     let name = parts.next().unwrap_or(folder).trim();
+    let kind_raw = parts.next().unwrap_or("TEXT").trim();
+    let kind = parse_topic_kind(kind_raw).unwrap_or(FlashcardsTopicKind::Text);
     if !is_safe_topic_folder(folder) {
         return None;
     }
-    Some(FlashcardsTopic { folder, name })
+    Some(FlashcardsTopic { folder, name, kind })
+}
+
+fn parse_topic_kind(value: &str) -> Option<FlashcardsTopicKind> {
+    if value.eq_ignore_ascii_case("IMAGE") || value.eq_ignore_ascii_case("IMG") {
+        Some(FlashcardsTopicKind::Image)
+    } else if value.eq_ignore_ascii_case("TEXT") || value.eq_ignore_ascii_case("TXT") {
+        Some(FlashcardsTopicKind::Text)
+    } else {
+        None
+    }
 }
 
 fn parse_card_row(line: &str) -> Option<FlashcardRecord<'_>> {
@@ -382,7 +554,7 @@ fn parse_card_row(line: &str) -> Option<FlashcardRecord<'_>> {
     }
     let mut parts = line.split('|');
     let first = parts.next()?.trim();
-    if first == "IMG" {
+    if first.eq_ignore_ascii_case("IMG") || first.eq_ignore_ascii_case("IMAGE") {
         let front = parts.next()?.trim();
         let back = parts.next().unwrap_or(front).trim();
         let hint = parts.next().unwrap_or("").trim();
@@ -469,22 +641,52 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_text_and_image_cards() {
-        let index = "SANSKRIT|Learn Sanskrit|CARDS.TXT\nSPANISH|Learn Spanish|CARDS.TXT\n";
-        let cards = "IMG|IMG/SP001.X4B|IMG/SP001.X4B|Basics\nHola|Hello|Greeting\n";
+    fn parses_text_and_image_topics() {
+        let index = "TEXTDEMO|Text Flashcards|TEXT\nIMGDEMO|Image Flashcards|IMAGE\n";
         assert_eq!(topic_count(index), 2);
-        assert_eq!(card_count(cards), 2);
-        let screen = build_flashcards_screen("id = \"FLASHCRD\"", "", index, cards, 1, 0, false);
+        assert_eq!(topic_folder_at(index, 0), Some("TEXTDEMO"));
+        assert_eq!(topic_folder_at(index, 1), Some("IMGDEMO"));
+        assert_eq!(topic_kind_at(index, 0), Some(FlashcardsTopicKind::Text));
+        assert_eq!(topic_kind_at(index, 1), Some(FlashcardsTopicKind::Image));
+    }
+
+    #[test]
+    fn parses_text_and_image_cards() {
+        let index = "TEXTDEMO|Text Flashcards|TEXT\nIMGDEMO|Image Flashcards|IMAGE\n";
+        let text_cards = "Hola|Hello|Greeting\nGracias|Thank you|Polite\n";
+        let image_cards = "IMG|IMG/IMG01F.X4B|IMG/IMG01B.X4B|Basics\n";
+        assert_eq!(card_count(text_cards), 2);
+        assert_eq!(
+            card_count_for_topic(text_cards, FlashcardsTopicKind::Text),
+            2
+        );
+        assert_eq!(
+            card_count_for_topic(image_cards, FlashcardsTopicKind::Image),
+            1
+        );
+        let screen =
+            build_flashcards_screen("id = \"FLASHCRD\"", "", index, image_cards, 1, 0, false);
         assert!(screen.is_image_card());
-        assert_eq!(screen.image_file(), "IMG/SP001.X4B");
+        assert_eq!(screen.image_file(), "IMG/IMG01F.X4B");
     }
 
     #[test]
     fn rejects_unsafe_topic_and_image_paths() {
-        assert!(is_safe_topic_folder("SANSKRIT"));
         assert!(!is_safe_topic_folder("../BAD"));
-        assert!(is_safe_image_ref("IMG/SP001.X4B"));
-        assert!(!is_safe_image_ref("../SP001.X4B"));
-        assert!(!is_safe_image_ref("IMG/SP001.PNG"));
+        assert!(is_safe_image_ref("IMG/IMG01F.X4B"));
+        assert!(!is_safe_image_ref("../IMG01F.X4B"));
+        assert!(!is_safe_image_ref("IMG/IMG01F.PNG"));
+    }
+
+    #[test]
+    fn builds_topic_listing_screen() {
+        let index = "TEXTDEMO|Text Flashcards|TEXT\nIMGDEMO|Image Flashcards|IMAGE\n";
+        let manifest = "id = \"FLASHCRD\"\n";
+        let screen = build_flashcards_topic_list_screen(manifest, "", index, 1);
+        assert_eq!(screen.source, FlashcardsSource::SdLuaScript);
+        assert_eq!(screen.topic(), "Choose a topic");
+        assert_eq!(screen.topic_count, 2);
+        assert!(screen.line1().contains("Image Flashcards"));
+        assert!(screen.footer().contains("OK opens"));
     }
 }

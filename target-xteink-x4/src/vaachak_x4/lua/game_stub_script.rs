@@ -1,4 +1,4 @@
-//! SD-loaded Lua game stub contract for Vaachak OS.
+//! SD-loaded Lua game stub contract for Vaachak.
 //!
 //! This module adds a first Games-category Lua app pack without adding full game
 //! logic yet. Each app follows the accepted deployment contract:
@@ -186,7 +186,7 @@ impl LuaGameStubScreen {
             source: LuaGameStubSource::BuiltInFallback,
             title: LuaGameText::from_str(app.display_name),
             line1: LuaGameText::from_str(app.detail),
-            line2: LuaGameText::from_str("Upload APP.TOM + MAIN.LUA over Wi-Fi Transfer."),
+            line2: LuaGameText::from_str("Copy this game's folder again with Wi-Fi."),
             line3: LuaGameText::from_str("Use Back to return to Games."),
             footer,
         }
@@ -205,7 +205,9 @@ impl LuaGameStubScreen {
         screen.line1.set(primary);
         screen.line2.set(remediation);
         screen.line3.set("Use Back to return to Games.");
-        screen.footer.set("Canonical root: /VAACHAK/APPS");
+        screen
+            .footer
+            .set("App folders live in /VAACHAK/APPS on the SD card");
         screen
     }
 

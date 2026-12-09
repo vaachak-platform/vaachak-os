@@ -1,4 +1,4 @@
-//! SD-backed Calendar Lua app renderer for Vaachak OS.
+//! SD-backed Calendar Lua app renderer for Vaachak.
 //!
 //! This module intentionally keeps the current constrained Lua declaration
 //! subset plus the feature-gated VM event-selection proof. Calendar app data is
@@ -202,43 +202,43 @@ impl LuaCalendarScreen {
     pub fn missing_manifest() -> Self {
         diagnostic_screen(
             LuaCalendarSource::MissingManifest,
-            "Missing /VAACHAK/APPS/CALENDAR/APP.TOM",
-            "Upload APP.TOM with Wi-Fi Transfer",
+            "Calendar app files are missing",
+            "Copy the CALENDAR app folder again",
         )
     }
     pub fn missing_entry() -> Self {
         diagnostic_screen(
             LuaCalendarSource::MissingEntry,
-            "Missing /VAACHAK/APPS/CALENDAR/MAIN.LUA",
-            "Upload MAIN.LUA with Wi-Fi Transfer",
+            "Calendar app files are missing",
+            "Copy the CALENDAR app folder again",
         )
     }
     pub fn missing_events() -> Self {
         diagnostic_screen(
             LuaCalendarSource::MissingEvents,
-            "Missing /VAACHAK/APPS/CALENDAR/EVENTS.TXT",
-            "Upload EVENTS.TXT with Wi-Fi Transfer",
+            "Calendar data file is missing",
+            "Copy EVENTS.TXT again with Wi-Fi",
         )
     }
     pub fn invalid_manifest_utf8() -> Self {
         diagnostic_screen(
             LuaCalendarSource::ManifestInvalidUtf8,
-            "APP.TOM is not valid UTF-8",
-            "Replace APP.TOM on SD card",
+            "An app file is damaged",
+            "Copy the app folder again",
         )
     }
     pub fn invalid_script_utf8() -> Self {
         diagnostic_screen(
             LuaCalendarSource::ScriptInvalidUtf8,
-            "MAIN.LUA is not valid UTF-8",
-            "Replace MAIN.LUA on SD card",
+            "An app file is damaged",
+            "Copy the app folder again",
         )
     }
     pub fn invalid_events_utf8() -> Self {
         diagnostic_screen(
             LuaCalendarSource::EventsInvalidUtf8,
-            "EVENTS.TXT is not valid UTF-8",
-            "Replace EVENTS.TXT on SD card",
+            "EVENTS.TXT is damaged",
+            "Copy EVENTS.TXT again with Wi-Fi",
         )
     }
     pub fn invalid_manifest_contract() -> Self {
@@ -286,7 +286,9 @@ fn diagnostic_screen(
     screen.line1.set(primary);
     screen.line2.set(remediation);
     screen.line3.clear();
-    screen.footer.set("Canonical root: /VAACHAK/APPS");
+    screen
+        .footer
+        .set("App folders live in /VAACHAK/APPS on the SD card");
     screen
 }
 

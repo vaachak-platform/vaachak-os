@@ -268,6 +268,7 @@ impl AppManager {
     fn active_button_label_mode(&self) -> LabelMode {
         match self.launcher.active() {
             AppId::Home if self.home.is_game_screen() => LabelMode::Games,
+            AppId::Home if self.home.is_dashboard() => LabelMode::Home,
             AppId::Reader => LabelMode::Reader,
             AppId::Settings => LabelMode::Settings,
             _ => LabelMode::Default,
@@ -502,6 +503,11 @@ impl AppManager {
             }
 
             let actions: &[_] = with_app!(active, self, |app| app.quick_actions());
+            self.quick_menu.title = if active == AppId::Reader {
+                "Reading"
+            } else {
+                "Options"
+            };
             self.quick_menu.show(actions);
             self.launcher.ctx.mark_dirty(self.quick_menu.region());
             Transition::None
@@ -719,7 +725,7 @@ impl AppManager {
         if self.launcher.ctx.loading_active() {
             let region = self.launcher.ctx.loading_region();
             if region.intersects(strip.logical_window()) {
-                crate::vaachak_x4::x4_apps::ui::draw_loading_indicator(
+                crate::vaachak_x4::ui::crossink_internal::draw_loading_panel(
                     strip,
                     region,
                     self.launcher.ctx.loading_msg(),
@@ -732,7 +738,16 @@ impl AppManager {
             self.quick_menu.draw(strip);
         }
 
-        self.bumps.draw(strip);
+        // While a page is on screen the Reader draws its own progress
+        // footer in place of the button labels (design).
+        let reading =
+            active == AppId::Reader && !self.quick_menu.open && self.reader.shows_progress_footer();
+        if !reading {
+            self.bumps.draw_with_reader_quick_menu(
+                strip,
+                active == AppId::Reader && self.quick_menu.open,
+            );
+        }
     }
 
     pub fn propagate_fonts(&mut self) {
@@ -774,7 +789,8 @@ impl AppManager {
         );
         let chrome = fonts::chrome_font();
         self.reader.set_chrome_font(chrome);
-        self.quick_menu.set_chrome_font(chrome);
+        self.quick_menu
+            .set_chrome_font(fonts::ui_list_section_font_fixed());
         self.bumps.set_chrome_font(chrome);
     }
 

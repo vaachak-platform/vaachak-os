@@ -1,7 +1,6 @@
 use embedded_graphics::{pixelcolor::BinaryColor, prelude::*, primitives::PrimitiveStyle};
 
 use crate::vaachak_x4::x4_apps::fonts::bitmap::BitmapFont;
-use crate::vaachak_x4::x4_apps::fonts::font_data;
 use crate::vaachak_x4::x4_apps::ui::stack_fmt::StackFmt;
 use crate::vaachak_x4::x4_apps::ui::{Alignment, Region, wrap_next, wrap_prev};
 use crate::vaachak_x4::x4_kernel::board::SCREEN_W;
@@ -11,21 +10,20 @@ pub use crate::vaachak_x4::x4_kernel::kernel::app::{
     MAX_APP_ACTIONS, QuickAction, QuickActionKind,
 };
 
-use super::selectable_row::draw_selection_if_visible;
+use super::bitmap_label::{BitmapLabel, BitmapTextWeight};
 
-const OVERLAY_W: u16 = 400;
-const OVERLAY_X: u16 = (SCREEN_W - OVERLAY_W) / 2;
-const OVERLAY_BOTTOM: u16 = 760;
-const ITEM_H: u16 = 40;
-const ITEM_GAP: u16 = 4;
-const ITEM_STRIDE: u16 = ITEM_H + ITEM_GAP;
-const PAD_TOP: u16 = 10;
-const PAD_BOTTOM: u16 = 8;
-const LABEL_X: u16 = OVERLAY_X + 16;
-const LABEL_W: u16 = 150;
-const VALUE_X: u16 = LABEL_X + LABEL_W + 8;
-const VALUE_W: u16 = OVERLAY_W - 16 - LABEL_W - 8 - 16;
-const HELP_H: u16 = 20;
+// Bottom sheet from the design: a heavy rule across the top, a "Reading"
+// heading, then rows of label and value; ‹ › around the value of the row
+// being changed. The sheet scrolls when there are more rows than fit.
+const SHEET_X: u16 = 20;
+const SHEET_W: u16 = SCREEN_W - SHEET_X * 2;
+const SHEET_HEAD_H: u16 = 48;
+const ITEM_H: u16 = 48;
+const ITEM_STRIDE: u16 = ITEM_H;
+const VISIBLE_ROWS: usize = 9;
+const FOOTER_H: u16 = super::button_feedback::BUTTON_BAR_H;
+const ARROW_W: u16 = 22;
+const VALUE_BOX_W: u16 = 150;
 
 const NUM_CORE: usize = 2; // Refresh + Go Home
 const MAX_ITEMS: usize = MAX_APP_ACTIONS + NUM_CORE;
@@ -74,6 +72,8 @@ pub struct QuickMenu {
     count: usize,
     app_count: usize,
     selected: usize,
+    scroll: usize,
+    pub title: &'static str,
     pub dirty: bool,
     overlay_region: Region,
     font: Option<&'static BitmapFont>,
@@ -93,6 +93,8 @@ impl QuickMenu {
             count: 0,
             app_count: 0,
             selected: 0,
+            scroll: 0,
+            title: "Options",
             dirty: false,
             overlay_region: Region::new(0, 0, 0, 0),
             font: None,
@@ -128,12 +130,13 @@ impl QuickMenu {
             kind: MenuItemKind::CoreRefresh,
         };
         self.items[n_app + 1] = MenuItem {
-            label: "Go Home",
+            label: "Go to Home",
             kind: MenuItemKind::CoreHome,
         };
 
         self.count = n_app + NUM_CORE;
         self.selected = 0;
+        self.scroll = 0;
         self.open = true;
         self.dirty = true;
         self.overlay_region = Self::compute_region(self.count);
@@ -172,6 +175,7 @@ impl QuickMenu {
                 let new = wrap_next(self.selected, self.count);
                 if new != self.selected {
                     self.selected = new;
+                    self.keep_selected_visible();
                     self.dirty = true;
                 }
                 QuickMenuResult::Consumed
@@ -181,6 +185,7 @@ impl QuickMenu {
                 let new = wrap_prev(self.selected, self.count);
                 if new != self.selected {
                     self.selected = new;
+                    self.keep_selected_visible();
                     self.dirty = true;
                 }
                 QuickMenuResult::Consumed
@@ -244,28 +249,31 @@ impl QuickMenu {
         }
     }
 
+    fn keep_selected_visible(&mut self) {
+        if self.selected < self.scroll {
+            self.scroll = self.selected;
+        } else if self.selected >= self.scroll + VISIBLE_ROWS {
+            self.scroll = self.selected + 1 - VISIBLE_ROWS;
+        }
+    }
+
     fn compute_region(total_items: usize) -> Region {
-        let content_h = PAD_TOP + (ITEM_STRIDE * total_items as u16) + HELP_H + PAD_BOTTOM;
-        let y = OVERLAY_BOTTOM - content_h;
-        Region::new(OVERLAY_X, y, OVERLAY_W, content_h)
+        // Covers the footer too, so closing the sheet repaints it.
+        let rows = total_items.min(VISIBLE_ROWS) as u16;
+        let sheet_h = SHEET_HEAD_H + rows * ITEM_STRIDE + 8;
+        let y = crate::vaachak_x4::x4_kernel::board::SCREEN_H
+            .saturating_sub(FOOTER_H)
+            .saturating_sub(sheet_h);
+        Region::new(
+            0,
+            y,
+            SCREEN_W,
+            crate::vaachak_x4::x4_kernel::board::SCREEN_H.saturating_sub(y),
+        )
     }
 
-    fn item_y(&self, i: usize) -> u16 {
-        self.overlay_region.y + PAD_TOP + i as u16 * ITEM_STRIDE
-    }
-
-    fn item_label_region(&self, i: usize) -> Region {
-        Region::new(LABEL_X, self.item_y(i), LABEL_W, ITEM_H)
-    }
-
-    fn item_value_region(&self, i: usize) -> Region {
-        Region::new(VALUE_X, self.item_y(i), VALUE_W, ITEM_H)
-    }
-
-    fn help_region(&self) -> Region {
-        let last = self.count.saturating_sub(1);
-        let below_last = self.item_y(last) + ITEM_STRIDE + 2;
-        Region::new(OVERLAY_X + 12, below_last, OVERLAY_W - 24, HELP_H)
+    fn item_y(&self, visible_index: usize) -> u16 {
+        self.overlay_region.y + SHEET_HEAD_H + visible_index as u16 * ITEM_STRIDE
     }
 
     fn format_value(&self, i: usize, buf: &mut StackFmt<20>) {
@@ -284,10 +292,10 @@ impl QuickMenu {
                 let _ = core::fmt::Write::write_str(buf, display);
             }
             MenuItemKind::CoreRefresh => {
-                let _ = core::fmt::Write::write_str(buf, "Clear ghost");
+                let _ = core::fmt::Write::write_str(buf, "Clean screen");
             }
             MenuItemKind::CoreHome => {
-                let _ = core::fmt::Write::write_str(buf, ">>>");
+                let _ = core::fmt::Write::write_str(buf, "\u{203A}");
             }
         }
     }
@@ -297,7 +305,10 @@ impl QuickMenu {
             return;
         }
 
-        let font = self.font.unwrap_or(&font_data::REGULAR_BODY_SMALL);
+        let label_font = crate::vaachak_x4::x4_apps::fonts::ui_list_font_fixed();
+        let value_font = crate::vaachak_x4::x4_apps::fonts::ui_body_font_fixed();
+        let head_font = crate::vaachak_x4::x4_apps::fonts::ui_heading_font_fixed();
+        let _ = self.font;
 
         let outer = self.overlay_region;
         if outer.intersects(strip.logical_window()) {
@@ -306,42 +317,133 @@ impl QuickMenu {
                 .into_styled(PrimitiveStyle::with_fill(BinaryColor::Off))
                 .draw(strip)
                 .unwrap();
+            Region::new(0, outer.y, SCREEN_W, 3)
+                .to_rect()
+                .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+                .draw(strip)
+                .unwrap();
+        }
+
+        BitmapLabel::new(
+            Region::new(SHEET_X, outer.y + 6, SHEET_W / 2, SHEET_HEAD_H - 8),
+            self.title,
+            head_font,
+        )
+        .alignment(Alignment::CenterLeft)
+        .weight(BitmapTextWeight::SemiBold)
+        .draw(strip)
+        .unwrap();
+        if self.count > VISIBLE_ROWS {
+            let mut pos = StackFmt::<20>::new();
+            let _ = core::fmt::Write::write_fmt(
+                &mut pos,
+                format_args!("{} of {}", self.selected + 1, self.count),
+            );
+            BitmapLabel::new(
+                Region::new(
+                    SHEET_X + SHEET_W / 2,
+                    outer.y + 6,
+                    SHEET_W / 2,
+                    SHEET_HEAD_H - 8,
+                ),
+                pos.as_str(),
+                crate::vaachak_x4::x4_apps::fonts::chrome_font(),
+            )
+            .alignment(Alignment::CenterRight)
+            .draw(strip)
+            .unwrap();
         }
 
         let mut val_buf = StackFmt::<20>::new();
-
-        for i in 0..self.count {
+        let end = (self.scroll + VISIBLE_ROWS).min(self.count);
+        for (vis, i) in (self.scroll..end).enumerate() {
             let selected = i == self.selected;
-            let row_region = Region::new(OVERLAY_X, self.item_y(i), OVERLAY_W, ITEM_H);
-            let fg = draw_selection_if_visible(strip, row_region, selected);
-
-            let label_region = self.item_label_region(i);
-            let value_region = self.item_value_region(i);
-
-            if label_region.intersects(strip.logical_window()) {
-                font.draw_aligned(
-                    strip,
-                    label_region,
-                    self.items[i].label,
-                    Alignment::CenterLeft,
-                    fg,
-                );
+            let row = Region::new(SHEET_X, self.item_y(vis), SHEET_W, ITEM_H - 2);
+            if row.intersects(strip.logical_window()) {
+                row.to_rect()
+                    .into_styled(PrimitiveStyle::with_fill(if selected {
+                        BinaryColor::On
+                    } else {
+                        BinaryColor::Off
+                    }))
+                    .draw(strip)
+                    .unwrap();
+                if !selected {
+                    Region::new(row.x, row.y + row.h, row.w, 1)
+                        .to_rect()
+                        .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+                        .draw(strip)
+                        .unwrap();
+                }
             }
 
-            if value_region.intersects(strip.logical_window()) {
-                self.format_value(i, &mut val_buf);
-                font.draw_aligned(strip, value_region, val_buf.as_str(), Alignment::Center, fg);
+            let is_cycle = matches!(self.items[i].kind, MenuItemKind::AppCycle { .. });
+            let value_w = if selected && is_cycle {
+                VALUE_BOX_W + ARROW_W * 2
+            } else {
+                VALUE_BOX_W
+            };
+            let label_w = row.w.saturating_sub(value_w + 24);
+            BitmapLabel::new(
+                Region::new(row.x + 12, row.y, label_w, row.h),
+                self.items[i].label,
+                label_font,
+            )
+            .alignment(Alignment::CenterLeft)
+            .inverted(selected)
+            .weight(if selected {
+                BitmapTextWeight::SemiBold
+            } else {
+                BitmapTextWeight::Medium
+            })
+            .draw(strip)
+            .unwrap();
+
+            self.format_value(i, &mut val_buf);
+            let value_x = row.x + row.w.saturating_sub(value_w + 10);
+            if selected && is_cycle {
+                BitmapLabel::new(
+                    Region::new(value_x, row.y, ARROW_W, row.h),
+                    "\u{2039}",
+                    value_font,
+                )
+                .alignment(Alignment::Center)
+                .inverted(true)
+                .weight(BitmapTextWeight::SemiBold)
+                .draw(strip)
+                .unwrap();
+                let boxr = Region::new(value_x + ARROW_W, row.y + 8, VALUE_BOX_W, row.h - 16);
+                boxr.to_rect()
+                    .into_styled(PrimitiveStyle::with_stroke(BinaryColor::Off, 2))
+                    .draw(strip)
+                    .unwrap();
+                BitmapLabel::new(boxr, val_buf.as_str(), value_font)
+                    .alignment(Alignment::Center)
+                    .inverted(true)
+                    .weight(BitmapTextWeight::SemiBold)
+                    .draw(strip)
+                    .unwrap();
+                BitmapLabel::new(
+                    Region::new(value_x + ARROW_W + VALUE_BOX_W, row.y, ARROW_W, row.h),
+                    "\u{203A}",
+                    value_font,
+                )
+                .alignment(Alignment::Center)
+                .inverted(true)
+                .weight(BitmapTextWeight::SemiBold)
+                .draw(strip)
+                .unwrap();
+            } else {
+                BitmapLabel::new(
+                    Region::new(value_x, row.y, value_w, row.h),
+                    val_buf.as_str(),
+                    value_font,
+                )
+                .alignment(Alignment::CenterRight)
+                .inverted(selected)
+                .draw(strip)
+                .unwrap();
             }
-        }
-
-        let help = match &self.items[self.selected].kind {
-            MenuItemKind::AppCycle { .. } => "Up/Down: move  Jump: adjust  Sel: cycle  Menu: close",
-            _ => "Up/Down: move  Sel: activate  Menu: close",
-        };
-
-        let help_region = self.help_region();
-        if help_region.intersects(strip.logical_window()) {
-            font.draw_aligned(strip, help_region, help, Alignment::Center, BinaryColor::On);
         }
     }
 }

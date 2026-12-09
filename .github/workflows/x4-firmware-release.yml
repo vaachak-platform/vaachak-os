@@ -1,4 +1,4 @@
-name: Build X4 firmware.bin
+name: Build Vaachak X4 rustfirmware.bin
 
 on:
   workflow_dispatch:
@@ -13,34 +13,40 @@ permissions:
 
 jobs:
   firmware:
-    name: Build release firmware.bin
+    name: Build rustfirmware.bin
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
       - name: Install Rust target
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
+          toolchain: stable
           targets: riscv32imc-unknown-none-elf
 
       - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Install espflash
         run: cargo install espflash --locked
 
-      - name: Build firmware.bin
-        run: ./scripts/build_x4_release_firmware.sh
+      - name: Repository hygiene
+        run: ./scripts/check_repo_hygiene.sh
+
+      - name: Build rustfirmware.bin
+        run: ./scripts/create_rustfirmware_bin.sh
 
       - name: Upload firmware artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: vaachak-os-x4-firmware
+          name: vaachak-x4-rustfirmware
           path: |
-            dist/x4/firmware.bin
-            dist/x4/vaachak-os-x4.elf
-            dist/x4/firmware.meta
-            dist/x4/README-FIRMWARE.txt
-            dist/x4/SHA256SUMS
+            dist/vaachak-x4/rustfirmware.bin
+            dist/vaachak-x4/vaachak-x4.elf
+            dist/vaachak-x4/README-RUSTFIRMWARE.txt
+            dist/vaachak-x4/SHA256SUMS.txt
+            dist/vaachak-x4/espflash.toml
+            dist/vaachak-x4/xteink_x4_standard.csv
+            dist/vaachak-x4/xteink_x4_standard.bin
           if-no-files-found: error

@@ -536,15 +536,6 @@ impl super::Kernel {
     // uses a custom sleep config that keeps RTC FAST memory powered
     // so session state survives the sleep cycle (~1-2µA extra)
     async fn enter_sleep(&mut self, reason: &str) {
-        use embedded_graphics::mono_font::MonoTextStyle;
-        use embedded_graphics::mono_font::ascii::FONT_9X18;
-        use embedded_graphics::pixelcolor::BinaryColor;
-        use embedded_graphics::prelude::*;
-        use embedded_graphics::text::Text;
-        use esp_hal::gpio::RtcPinWithResistors;
-        use esp_hal::rtc_cntl::Rtc;
-        use esp_hal::rtc_cntl::sleep::{RtcSleepConfig, RtcioWakeupSource, WakeupLevel};
-
         info!("{}: entering sleep...", reason);
 
         if self.bm_cache.is_dirty() {
@@ -555,8 +546,26 @@ impl super::Kernel {
         if !sleep_bitmap_rendered {
             self.epd
                 .full_refresh_async(self.strip, &mut self.delay, &|s: &mut StripBuffer| {
-                    let style = MonoTextStyle::new(&FONT_9X18, BinaryColor::On);
-                    let _ = Text::new("(sleep)", Point::new(210, 400), style).draw(s);
+                    use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapLabel;
+                    use crate::vaachak_x4::x4_kernel::board::SCREEN_W;
+                    use crate::vaachak_x4::x4_kernel::ui::{Alignment, Region};
+                    let title = crate::vaachak_x4::x4_apps::fonts::ui_heading_font_fixed();
+                    let hint = crate::vaachak_x4::x4_apps::fonts::chrome_font();
+                    let _ = BitmapLabel::new(
+                        Region::new(0, 360, SCREEN_W, title.line_height),
+                        "Sleeping",
+                        title,
+                    )
+                    .alignment(Alignment::Center)
+                    .semibold()
+                    .draw(s);
+                    let _ = BitmapLabel::new(
+                        Region::new(0, 368 + title.line_height, SCREEN_W, hint.line_height),
+                        "Press the power button to wake",
+                        hint,
+                    )
+                    .alignment(Alignment::Center)
+                    .draw(s);
                 })
                 .await;
             esp_println::println!("display: fallback sleep screen rendered");
@@ -569,30 +578,9 @@ impl super::Kernel {
 
         self.wait_for_power_button_release_before_sleep();
 
-        // safety: deep sleep never returns, the MCU resets on wake, so
-        // these stolen peripherals cannot alias with their original
-        // owners. LPWR is not used elsewhere; GPIO3 was previously
-        // cloned into InputHw but we are about to halt the CPU
-        let mut rtc = Rtc::new(unsafe { esp_hal::peripherals::LPWR::steal() });
-        let mut gpio3 = unsafe { esp_hal::peripherals::GPIO3::steal() };
-        let wakeup_pins: &mut [(&mut dyn RtcPinWithResistors, WakeupLevel)] =
-            &mut [(&mut gpio3, WakeupLevel::Low)];
-        let rtcio = RtcioWakeupSource::new(wakeup_pins);
-
-        // custom sleep config: keep RTC FAST memory powered for session
-        // persistence. this adds ~1-2µA to deep sleep current but enables
-        // instant wake restoration without SD card I/O.
-        let mut sleep_config = RtcSleepConfig::deep();
-        sleep_config.set_rtc_fastmem_pd_en(false); // keep RTC FAST powered
-
-        esp_println::println!("mcu: entering deep sleep (power button to wake, RTC FAST retained)");
-        rtc.sleep(&sleep_config, &[&rtcio]);
-
-        // deep sleep resets the MCU; backstop if sleep returns
-        #[allow(unreachable_code)]
-        loop {
-            core::hint::spin_loop();
-        }
+        // board-specific: wake source, pin holds, RTC FAST retention.
+        // never returns; wake is a full MCU reset
+        crate::vaachak_x4::x4_kernel::board::enter_deep_sleep();
     }
 
     async fn render_daily_sleep_bitmap(&mut self) -> bool {
@@ -611,24 +599,7 @@ impl super::Kernel {
         );
 
         match mode {
-            SleepImageMode::NoRedraw => {
-                esp_println::println!(
-                    "sleep image: no-redraw total_ms={}",
-                    total_start.elapsed().as_millis()
-                );
-                return true;
-            }
-            SleepImageMode::TextFallback => {
-                esp_println::println!(
-                    "sleep image: text fallback requested total_ms={}",
-                    total_start.elapsed().as_millis()
-                );
-                return false;
-            }
-            SleepImageMode::DailyMantra
-            | SleepImageMode::FastDaily
-            | SleepImageMode::StaticBitmap
-            | SleepImageMode::Cached => {}
+            SleepImageMode::RandomFolder => {}
         }
 
         let bmp_decode_ms = Cell::new(0u64);
@@ -658,17 +629,6 @@ impl super::Kernel {
             cache_key
         );
 
-        if mode == SleepImageMode::Cached
-            && sleep_bitmap::sleep_bitmap_cache_hint_matches(&self.sd, &info)
-        {
-            esp_println::println!(
-                "sleep image: cached redraw skipped mode={} total_ms={}",
-                mode.name(),
-                total_start.elapsed().as_millis()
-            );
-            return true;
-        }
-
         let bmp_prefetch_ms = Cell::new(0u64);
         let prefetched =
             sleep_bitmap::prefetch_sleep_bitmap_timed(&self.sd, &info, &bmp_prefetch_ms);
@@ -692,38 +652,7 @@ impl super::Kernel {
         let epd_start = Instant::now();
 
         match mode {
-            SleepImageMode::FastDaily => {
-                self.epd
-                    .partial_refresh_async(
-                        self.strip,
-                        &mut self.delay,
-                        0,
-                        0,
-                        800,
-                        480,
-                        &|s: &mut StripBuffer| {
-                            let drawn = if let Some(bitmap) = prefetched.as_ref() {
-                                sleep_bitmap::draw_prefetched_sleep_bitmap_strip_timed(
-                                    bitmap,
-                                    s,
-                                    &bmp_draw_ms,
-                                )
-                            } else {
-                                sleep_bitmap::draw_sleep_bitmap_strip_timed(
-                                    sd,
-                                    &info,
-                                    s,
-                                    &bmp_draw_ms,
-                                )
-                            };
-                            if !drawn {
-                                ok.set(false);
-                            }
-                        },
-                    )
-                    .await;
-            }
-            SleepImageMode::DailyMantra | SleepImageMode::StaticBitmap | SleepImageMode::Cached => {
+            SleepImageMode::RandomFolder => {
                 self.epd
                     .full_refresh_async(self.strip, &mut self.delay, &|s: &mut StripBuffer| {
                         let drawn = if let Some(bitmap) = prefetched.as_ref() {
@@ -741,7 +670,6 @@ impl super::Kernel {
                     })
                     .await;
             }
-            SleepImageMode::TextFallback | SleepImageMode::NoRedraw => {}
         }
 
         let epd_refresh_ms = epd_start.elapsed().as_millis();

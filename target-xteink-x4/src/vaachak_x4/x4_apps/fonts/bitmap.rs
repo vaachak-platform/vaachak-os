@@ -214,6 +214,29 @@ impl BitmapFont {
         }
         let text_w = self.measure_str(text) as u32;
         let text_h = self.line_height as u32;
+        let avail = u32::from(region.w);
+        if text_w > avail {
+            // Too wide: cut at the end with "..." rather than spill or clip.
+            let dots_w = u32::from(self.measure_str("..."));
+            let budget = avail.saturating_sub(dots_w);
+            let mut width = 0u32;
+            let mut cut = 0usize;
+            for (i, ch) in text.char_indices() {
+                let advance = u32::from(self.advance(ch));
+                if width + advance > budget {
+                    break;
+                }
+                width += advance;
+                cut = i + ch.len_utf8();
+            }
+            let head = text[..cut].trim_end();
+            let shown = u32::from(self.measure_str(head)) + dots_w;
+            let top_left = alignment.position(region, Size::new(shown, text_h));
+            let baseline = top_left.y + self.ascent as i32;
+            let x = self.draw_str_fg(strip, head, fg, top_left.x, baseline);
+            self.draw_str_fg(strip, "...", fg, x, baseline);
+            return;
+        }
         let top_left = alignment.position(region, Size::new(text_w, text_h));
         let baseline = top_left.y + self.ascent as i32;
         self.draw_str_fg(strip, text, fg, top_left.x, baseline);

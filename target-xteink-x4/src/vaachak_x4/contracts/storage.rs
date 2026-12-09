@@ -8,7 +8,7 @@
 /// in the imported `target-xteink-x4/src/vaachak_x4` runtime.
 pub struct VaachakStorageBoundary;
 
-/// High-level storage resource groups that VaachakOS must preserve when it later
+/// High-level storage resource groups that Vaachak must preserve when it later
 /// takes over storage orchestration from the imported X4 runtime.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VaachakStorageResourceKind {
@@ -107,12 +107,12 @@ impl VaachakStorageBoundary {
         },
     ];
 
-    #[cfg(target_arch = "riscv32")]
+    #[cfg(target_os = "none")]
     pub fn emit_boot_marker() {
         esp_println::println!("{}", Self::STORAGE_BOUNDARY_MARKER);
     }
 
-    #[cfg(not(target_arch = "riscv32"))]
+    #[cfg(not(target_os = "none"))]
     pub fn emit_boot_marker() {}
 
     pub const fn implementation_owner() -> &'static str {

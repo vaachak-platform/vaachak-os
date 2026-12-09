@@ -22,10 +22,10 @@ use crate::vaachak_x4::x4_kernel::kernel::rtc_session::RtcSession;
 use esp_hal::delay::Delay;
 use log::info;
 
-const EPUB_FULL_REDRAW_HYDRATION_STEPS: usize = 24;
+const EPUB_FULL_REDRAW_HYDRATION_STEPS: usize = 4;
 const LOADING_MSG_PREFIX: &str = "Loading";
 const LOADING_PAGE_MSG_PREFIX: &str = "Loading page";
-const CACHE_MSG_PREFIX: &str = "Caching";
+const CACHE_MSG_PREFIX: &str = "Cache";
 const INDEXING_MSG_PREFIX: &str = "Indexing";
 
 /// App-layer wrapper used by the Vaachak X4 target.
@@ -73,9 +73,7 @@ impl VaachakRedrawPolicyAppLayer {
 
     #[inline]
     fn loading_msg_is_transient_epub(msg: &str) -> bool {
-        msg.starts_with(LOADING_MSG_PREFIX)
-            || msg.starts_with(CACHE_MSG_PREFIX)
-            || msg.starts_with(INDEXING_MSG_PREFIX)
+        msg.starts_with(LOADING_MSG_PREFIX) || msg.starts_with(INDEXING_MSG_PREFIX)
     }
 
     #[inline]
@@ -88,25 +86,6 @@ impl VaachakRedrawPolicyAppLayer {
     fn remember_suppressed_loading_region(&mut self) {
         if self.inner.ctx().loading_active() {
             self.suppressed_reader_loading_region = Some(self.inner.ctx().loading_region());
-        }
-    }
-
-    fn clear_visible_reader_cache_loading(&mut self) {
-        if !self.active_reader_epub() || !self.inner.reader.has_bg_work() {
-            return;
-        }
-
-        let loading_active = self.inner.ctx().loading_active();
-        let loading_region = self.inner.ctx().loading_region();
-        let cache_message = Self::loading_msg_is_cache(self.inner.ctx().loading_msg());
-
-        if loading_active && cache_message {
-            self.inner.ctx_mut().clear_loading();
-            self.suppressed_reader_loading_region = Some(loading_region);
-            info!(
-                "display: suppressed reader background-cache loading redraw at {:?}",
-                loading_region
-            );
         }
     }
 
@@ -142,7 +121,6 @@ impl VaachakRedrawPolicyAppLayer {
                 // Page content is ready; remaining text is background EPUB cache
                 // progress. Keep caching, but do not flash cache progress over the
                 // readable page.
-                self.clear_visible_reader_cache_loading();
                 break;
             }
 
@@ -224,13 +202,11 @@ impl AppLayer for VaachakRedrawPolicyAppLayer {
 
     async fn run_background(&mut self, k: &mut KernelHandle<'_>) {
         self.inner.run_background(k).await;
-        self.clear_visible_reader_cache_loading();
     }
 
     async fn pre_render_full_redraw(&mut self, k: &mut KernelHandle<'_>) {
         if self.active_reader_epub() {
             self.hydrate_reader_before_full_redraw(k).await;
-            self.clear_visible_reader_cache_loading();
         } else {
             self.inner.pre_render_full_redraw(k).await;
         }

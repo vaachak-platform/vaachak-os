@@ -237,9 +237,49 @@ fn draw_weighted_aligned(
 
     let text_w = (font.measure_str(text) as u32).saturating_add(weight.right_padding());
     let text_h = font.line_height as u32;
+
+    // Text wider than its region is cut at the end with "...", never from
+    // the left: right-aligned values used to lose their first letters.
+    let avail = u32::from(region.w);
+    if text_w > avail {
+        let (head, shown_w) = ellipsis_head(text, font, avail, weight.right_padding());
+        let top_left = alignment.position(region, Size::new(shown_w, text_h));
+        let baseline = top_left.y + font.ascent as i32;
+        let x = draw_weighted_str(strip, head, font, fg, top_left.x, baseline, weight);
+        draw_weighted_str(strip, ELLIPSIS, font, fg, x, baseline, weight);
+        return;
+    }
+
     let top_left = alignment.position(region, Size::new(text_w, text_h));
     let baseline = top_left.y + font.ascent as i32;
     draw_weighted_str(strip, text, font, fg, top_left.x, baseline, weight);
+}
+
+const ELLIPSIS: &str = "...";
+
+/// Longest prefix of `text` that fits in `avail` pixels together with a
+/// trailing ellipsis, and the width of prefix plus ellipsis.
+pub fn ellipsis_head<'t>(
+    text: &'t str,
+    font: &BitmapFont,
+    avail: u32,
+    right_padding: u32,
+) -> (&'t str, u32) {
+    let dots_w = u32::from(font.measure_str(ELLIPSIS));
+    let budget = avail.saturating_sub(dots_w + right_padding);
+    let mut width = 0u32;
+    let mut cut = 0usize;
+    for (i, ch) in text.char_indices() {
+        let advance = u32::from(font.advance(ch));
+        if width + advance > budget {
+            break;
+        }
+        width += advance;
+        cut = i + ch.len_utf8();
+    }
+    let head = text[..cut].trim_end();
+    let shown = u32::from(font.measure_str(head)) + dots_w + right_padding;
+    (head, shown)
 }
 
 fn draw_weighted_str(

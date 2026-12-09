@@ -1,4 +1,4 @@
-# VaachakOS Cargo configuration.
+# Vaachak Cargo configuration.
 #
 # Keep the default cargo target as the host platform so workspace checks/tests
 # continue to use std + libtest:
@@ -22,3 +22,12 @@ runner = "espflash flash --monitor --chip esp32c3"
 rustflags = [
   "-C", "force-frame-pointers",
 ]
+
+# Seeed reTerminal Sticky (ESP32-S3). Needs the Espressif Xtensa toolchain
+# (espup) and build-std; use scripts/create_sticky_firmware_bin.sh, or:
+#
+#   ESP_HAL_CONFIG_PSRAM_MODE=octal cargo +esp build -p target-xteink-x4 --release \
+#     --target xtensa-esp32s3-none-elf --no-default-features --features board-sticky \
+#     -Zbuild-std=core,alloc
+[target.xtensa-esp32s3-none-elf]
+runner = "espflash flash --monitor --chip esp32s3 --flash-size 32mb --partition-table partitions/xteink_x4_standard.bin"

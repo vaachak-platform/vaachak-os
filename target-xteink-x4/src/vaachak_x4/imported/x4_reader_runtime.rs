@@ -26,6 +26,7 @@ use crate::vaachak_x4::x4_kernel::kernel::work_queue;
 use esp_backtrace as _;
 use esp_hal::clock::CpuClock;
 use esp_hal::delay::Delay;
+#[cfg(target_arch = "riscv32")]
 use esp_hal::interrupt::software::SoftwareInterruptControl;
 use esp_hal::ram;
 use esp_hal::timer::timg::TimerGroup;
@@ -72,6 +73,9 @@ async fn main(spawner: embassy_executor::Spawner) -> ! {
     let config = esp_hal::Config::default().with_cpu_clock(CpuClock::max());
     let peripherals = esp_hal::init(config);
 
+    // Sticky: latch the battery power rail before anything slow happens
+    crate::vaachak_x4::x4_kernel::board::early_init(&peripherals);
+
     paint_stack();
 
     // 108 KB main DRAM heap; leaves ~56 KB for stack
@@ -80,6 +84,15 @@ async fn main(spawner: embassy_executor::Spawner) -> ! {
     // reclaim ~64 KB from 2nd-stage bootloader; net heap ~172 KB
     esp_alloc::heap_allocator!(#[ram(reclaimed)] size: 64_000);
 
+    // Sticky (ESP32-S3R8): add the 8 MB octal PSRAM as a second heap
+    // region. Internal DRAM regions were added first, so they are used
+    // first; large book/image buffers spill into PSRAM.
+    #[cfg(feature = "board-sticky")]
+    esp_alloc::psram_allocator!(
+        unsafe { peripherals.PSRAM.clone_unchecked() },
+        esp_hal::psram
+    );
+
     let _ = crate::vaachak_x4::io::storage_state_runtime::VaachakStorageStateRuntimeBridge::active_runtime_alloc_preflight();
 
     let app_shell = AppShell::new();
@@ -87,7 +100,11 @@ async fn main(spawner: embassy_executor::Spawner) -> ! {
 
     let mut console = alloc::boxed::Box::new(BootConsole::new());
     console.push("vaachak-os 0.1.0");
-    console.push("esp32c3 rv32imc 160mhz");
+    console.push(crate::vaachak_x4::x4_kernel::board::profile::DEVICE_NAME);
+    console.push(crate::vaachak_x4::x4_kernel::board::profile::MCU);
+    #[cfg(feature = "board-sticky")]
+    console.push("heap: 172K internal + 8M psram");
+    #[cfg(not(feature = "board-sticky"))]
     console.push("heap: 172K (108K + 64K reclaimed)");
     console.push("app shell: home/browser/reader scaffold");
 
@@ -100,9 +117,16 @@ async fn main(spawner: embassy_executor::Spawner) -> ! {
     // touch TIMG0 or SW_INTERRUPT, see the pin ownership table in
     // board/mod.rs for the full split.
     let timg0 = TimerGroup::new(unsafe { peripherals.TIMG0.clone_unchecked() });
-    let sw_ints =
-        SoftwareInterruptControl::new(unsafe { peripherals.SW_INTERRUPT.clone_unchecked() });
-    esp_rtos::start(timg0.timer0, sw_ints.software_interrupt0);
+    // RISC-V (X4) context switches through software interrupt 0; Xtensa
+    // (Sticky) does not take it.
+    #[cfg(target_arch = "riscv32")]
+    {
+        let sw_ints =
+            SoftwareInterruptControl::new(unsafe { peripherals.SW_INTERRUPT.clone_unchecked() });
+        esp_rtos::start(timg0.timer0, sw_ints.software_interrupt0);
+    }
+    #[cfg(not(target_arch = "riscv32"))]
+    esp_rtos::start(timg0.timer0);
 
     // Peripherals move into Board::init, which splits them across
     // init_input (ADC pins, GPIO3, IO_MUX) and init_spi_peripherals
@@ -133,8 +157,13 @@ async fn main(spawner: embassy_executor::Spawner) -> ! {
     if sd_ok {
         console.push("sd: fat32 mounted");
         if let Err(e) = storage::ensure_x4_dir_async(&sd).await {
-            console.push("sd: x4 dir failed");
-            log::warn!("ensure_X4_DIR: {:?}", e);
+            console.push("sd: vaachak dir failed");
+            log::warn!("ensure_VAACHAK_DIR: {:?}", e);
+        } else if let Err(e) = storage::provision_vaachak_sd_defaults(&sd) {
+            console.push("sd: vaachak defaults skipped");
+            log::warn!("provision_VAACHAK_defaults: {:?}", e);
+        } else {
+            console.push("sd: /VAACHAK ready");
         }
     }
 

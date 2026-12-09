@@ -14,4 +14,4 @@ pub use layout::{
 };
 pub use stack_fmt::{StackFmt, stack_fmt};
 pub use statusbar::{free_stack_bytes, paint_stack, stack_high_water_mark};
-pub use widget::{Alignment, Region, draw_loading_indicator, wrap_next, wrap_prev};
+pub use widget::{Alignment, Region, wrap_next, wrap_prev};

@@ -14,10 +14,546 @@ use embedded_sdmmc::{Mode, RawDirectory};
 use crate::vaachak_x4::x4_kernel::drivers::sdcard::{SdStorage, SdStorageInner, poll_once};
 use crate::vaachak_x4::x4_kernel::error::{Error, ErrorKind};
 
-pub const X4_DIR: &str = "_x4";
+pub const VAACHAK_DIR: &str = "VAACHAK";
+pub const LEGACY_X4_DIR: &str = "_x4";
+// Backward-compatible name used by older app/cache helpers. New Vaachak
+// firmware data lives under /VAACHAK, not /_x4.
+pub const X4_DIR: &str = VAACHAK_DIR;
 pub const TITLES_FILE: &str = "TITLES.BIN";
 pub const TITLE_CAP: usize = 64;
 pub const MAX_NESTED_STORAGE_PATH_COMPONENTS: usize = 8;
+
+const DEFAULT_SETTINGS_TXT: &[u8] = b"# vaachak-os settings\n# Created automatically on first boot. Edit from Settings or Wi-Fi setup.\n\n# power settings\nsleep_timeout=10\nghost_clear=10\n\n# font settings\nbook_font=2\nui_font=2\n\n# reading settings (0=Compact, 1=Default, 2=Relaxed, 3=Spacious)\nreading_theme=1\n\n# reader preferences\nshow_progress=1\nbionic_reading=0\nguide_dots=0\nsunlight_fading_fix=0\nreader_orientation=0\nprepared_font_profile=1\nprepared_fallback_policy=0\nreader_font_source=0\nreader_sd_font_slot=0\nreader_sd_font_id=\n\n# display preferences (persisted only)\nui_font_source=1\ndisplay_refresh_mode=1\ndisplay_invert_colors=0\ndisplay_contrast_high=0\n\n# control settings\nswap_buttons=0\n\n# wifi credentials for upload mode\nwifi_ssid=\nwifi_pass=\nwifi_default=0\n\n# saved Wi-Fi profiles stored in SETTINGS.TXT\nwifi_profile_0_name=Home\nwifi_profile_0_ssid=\nwifi_profile_0_pass=\nwifi_profile_1_name=Work\nwifi_profile_1_ssid=\nwifi_profile_1_pass=\nwifi_profile_2_name=Other\nwifi_profile_2_ssid=\nwifi_profile_2_pass=\n";
+
+const DEFAULT_TIME_TXT: &[u8] = b"timezone=America/New_York\nlast_sync_unix=\nlast_sync_monotonic_ms=\nlast_sync_ok=0\nlast_sync_source=\nlast_sync_error=\nlast_sync_ip=\ndisplay_offset_minutes=-300\n";
+
+const DEFAULT_PROVISION_TXT: &[u8] = b"vaachak_sd_provision=1\npolicy=seed-missing-files-only\n";
+
+const DEFAULT_SLEEP_FILES: &[(&str, &[u8])] = &[
+    (
+        "SLEEP06.BMP",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/SLEEP/SLEEP06.BMP"
+        )),
+    ),
+    (
+        "SLEEP05.BMP",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/SLEEP/SLEEP05.BMP"
+        )),
+    ),
+    (
+        "SLEEP04.BMP",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/SLEEP/SLEEP04.BMP"
+        )),
+    ),
+    (
+        "SLEEP03.BMP",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/SLEEP/SLEEP03.BMP"
+        )),
+    ),
+    (
+        "SLEEP02.BMP",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/SLEEP/SLEEP02.BMP"
+        )),
+    ),
+    (
+        "SLEEP01.BMP",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/SLEEP/SLEEP01.BMP"
+        )),
+    ),
+    (
+        "SLEEP.BMP",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/SLEEP/SLEEP.BMP"
+        )),
+    ),
+    (
+        "SLEEP00.BMP",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/SLEEP/SLEEP00.BMP"
+        )),
+    ),
+    (
+        "README.TXT",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/SLEEP/README.TXT"
+        )),
+    ),
+];
+
+const DEFAULT_DICTIONARY_INDEX_TXT: &[u8] = b"A|DATA/A.JSN\nB|DATA/B.JSN\nC|DATA/C.JSN\nD|DATA/D.JSN\nE|DATA/E.JSN\nF|DATA/F.JSN\nG|DATA/G.JSN\nH|DATA/H.JSN\nI|DATA/I.JSN\nJ|DATA/J.JSN\nK|DATA/K.JSN\nL|DATA/L.JSN\nM|DATA/M.JSN\nN|DATA/N.JSN\nO|DATA/O.JSN\nP|DATA/P.JSN\nQ|DATA/Q.JSN\nR|DATA/RUST.JSN\nS|DATA/S.JSN\nT|DATA/T.JSN\nU|DATA/U.JSN\nV|DATA/V.JSN\nW|DATA/W.JSN\nX|DATA/XTEINK.JSN\nY|DATA/Y.JSN\nZ|DATA/Z.JSN\n";
+const DEFAULT_DICTIONARY_FALLBACK_JSN: &[u8] = br#"{"RUST":[{"def":"A systems programming language used by Vaachak firmware.","pos":"noun"}],"VAACHAK":[{"def":"Reference Rust firmware for the Xteink X4.","pos":"noun"}],"XTEINK":[{"def":"The Xteink X4 e-ink reader hardware target.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_A_JSN: &[u8] = br#"{"APPLE":[{"def":"A common round fruit.","pos":"noun"}],"APP":[{"def":"A small software application.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_B_JSN: &[u8] = br#"{"BOAT":[{"def":"A small vessel for travel on water.","pos":"noun"}],"BOOK":[{"def":"A written or printed work made of pages.","pos":"noun"}],"BAT":[{"def":"A club used in games, or a flying mammal.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_C_JSN: &[u8] = br#"{"CACHE":[{"def":"Stored data kept for faster access.","pos":"noun"}],"CARD":[{"def":"A small rectangular piece of paper or data item.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_D_JSN: &[u8] = br#"{"DEVICE":[{"def":"A piece of electronic hardware.","pos":"noun"}],"DATA":[{"def":"Facts or information used by a program.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_E_JSN: &[u8] = br#"{"EINK":[{"def":"A low power electronic paper display technology.","pos":"noun"}],"ENTRY":[{"def":"One item in a list or dictionary.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_F_JSN: &[u8] = br#"{"FIRMWARE":[{"def":"Software stored on a device to control hardware.","pos":"noun"}],"FONT":[{"def":"A set of glyphs used to display text.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_G_JSN: &[u8] = br#"{"GAME":[{"def":"An activity played for challenge or fun.","pos":"noun"}],"GLYPH":[{"def":"A visual shape representing a character.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_H_JSN: &[u8] = br#"{"HOME":[{"def":"The main starting screen.","pos":"noun"}],"HARDWARE":[{"def":"The physical parts of a computer or device.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_I_JSN: &[u8] = br#"{"INDEX":[{"def":"A file or list used to find data quickly.","pos":"noun"}],"INPUT":[{"def":"Information or actions sent to a program.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_J_JSN: &[u8] = br#"{"JSON":[{"def":"A text format for structured data.","pos":"noun"}],"JOURNAL":[{"def":"A regular written record.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_K_JSN: &[u8] = br#"{"KEY":[{"def":"A button or identifier used for access or input.","pos":"noun"}],"KERNEL":[{"def":"The core part of a system that manages resources.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_L_JSN: &[u8] = br#"{"LUA":[{"def":"A small scripting language used for apps.","pos":"noun"}],"LIBRARY":[{"def":"A collection of books or reusable software.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_M_JSN: &[u8] = br#"{"MENU":[{"def":"A list of commands or options.","pos":"noun"}],"MEMORY":[{"def":"Storage used by a program while it runs.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_N_JSN: &[u8] = br#"{"NOTE":[{"def":"A short written record.","pos":"noun"}],"NETWORK":[{"def":"Connected devices that exchange data.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_O_JSN: &[u8] = br#"{"OPEN":[{"def":"To make available for use or reading.","pos":"verb"}],"OS":[{"def":"Operating system.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_P_JSN: &[u8] = br#"{"PAGE":[{"def":"One screen or sheet of content.","pos":"noun"}],"PATH":[{"def":"A location of a file or folder.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_Q_JSN: &[u8] = br#"{"QUERY":[{"def":"A search request.","pos":"noun"}],"QUICK":[{"def":"Fast or brief.","pos":"adjective"}]}"#;
+const DEFAULT_DICTIONARY_R_JSN: &[u8] = br#"{"RUST":[{"def":"A systems programming language used by Vaachak firmware.","pos":"noun"}],"VAACHAK":[{"def":"Reference Rust firmware for the Xteink X4.","pos":"noun"}],"READER":[{"def":"An app for opening and reading books.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_S_JSN: &[u8] = br#"{"SD":[{"def":"Secure Digital storage card.","pos":"noun"}],"SHARD":[{"def":"One small part of a larger data set.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_T_JSN: &[u8] = br#"{"TEXT":[{"def":"Written characters displayed or stored as data.","pos":"noun"}],"TOOL":[{"def":"A utility used to perform a task.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_U_JSN: &[u8] = br#"{"UPLOAD":[{"def":"To transfer data to a device or server.","pos":"verb"}],"USER":[{"def":"A person who operates a system.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_V_JSN: &[u8] = br#"{"VIEW":[{"def":"To look at or display.","pos":"verb"}],"VERSION":[{"def":"A particular release of software or data.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_W_JSN: &[u8] = br#"{"WIFI":[{"def":"Wireless networking technology.","pos":"noun"}],"WORD":[{"def":"A unit of language carrying meaning.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_X_JSN: &[u8] = br#"{"XTEINK":[{"def":"The Xteink X4 e-ink reader hardware target.","pos":"noun"}],"XTEINK X4":[{"def":"ESP32-C3 based e-ink reader used by this firmware.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_Y_JSN: &[u8] = br#"{"YES":[{"def":"An affirmative answer.","pos":"noun"}],"YIELD":[{"def":"To produce or give way.","pos":"verb"}]}"#;
+const DEFAULT_DICTIONARY_Z_JSN: &[u8] = br#"{"ZIP":[{"def":"A compressed archive file format.","pos":"noun"}],"ZERO":[{"def":"The number 0.","pos":"noun"}]}"#;
+const DEFAULT_DICTIONARY_RUST_JSN: &[u8] = DEFAULT_DICTIONARY_R_JSN;
+const DEFAULT_DICTIONARY_XTEINK_JSN: &[u8] = DEFAULT_DICTIONARY_X_JSN;
+
+const DEFAULT_FONTS: &[(&str, &[u8])] = &[
+    (
+        "MANIFEST.TXT",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/FONTS/MANIFEST.TXT"
+        )),
+    ),
+    (
+        "README.TXT",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/FONTS/README.TXT"
+        )),
+    ),
+    (
+        "UIFONTS.TXT",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/FONTS/UIFONTS.TXT"
+        )),
+    ),
+    (
+        "CHARIS18.VFN",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/FONTS/CHARIS18.VFN"
+        )),
+    ),
+    (
+        "BITTER18.VFN",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/FONTS/BITTER18.VFN"
+        )),
+    ),
+    (
+        "INTER14.VFN",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/FONTS/INTER14.VFN"
+        )),
+    ),
+    (
+        "LEXEND18.VFN",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/FONTS/LEXEND18.VFN"
+        )),
+    ),
+    (
+        "LEXUI14.VFN",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/FONTS/LEXUI14.VFN"
+        )),
+    ),
+];
+
+const DEFAULT_FREECELL_APP_TOM: &[u8] = b"id = \"freecell\"
+name = \"FreeCell\"
+category = \"Games\"
+type = \"activity\"
+version = \"0.1.0\"
+entry = \"MAIN.LUA\"
+capabilities = [\"display\", \"input\", \"storage\"]
+";
+const DEFAULT_FREECELL_MAIN_LUA: &[u8] = b"-- FreeCell starter app
+display_title = \"FreeCell\"
+display_line1 = \"Starter Lua app installed by Vaachak.\"
+display_line2 = \"Replace MAIN.LUA over Wi-Fi Transfer to customize.\"
+display_footer = \"Folder: /VAACHAK/APPS/FREECELL\"
+";
+const DEFAULT_FREECELL_CARDS_TXT: &[u8] = b"A,S
+2,S
+3,S
+4,S
+";
+
+const DEFAULT_SOLITAIR_APP_TOM: &[u8] = b"id = \"solitaire\"
+name = \"Solitaire\"
+category = \"Games\"
+type = \"activity\"
+version = \"0.1.0\"
+entry = \"MAIN.LUA\"
+capabilities = [\"display\", \"input\", \"storage\"]
+";
+const DEFAULT_SOLITAIR_MAIN_LUA: &[u8] = b"-- Solitaire starter app
+display_title = \"Solitaire\"
+display_line1 = \"Starter Lua app installed by Vaachak.\"
+display_line2 = \"Replace MAIN.LUA over Wi-Fi Transfer to customize.\"
+display_footer = \"Folder: /VAACHAK/APPS/SOLITAIR\"
+";
+const DEFAULT_SOLITAIR_CARDS_TXT: &[u8] = b"stock=24
+waste=0
+foundation=0
+";
+
+const DEFAULT_LUDO_APP_TOM: &[u8] = b"id = \"ludo\"
+name = \"Ludo\"
+category = \"Games\"
+type = \"activity\"
+version = \"0.1.0\"
+entry = \"MAIN.LUA\"
+capabilities = [\"display\", \"input\", \"storage\"]
+";
+const DEFAULT_LUDO_MAIN_LUA: &[u8] = b"-- Ludo starter app
+display_title = \"Ludo\"
+display_line1 = \"Starter Lua app installed by Vaachak.\"
+display_line2 = \"Replace MAIN.LUA over Wi-Fi Transfer to customize.\"
+display_footer = \"Folder: /VAACHAK/APPS/LUDO\"
+";
+const DEFAULT_LUDO_BOARD_TXT: &[u8] = b"players=2
+dice=1
+position_a=0
+position_b=0
+";
+
+const DEFAULT_SNAKES_APP_TOM: &[u8] = b"id = \"snakes_ladder\"
+name = \"Snakes and Ladder\"
+category = \"Games\"
+type = \"activity\"
+version = \"0.1.0\"
+entry = \"MAIN.LUA\"
+capabilities = [\"display\", \"input\", \"storage\"]
+";
+const DEFAULT_SNAKES_MAIN_LUA: &[u8] = b"-- Snakes and Ladder starter app
+display_title = \"Snakes and Ladder\"
+display_line1 = \"Starter Lua app installed by Vaachak.\"
+display_line2 = \"Replace MAIN.LUA over Wi-Fi Transfer to customize.\"
+display_footer = \"Folder: /VAACHAK/APPS/SNAKES\"
+";
+const DEFAULT_SNAKES_BOARD_TXT: &[u8] = b"start=1
+finish=100
+snakes=16-6,48-30
+ladders=3-22,8-26
+";
+
+const DEFAULT_APP_FILES: &[(&str, &str, &[u8])] = &[
+    (
+        "VAACHAK/APPS/CALENDAR",
+        "APP.TOM",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/CALENDAR/APP.TOM"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/CALENDAR",
+        "MAIN.LUA",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/CALENDAR/MAIN.LUA"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/CALENDAR",
+        "EVENTS.TXT",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/CALENDAR/EVENTS.TXT"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/CALENDAR",
+        "US2026.TXT",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/CALENDAR/US2026.TXT"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/DICT",
+        "APP.TOM",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/DICT/APP.TOM"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/DICT",
+        "MAIN.LUA",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/DICT/MAIN.LUA"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/DICT",
+        "DICT.JSN",
+        DEFAULT_DICTIONARY_FALLBACK_JSN,
+    ),
+    (
+        "VAACHAK/APPS/DICT",
+        "INDEX.TXT",
+        DEFAULT_DICTIONARY_INDEX_TXT,
+    ),
+    ("VAACHAK/APPS/DICT/DATA", "A.JSN", DEFAULT_DICTIONARY_A_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "B.JSN", DEFAULT_DICTIONARY_B_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "C.JSN", DEFAULT_DICTIONARY_C_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "D.JSN", DEFAULT_DICTIONARY_D_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "E.JSN", DEFAULT_DICTIONARY_E_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "F.JSN", DEFAULT_DICTIONARY_F_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "G.JSN", DEFAULT_DICTIONARY_G_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "H.JSN", DEFAULT_DICTIONARY_H_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "I.JSN", DEFAULT_DICTIONARY_I_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "J.JSN", DEFAULT_DICTIONARY_J_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "K.JSN", DEFAULT_DICTIONARY_K_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "L.JSN", DEFAULT_DICTIONARY_L_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "M.JSN", DEFAULT_DICTIONARY_M_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "N.JSN", DEFAULT_DICTIONARY_N_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "O.JSN", DEFAULT_DICTIONARY_O_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "P.JSN", DEFAULT_DICTIONARY_P_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "Q.JSN", DEFAULT_DICTIONARY_Q_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "S.JSN", DEFAULT_DICTIONARY_S_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "T.JSN", DEFAULT_DICTIONARY_T_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "U.JSN", DEFAULT_DICTIONARY_U_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "V.JSN", DEFAULT_DICTIONARY_V_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "W.JSN", DEFAULT_DICTIONARY_W_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "Y.JSN", DEFAULT_DICTIONARY_Y_JSN),
+    ("VAACHAK/APPS/DICT/DATA", "Z.JSN", DEFAULT_DICTIONARY_Z_JSN),
+    (
+        "VAACHAK/APPS/DICT/DATA",
+        "RUST.JSN",
+        DEFAULT_DICTIONARY_RUST_JSN,
+    ),
+    (
+        "VAACHAK/APPS/DICT/DATA",
+        "XTEINK.JSN",
+        DEFAULT_DICTIONARY_XTEINK_JSN,
+    ),
+    (
+        "VAACHAK/APPS/FLASHCRD",
+        "APP.TOM",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/FLASHCRD/APP.TOM"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/FLASHCRD",
+        "MAIN.LUA",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/FLASHCRD/MAIN.LUA"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/FLASHCRD/TOPICS",
+        "INDEX.TXT",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/FLASHCRD/TOPICS/INDEX.TXT"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/FLASHCRD/TOPICS/TEXTDEMO",
+        "CARDS.TXT",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/FLASHCRD/TOPICS/TEXTDEMO/CARDS.TXT"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO",
+        "CARDS.TXT",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/CARDS.TXT"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/IMG",
+        "IMG01F.X4B",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/IMG/IMG01F.X4B"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/IMG",
+        "IMG01B.X4B",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/IMG/IMG01B.X4B"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/IMG",
+        "IMG02F.X4B",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/IMG/IMG02F.X4B"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/IMG",
+        "IMG02B.X4B",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/IMG/IMG02B.X4B"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/SUDOKU",
+        "APP.TOM",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/SUDOKU/APP.TOM"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/SUDOKU",
+        "MAIN.LUA",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/SUDOKU/MAIN.LUA"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/SUDOKU",
+        "PUZZLES.TXT",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/SUDOKU/PUZZLES.TXT"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/MINES",
+        "APP.TOM",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/MINES/APP.TOM"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/MINES",
+        "MAIN.LUA",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/MINES/MAIN.LUA"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/MINES",
+        "BOARD.TXT",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/MINES/BOARD.TXT"
+        )),
+    ),
+    ("VAACHAK/APPS/FREECELL", "APP.TOM", DEFAULT_FREECELL_APP_TOM),
+    (
+        "VAACHAK/APPS/FREECELL",
+        "MAIN.LUA",
+        DEFAULT_FREECELL_MAIN_LUA,
+    ),
+    (
+        "VAACHAK/APPS/FREECELL",
+        "CARDS.TXT",
+        DEFAULT_FREECELL_CARDS_TXT,
+    ),
+    (
+        "VAACHAK/APPS/MEMCARD",
+        "APP.TOM",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/MEMCARD/APP.TOM"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/MEMCARD",
+        "MAIN.LUA",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/MEMCARD/MAIN.LUA"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/MEMCARD",
+        "CARDS.TXT",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/MEMCARD/CARDS.TXT"
+        )),
+    ),
+    ("VAACHAK/APPS/SOLITAIR", "APP.TOM", DEFAULT_SOLITAIR_APP_TOM),
+    (
+        "VAACHAK/APPS/SOLITAIR",
+        "MAIN.LUA",
+        DEFAULT_SOLITAIR_MAIN_LUA,
+    ),
+    (
+        "VAACHAK/APPS/SOLITAIR",
+        "CARDS.TXT",
+        DEFAULT_SOLITAIR_CARDS_TXT,
+    ),
+    ("VAACHAK/APPS/LUDO", "APP.TOM", DEFAULT_LUDO_APP_TOM),
+    ("VAACHAK/APPS/LUDO", "MAIN.LUA", DEFAULT_LUDO_MAIN_LUA),
+    ("VAACHAK/APPS/LUDO", "BOARD.TXT", DEFAULT_LUDO_BOARD_TXT),
+    ("VAACHAK/APPS/SNAKES", "APP.TOM", DEFAULT_SNAKES_APP_TOM),
+    ("VAACHAK/APPS/SNAKES", "MAIN.LUA", DEFAULT_SNAKES_MAIN_LUA),
+    ("VAACHAK/APPS/SNAKES", "BOARD.TXT", DEFAULT_SNAKES_BOARD_TXT),
+    (
+        "VAACHAK/APPS/UNITS",
+        "APP.TOM",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/UNITS/APP.TOM"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/UNITS",
+        "MAIN.LUA",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/UNITS/MAIN.LUA"
+        )),
+    ),
+    (
+        "VAACHAK/APPS/UNITS",
+        "UNITS.TXT",
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../examples/sd-card/VAACHAK/APPS/UNITS/UNITS.TXT"
+        )),
+    ),
+];
 
 // backward-compatible alias
 pub type StorageError = Error;
@@ -1403,6 +1939,364 @@ pub fn delete_file_in_subdir(
     })
 }
 
+// Vaachak first-boot SD provisioning. This seeds only missing files and never
+// overwrites user data, so normal app-only firmware flashes preserve local
+// settings, apps, fonts, books, cache, and flashcard topics.
+pub fn provision_vaachak_sd_defaults(
+    sd: &SdStorage,
+) -> crate::vaachak_x4::x4_kernel::error::Result<()> {
+    // Root failure means the SD card cannot be provisioned at all.
+    ensure_path(sd, VAACHAK_DIR)?;
+
+    // After the root exists, provisioning is deliberately best-effort. A bad
+    // font file or one app data file must not prevent the remaining starter
+    // apps from being installed on first boot. This also lets later firmware
+    // flashes add newly introduced defaults without touching user files.
+    let mut attempted = 0usize;
+    let mut written_or_existing = 0usize;
+
+    for path in [
+        "VAACHAK/APPS",
+        "VAACHAK/FONTS",
+        "VAACHAK/SLEEP",
+        "VAACHAK/CACHE",
+        "VAACHAK/STATE",
+    ] {
+        attempted += 1;
+        if ensure_path_best_effort(sd, path) {
+            written_or_existing += 1;
+        }
+    }
+
+    for (path, name, data) in [
+        (VAACHAK_DIR, "SETTINGS.TXT", DEFAULT_SETTINGS_TXT),
+        (VAACHAK_DIR, "TIME.TXT", DEFAULT_TIME_TXT),
+        (VAACHAK_DIR, "PROVISION.TXT", DEFAULT_PROVISION_TXT),
+    ] {
+        attempted += 1;
+        if seed_path_file_if_missing(sd, path, name, data) {
+            written_or_existing += 1;
+        }
+    }
+
+    for (name, data) in DEFAULT_FONTS.iter().copied() {
+        attempted += 1;
+        if seed_path_file_if_missing(sd, "VAACHAK/FONTS", name, data) {
+            written_or_existing += 1;
+        }
+    }
+
+    for (name, data) in DEFAULT_SLEEP_FILES.iter().copied() {
+        attempted += 1;
+        if seed_or_repair_sleep_file(sd, "VAACHAK/SLEEP", name, data) {
+            written_or_existing += 1;
+        }
+    }
+
+    for (path, name, data) in DEFAULT_APP_FILES.iter().copied() {
+        attempted += 1;
+        let dir_ready = ensure_path_best_effort(sd, path);
+        if dir_ready && seed_path_file_if_missing(sd, path, name, data) {
+            written_or_existing += 1;
+        }
+    }
+
+    attempted += 1;
+    if repair_default_flashcards_index(sd) {
+        written_or_existing += 1;
+    }
+
+    attempted += 1;
+    if repair_default_dictionary_index(sd) {
+        written_or_existing += 1;
+    }
+
+    attempted += 1;
+    if repair_compact_dictionary_seed(sd) {
+        written_or_existing += 1;
+    }
+
+    log::info!(
+        "vaachak-provision: attempted={} ok={} policy=seed-missing-files-only flashcards=text-image-defaults",
+        attempted,
+        written_or_existing
+    );
+
+    Ok(())
+}
+
+fn repair_default_flashcards_index(sd: &SdStorage) -> bool {
+    let path = "VAACHAK/APPS/FLASHCRD/TOPICS";
+    let mut ok = true;
+    let mut buf = [0u8; 768];
+    let current = match read_file_start_in_path(sd, path, "INDEX.TXT", &mut buf) {
+        Ok((_, n)) => core::str::from_utf8(&buf[..n]).unwrap_or(""),
+        Err(_) => "",
+    };
+
+    if current.is_empty() {
+        return match write_file_in_path(
+            sd,
+            path,
+            "INDEX.TXT",
+            b"TEXTDEMO|Text Flashcards|TEXT\nIMGDEMO|Image Flashcards|IMAGE\n",
+        ) {
+            Ok(()) => {
+                log::info!("vaachak-provision: seeded {}/INDEX.TXT", path);
+                true
+            }
+            Err(e) => {
+                log::warn!("vaachak-provision: seed {}/INDEX.TXT failed: {:?}", path, e);
+                false
+            }
+        };
+    }
+
+    if !current.contains("TEXTDEMO|") {
+        match append_file_in_path(sd, path, "INDEX.TXT", b"\nTEXTDEMO|Text Flashcards|TEXT\n") {
+            Ok(()) => log::info!("vaachak-provision: appended TEXTDEMO flashcard topic"),
+            Err(e) => {
+                log::warn!("vaachak-provision: append TEXTDEMO failed: {:?}", e);
+                ok = false;
+            }
+        }
+    }
+
+    if !current.contains("IMGDEMO|") {
+        match append_file_in_path(sd, path, "INDEX.TXT", b"\nIMGDEMO|Image Flashcards|IMAGE\n") {
+            Ok(()) => log::info!("vaachak-provision: appended IMGDEMO flashcard topic"),
+            Err(e) => {
+                log::warn!("vaachak-provision: append IMGDEMO failed: {:?}", e);
+                ok = false;
+            }
+        }
+    }
+
+    ok
+}
+
+fn repair_default_dictionary_index(sd: &SdStorage) -> bool {
+    let path = "VAACHAK/APPS/DICT";
+    let mut buf = [0u8; 512];
+    let needs_repair = match read_file_start_in_path(sd, path, "INDEX.TXT", &mut buf) {
+        Ok((_, n)) => match core::str::from_utf8(&buf[..n]) {
+            Ok(text) => !text.contains("A|DATA/A.JSN") || !text.contains("Z|DATA/Z.JSN"),
+            Err(_) => true,
+        },
+        Err(_) => true,
+    };
+
+    if !needs_repair {
+        return true;
+    }
+
+    match write_file_in_path(sd, path, "INDEX.TXT", DEFAULT_DICTIONARY_INDEX_TXT) {
+        Ok(()) => {
+            log::info!("vaachak-provision: repaired {}/INDEX.TXT", path);
+            true
+        }
+        Err(e) => {
+            log::warn!(
+                "vaachak-provision: repair {}/INDEX.TXT failed: {:?}",
+                path,
+                e
+            );
+            false
+        }
+    }
+}
+
+fn repair_compact_dictionary_seed(sd: &SdStorage) -> bool {
+    let mut ok = true;
+
+    ok &= ensure_path_best_effort(sd, "VAACHAK/APPS/DICT");
+    ok &= ensure_path_best_effort(sd, "VAACHAK/APPS/DICT/DATA");
+
+    if dictionary_seed_needs_repair(sd, "VAACHAK/APPS/DICT", "DICT.JSN") {
+        ok &= write_dictionary_seed(
+            sd,
+            "VAACHAK/APPS/DICT",
+            "DICT.JSN",
+            DEFAULT_DICTIONARY_FALLBACK_JSN,
+        );
+    }
+
+    for (name, data) in [
+        ("A.JSN", DEFAULT_DICTIONARY_A_JSN),
+        ("B.JSN", DEFAULT_DICTIONARY_B_JSN),
+        ("C.JSN", DEFAULT_DICTIONARY_C_JSN),
+        ("D.JSN", DEFAULT_DICTIONARY_D_JSN),
+        ("E.JSN", DEFAULT_DICTIONARY_E_JSN),
+        ("F.JSN", DEFAULT_DICTIONARY_F_JSN),
+        ("G.JSN", DEFAULT_DICTIONARY_G_JSN),
+        ("H.JSN", DEFAULT_DICTIONARY_H_JSN),
+        ("I.JSN", DEFAULT_DICTIONARY_I_JSN),
+        ("J.JSN", DEFAULT_DICTIONARY_J_JSN),
+        ("K.JSN", DEFAULT_DICTIONARY_K_JSN),
+        ("L.JSN", DEFAULT_DICTIONARY_L_JSN),
+        ("M.JSN", DEFAULT_DICTIONARY_M_JSN),
+        ("N.JSN", DEFAULT_DICTIONARY_N_JSN),
+        ("O.JSN", DEFAULT_DICTIONARY_O_JSN),
+        ("P.JSN", DEFAULT_DICTIONARY_P_JSN),
+        ("Q.JSN", DEFAULT_DICTIONARY_Q_JSN),
+        ("S.JSN", DEFAULT_DICTIONARY_S_JSN),
+        ("T.JSN", DEFAULT_DICTIONARY_T_JSN),
+        ("U.JSN", DEFAULT_DICTIONARY_U_JSN),
+        ("V.JSN", DEFAULT_DICTIONARY_V_JSN),
+        ("W.JSN", DEFAULT_DICTIONARY_W_JSN),
+        ("Y.JSN", DEFAULT_DICTIONARY_Y_JSN),
+        ("Z.JSN", DEFAULT_DICTIONARY_Z_JSN),
+        ("RUST.JSN", DEFAULT_DICTIONARY_RUST_JSN),
+        ("XTEINK.JSN", DEFAULT_DICTIONARY_XTEINK_JSN),
+    ] {
+        if dictionary_seed_needs_repair(sd, "VAACHAK/APPS/DICT/DATA", name) {
+            ok &= write_dictionary_seed(sd, "VAACHAK/APPS/DICT/DATA", name, data);
+        }
+    }
+
+    ok
+}
+
+fn dictionary_seed_needs_repair(sd: &SdStorage, path: &str, name: &str) -> bool {
+    let mut buf = [0u8; 48];
+    match read_file_start_in_path(sd, path, name, &mut buf) {
+        Ok((size, n)) => {
+            if size == 0 || size <= 4 {
+                return true;
+            }
+            match core::str::from_utf8(&buf[..n]) {
+                Ok(text) => {
+                    let trimmed = text.trim_start();
+                    trimmed.starts_with("{}") || trimmed.starts_with("[]")
+                }
+                Err(_) => false,
+            }
+        }
+        Err(_) => true,
+    }
+}
+
+fn write_dictionary_seed(sd: &SdStorage, path: &str, name: &str, data: &[u8]) -> bool {
+    match write_file_in_path(sd, path, name, data) {
+        Ok(()) => {
+            log::info!("vaachak-provision: repaired dictionary {}/{}", path, name);
+            true
+        }
+        Err(e) => {
+            log::warn!(
+                "vaachak-provision: repair dictionary {}/{} failed: {:?}",
+                path,
+                name,
+                e
+            );
+            false
+        }
+    }
+}
+
+fn ensure_path_best_effort(sd: &SdStorage, path: &str) -> bool {
+    match ensure_path(sd, path) {
+        Ok(()) => true,
+        Err(e) => {
+            log::warn!("vaachak-provision: ensure {} failed: {:?}", path, e);
+            false
+        }
+    }
+}
+
+fn seed_or_repair_sleep_file(sd: &SdStorage, path: &str, name: &str, data: &[u8]) -> bool {
+    if !name.ends_with(".BMP") {
+        return seed_path_file_if_missing(sd, path, name, data);
+    }
+
+    let needs_write = match vaachak_sleep_bmp_is_valid(sd, path, name) {
+        Ok(true) => false,
+        Ok(false) => true,
+        Err(_) => true,
+    };
+
+    if !needs_write {
+        return true;
+    }
+
+    match write_file_in_path(sd, path, name, data) {
+        Ok(()) => {
+            log::info!("vaachak-provision: seeded/repaired {}/{}", path, name);
+            true
+        }
+        Err(e) => {
+            log::warn!(
+                "vaachak-provision: seed/repair {}/{} failed: {:?}",
+                path,
+                name,
+                e
+            );
+            false
+        }
+    }
+}
+
+fn vaachak_sleep_bmp_is_valid(
+    sd: &SdStorage,
+    path: &str,
+    name: &str,
+) -> crate::vaachak_x4::x4_kernel::error::Result<bool> {
+    let mut header = [0u8; 64];
+    let (size, n) = read_file_start_in_path(sd, path, name, &mut header)?;
+    if n < 54 || header.get(0..2) != Some(b"BM") {
+        return Ok(false);
+    }
+
+    let data_offset = u32::from_le_bytes([header[10], header[11], header[12], header[13]]);
+    let dib_size = u32::from_le_bytes([header[14], header[15], header[16], header[17]]);
+    let width = i32::from_le_bytes([header[18], header[19], header[20], header[21]]);
+    let raw_height = i32::from_le_bytes([header[22], header[23], header[24], header[25]]);
+    let planes = u16::from_le_bytes([header[26], header[27]]);
+    let bits_per_pixel = u16::from_le_bytes([header[28], header[29]]);
+    let compression = u32::from_le_bytes([header[30], header[31], header[32], header[33]]);
+
+    let height = if raw_height < 0 {
+        -raw_height
+    } else {
+        raw_height
+    };
+    let row_stride = ((800u32 + 31) / 32) * 4;
+    let min_size = data_offset.saturating_add(row_stride.saturating_mul(480));
+
+    Ok(dib_size >= 40
+        && width == 800
+        && height == 480
+        && planes == 1
+        && bits_per_pixel == 1
+        && compression == 0
+        && size >= min_size)
+}
+
+fn seed_path_file_if_missing(sd: &SdStorage, path: &str, name: &str, data: &[u8]) -> bool {
+    match file_size_in_path(sd, path, name) {
+        Ok(_) => true,
+        Err(_) => match write_file_in_path(sd, path, name, data) {
+            Ok(()) => {
+                log::info!("vaachak-provision: seeded {}/{}", path, name);
+                true
+            }
+            Err(e) => {
+                log::warn!("vaachak-provision: seed {}/{} failed: {:?}", path, name, e);
+                false
+            }
+        },
+    }
+}
+
+pub fn read_app_data_start(
+    sd: &SdStorage,
+    name: &str,
+    buf: &mut [u8],
+) -> crate::vaachak_x4::x4_kernel::error::Result<(u32, usize)> {
+    read_file_start_in_dir(sd, X4_DIR, name, buf)
+        .or_else(|_| read_file_start_in_dir(sd, LEGACY_X4_DIR, name, buf))
+}
+
 // async boot path (runs inside the real executor)
 
 pub async fn ensure_x4_dir_async(
@@ -1422,7 +2316,7 @@ pub async fn ensure_x4_dir_async(
     }
 }
 
-// _x4 subdirectory operations
+// /VAACHAK subdirectory operations
 
 pub fn ensure_x4_subdir(
     sd: &SdStorage,
@@ -1531,7 +2425,7 @@ pub fn delete_in_x4_subdir(
     })
 }
 
-// _x4/ direct file operations (cache files live directly in _x4/)
+// /VAACHAK direct file operations (legacy /_x4 is read-only fallback)
 
 pub fn read_chunk_in_x4(
     sd: &SdStorage,
@@ -1539,12 +2433,21 @@ pub fn read_chunk_in_x4(
     offset: u32,
     buf: &mut [u8],
 ) -> crate::vaachak_x4::x4_kernel::error::Result<usize> {
-    poll_once(async {
+    let primary = poll_once(async {
         let mut guard = borrow(sd)?;
         let inner = &mut *guard;
         in_dir!(inner, X4_DIR, |dir_h| op_read_chunk!(
             inner, dir_h, name, offset, buf
         ))
+    });
+    primary.or_else(|_| {
+        poll_once(async {
+            let mut guard = borrow(sd)?;
+            let inner = &mut *guard;
+            in_dir!(inner, LEGACY_X4_DIR, |dir_h| op_read_chunk!(
+                inner, dir_h, name, offset, buf
+            ))
+        })
     })
 }
 
@@ -1628,7 +2531,7 @@ pub fn write_at_in_x4(
 
 // title mapping
 
-// append a title line to _x4/TITLES.BIN
+// append a title line to /VAACHAK/TITLES.BIN
 pub fn save_title(
     sd: &SdStorage,
     filename: &str,

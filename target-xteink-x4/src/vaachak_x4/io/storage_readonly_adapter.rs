@@ -118,8 +118,8 @@ impl VaachakResolvedStoragePaths<'static> {
         library_root: VaachakStoragePathRef::from_static(b"/"),
         state_root: VaachakStoragePathRef::from_static(b"/state"),
         epub_cache_root: VaachakStoragePathRef::from_static(b"/FCACHE"),
-        settings_file: VaachakStoragePathRef::from_static(b"/_X4/SETTINGS.TXT"),
-        title_cache_file: VaachakStoragePathRef::from_static(b"/_X4/TITLES.BIN"),
+        settings_file: VaachakStoragePathRef::from_static(b"/VAACHAK/SETTINGS.TXT"),
+        title_cache_file: VaachakStoragePathRef::from_static(b"/VAACHAK/TITLES.BIN"),
         sleep_root: VaachakStoragePathRef::from_static(b"/sleep"),
         sleep_daily_root: VaachakStoragePathRef::from_static(b"/sleep/daily"),
     };
@@ -454,8 +454,8 @@ mod tests {
         assert_eq!(paths.root.as_bytes(), b"/");
         assert_eq!(paths.state_root.as_bytes(), b"/state");
         assert_eq!(paths.epub_cache_root.as_bytes(), b"/FCACHE");
-        assert_eq!(paths.settings_file.as_bytes(), b"/_X4/SETTINGS.TXT");
-        assert_eq!(paths.title_cache_file.as_bytes(), b"/_X4/TITLES.BIN");
+        assert_eq!(paths.settings_file.as_bytes(), b"/VAACHAK/SETTINGS.TXT");
+        assert_eq!(paths.title_cache_file.as_bytes(), b"/VAACHAK/TITLES.BIN");
     }
 
     #[test]

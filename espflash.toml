@@ -1,4 +1,4 @@
-# Vaachak OS Xteink X4 flashing configuration.
+# Vaachak Xteink X4 flashing configuration.
 # Keep this file at repository root so `cargo run` and direct `espflash flash`
 # pick up the Xteink X4 / CrossPoint-compatible partition table.
 

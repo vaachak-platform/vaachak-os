@@ -23,7 +23,7 @@ pub const LUA_SD_MANIFEST_READER_BRIDGE_ID: &str = "lua-sd-manifest-reader-bridg
 
 /// Known logical app ids used by the first non-recursive bridge.
 ///
-/// Physical SD folders are 8.3-safe uppercase paths such as `MANTRA`, but
+/// Physical SD folders are 8.3-safe uppercase paths such as `FLASHCRD`, but
 /// discovery records continue to use stable logical app ids. Recursive SD
 /// discovery remains a separate future deliverable.
 pub const KNOWN_LUA_SAMPLE_APP_FOLDERS: [&str; 4] = [
@@ -35,10 +35,10 @@ pub const KNOWN_LUA_SAMPLE_APP_FOLDERS: [&str; 4] = [
 
 /// Known manifest paths read by this bridge.
 pub const KNOWN_LUA_SAMPLE_MANIFEST_PATHS: [&str; 4] = [
-    "/VAACHAK/APPS/MANTRA/APP.TOM",
+    "/VAACHAK/APPS/FLASHCRD/APP.TOM",
     "/VAACHAK/APPS/CALENDAR/APP.TOM",
     "/VAACHAK/APPS/PANCHANG/APP.TOM",
-    "/VAACHAK/APPS/BGQUOTE/APP.TOM",
+    "/VAACHAK/APPS/EXAMPLE/APP.TOM",
 ];
 
 /// Files expected for the accepted SD-only sample app contract.

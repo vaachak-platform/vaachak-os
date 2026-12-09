@@ -1,0 +1,4 @@
+# question|answer|hint
+What is Vaachak?|Reference Rust firmware for Xteink X4.|Project name
+What folder stores app data?|/VAACHAK/APPS|SD root folder
+How do you add topics?|Create a TOPICS folder and edit INDEX.TXT.|Use Wi-Fi Transfer

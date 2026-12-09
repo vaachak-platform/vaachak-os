@@ -1,10 +1,10 @@
-# Vaachak OS Architecture
+# Vaachak Architecture
 
-## Product architecture
+## Product model
 
-Vaachak OS targets the Xteink X4 as a reader-first firmware. The main Home dashboard remains a Biscuit-style launcher, while all internal configuration, list, and app pages use CrossInk-style layout conventions: compact header, tab strip where useful, large readable rows, right-aligned values, footer-safe content, and shared button hints.
+Vaachak targets the Xteink X4 as a reader-first firmware. The home screen uses a simple category launcher, while internal screens use compact e-ink-friendly chrome with safe header/body/footer regions.
 
-## Active crates
+## Crates and runtime paths
 
 ```text
 core/                 format-neutral models and contracts
@@ -13,20 +13,28 @@ target-xteink-x4/     production X4 firmware target
 support/vaachak-lua-vm optional hostable Lua VM bridge
 ```
 
-`target-xteink-x4/src/vaachak_x4/**` is the active runtime and app implementation area.
+Active firmware behavior belongs under:
+
+```text
+target-xteink-x4/src/vaachak_x4/**
+```
+
+`vendor/pulp-os` may remain for reference or comparison. New product behavior should not be added there.
 
 ## Hardware target
 
 ```text
-MCU:       ESP32-C3
-Display:   4.26 inch 800 × 480 e-paper panel
+MCU:        ESP32-C3
+Display:    4.26 inch 800 × 480 e-paper panel
 Controller: SSD1677
-Flash:     16 MB
-Storage:   microSD on shared SPI bus
-Input:     X4 hardware buttons
+Flash:      16 MB
+Storage:    microSD on shared SPI bus
+Input:      X4 hardware buttons
 ```
 
-The repository preserves the X4/CrossPoint-compatible partition table:
+## Partition policy
+
+Vaachak preserves the X4/CrossPoint-compatible layout:
 
 ```text
 nvs       0x009000  0x005000
@@ -37,79 +45,138 @@ spiffs    0xc90000  0x360000
 coredump  0xff0000  0x010000
 ```
 
-## Runtime ownership
+The release scripts and CI validators should protect this layout.
 
-Vaachak-owned runtime code handles Home, app dispatch, reader UI, files, settings, network screens, Wi-Fi Transfer, Date & Time, Lua app surfaces, and CrossInk-style internal UI. `vendor/pulp-os` may remain as reference or compatibility material, but new functionality belongs in Vaachak-owned paths.
+## First-boot SD provisioning
 
-`vendor/smol-epub` remains the EPUB dependency source and is intentionally excluded from the workspace.
+On boot, Vaachak calls the SD provisioning path after the SD card is available. Provisioning creates missing folders and files under `/VAACHAK` and does not overwrite normal user data.
 
-## UI model
-
-The UI has two layers:
+Required roots:
 
 ```text
-Home dashboard:  Biscuit-style category launcher
-Internal pages:  CrossInk-style chrome and list geometry
-```
-
-Internal pages use a fixed Inter UI font path with e-ink weight calibration. Reader/book font settings remain separate and do not change OS chrome.
-
-Covered internal surfaces:
-
-- Settings
-- Reader tabs: Recent, Books, Files, Bookmarks
-- Files and Bookmarks lists
-- Network / Wi-Fi / Transfer / Time / Status
-- Dictionary
-- Panchang
-- Daily Mantra
-- Combined Calendar
-- Games catalog and game shells
-- Sleep Image and Device Info
-
-## Reader model
-
-The reader path supports local TXT and EPUB files with persistent progress, bookmarks, prepared cache metadata, title cache, and reader settings. Reader page rendering remains separate from internal app chrome so pagination and display timing can stay optimized for reading.
-
-Reader state and cache files live on SD-card paths used by the X4 firmware. Logical reader state is intended to become the basis for future XTC and `.vchk` support.
-
-## Lua app model
-
-Lua apps are optional SD-loaded apps rooted at:
-
-```text
+/VAACHAK
 /VAACHAK/APPS
+/VAACHAK/FONTS
+/VAACHAK/SLEEP
+/VAACHAK/CACHE
+/VAACHAK/STATE
 ```
 
-Physical folders remain uppercase and 8.3-safe where practical. Native firmware features remain native unless intentionally moved behind the bounded Lua app model.
+The firmware embeds small starter payloads for default apps, fonts, dictionary shards, flashcard demos, and sleep images using `include_bytes!` from `examples/sd-card/VAACHAK/**`.
 
-Current app-data examples include:
+## Lua app architecture
+
+Lua apps are optional SD-loaded apps. Each app has an 8.3-safe folder under:
 
 ```text
-/VAACHAK/APPS/CALENDAR
-/VAACHAK/APPS/DICT
-/VAACHAK/APPS/MANTRA
-/VAACHAK/APPS/PANCHANG
+/VAACHAK/APPS/<APPID>
 ```
 
-## Network model
+Typical layout:
 
-Network pages are Vaachak-owned. Wi-Fi setup reads and writes the existing settings file path used by the firmware. Wi-Fi Transfer supports nested SD uploads, and Date & Time maintains live/cached/unsynced status for screens such as Calendar and Daily Mantra.
+```text
+/VAACHAK/APPS/MYAPP/APP.TOM
+/VAACHAK/APPS/MYAPP/MAIN.LUA
+/VAACHAK/APPS/MYAPP/DATA.TXT
+```
 
-## Firmware artifact model
+`APP.TOM` describes the app. `MAIN.LUA` is the app entry file. App data should stay inside that app folder. Native firmware features remain native unless intentionally exposed through the bounded Lua host API.
 
-The repository builds the embedded ELF with Cargo and can generate a full X4 flash image with `espflash save-image`. The full image is intended for GitHub artifacts and new-device installation. Source-tree flashing remains available with the existing flash scripts.
+## Custom font architecture
 
-- `/VAACHAK/APPS/BGQUOTE` stores the Daily Bhagvat Geeta Quote Lua app and `QUOTES.TXT` data. Firmware selects a quote from Date & Time without changing reader rendering.
+Custom fonts live under:
 
-## Lua App Display Architecture
+```text
+/VAACHAK/FONTS
+```
 
-Marker: `lua-app-display-wrap-architecture`
+The font folder contains VFN files plus a manifest:
 
-Lua text apps use the shared CrossInk-style app text renderer for normal display surfaces.  The renderer starts content below the internal header rule, reserves the shared footer area, uses the fixed Inter UI list font, and wraps text by actual bitmap-font pixel width instead of fixed character counts.  Custom interaction surfaces such as Dictionary keyboard, game boards, and Calendar month grid may keep custom body renderers, but their header and footer spacing should remain compatible with the same safe area.
+```text
+/VAACHAK/FONTS/MANIFEST.TXT
+/VAACHAK/FONTS/INTER14.VFN
+/VAACHAK/FONTS/LEXEND18.VFN
+```
 
-## Lua Tools and Productivity Placement
+Book fonts and UI fonts are separate. Reader/book font settings should not change OS chrome unless the user explicitly selects an SD UI font profile.
 
-Marker: `lua-tools-productivity-placement-policy`
+## Prepared Indic reader cache
 
-The Home launcher keeps Productivity focused on the combined Calendar experience.  Daily Mantra is exposed only as the SD-backed Lua Daily Mantra tool, and Panchang is exposed from Tools alongside Dictionary, Unit Converter, and Daily Gita Quote.  This keeps spiritual/reference utilities in one Tools group while preserving the Biscuit-style Home dashboard.
+Devanagari and Gujarati shaping stays host-side. `tools/font_prepare/prepare_book.py` extracts ordered EPUB spine text and calls the Rustybuzz/fontdue host generator. The X4 bridge in `reader/prepared_txt.rs` renders compact page-local assets from:
+
+```text
+/FCACHE/<BOOKID>/META.TXT
+/FCACHE/<BOOKID>/P00000.VRN
+/FCACHE/<BOOKID>/L00000.VFN
+/FCACHE/<BOOKID>/D00000.VFN
+/FCACHE/<BOOKID>/G00000.VFN   # optional
+```
+
+`cache_format=2` uses deterministic FAT 8.3-safe base36 page names and loads only the active page's script assets. This keeps whole-book Indic glyph inventories out of the ESP32-C3 heap. The bridge still accepts older global-font `FONTS.IDX` + `PAGES.IDX` caches for compatibility. Reader/book fonts remain isolated from OS chrome fonts.
+
+## Dictionary architecture
+
+The dictionary app uses a small prefix-shard model so the X4 does not need to load one large JSON file.
+
+```text
+/VAACHAK/APPS/DICT/APP.TOM
+/VAACHAK/APPS/DICT/MAIN.LUA
+/VAACHAK/APPS/DICT/INDEX.TXT
+/VAACHAK/APPS/DICT/DICT.JSN
+/VAACHAK/APPS/DICT/DATA/A.JSN
+/VAACHAK/APPS/DICT/DATA/B.JSN
+...
+```
+
+`INDEX.TXT` maps prefixes to shard files. `DICT.JSN` is a compact fallback. Shards use uppercase lookup keys and compact JSON entries.
+
+## Flashcards architecture
+
+Flashcards are topic-based. The app opens a topic list first. A topic declares whether it is text-based or image-based.
+
+```text
+/VAACHAK/APPS/FLASHCRD/APP.TOM
+/VAACHAK/APPS/FLASHCRD/MAIN.LUA
+/VAACHAK/APPS/FLASHCRD/TOPICS/INDEX.TXT
+/VAACHAK/APPS/FLASHCRD/TOPICS/TEXTDEMO/CARDS.TXT
+/VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/CARDS.TXT
+/VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/IMG/*.X4B
+```
+
+Text topics store front/back text in `CARDS.TXT`. Image topics reference `.X4B` image cards converted for the X4 display.
+
+## Sleep image architecture
+
+Sleep images live under:
+
+```text
+/VAACHAK/SLEEP
+```
+
+Sleep images are always selected randomly from:
+
+```text
+SLEEP.BMP
+SLEEP00.BMP
+SLEEP01.BMP ... SLEEP32.BMP
+```
+
+Images must be 800 × 480, 1-bit monochrome, uncompressed BMP files.
+
+## Release artifact architecture
+
+The source build emits an ELF. Release scripts create:
+
+```text
+dist/vaachak-x4/rustfirmware.bin
+dist/vaachak-x4/README-RUSTFIRMWARE.txt
+dist/vaachak-x4/SHA256SUMS.txt
+dist/vaachak-x4/sd-card/VAACHAK/SLEEP/*
+```
+
+`rustfirmware.bin` is the main firmware image. The SD-card pack is included for manual recovery or copying, but the firmware also seeds sleep images on boot when missing.
+
+
+## Documentation architecture
+
+Release documentation is intentionally kept in root-level Markdown files: `README.md`, `ARCHITECTURE.md`, `USERGUIDE.md`, `SCOPE.md`, `ROADMAP.md`, and `SCREENSHOTS.md`. The repository does not use a `docs/` directory for the first release because CI hygiene checks keep the release guidance consolidated and visible.

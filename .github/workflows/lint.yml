@@ -1,0 +1,50 @@
+name: Lint & Static Analysis
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: rustfmt, Clippy and hygiene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      # rust-toolchain.toml selects stable with rustfmt, clippy and the X4 target.
+      - name: Show toolchain
+        run: rustup show && cargo --version && cargo clippy --version
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Repository hygiene
+        run: scripts/check_repo_hygiene.sh
+
+      - name: Rust format
+        run: cargo fmt --all --check
+
+      - name: Clippy (X4 firmware)
+        # Correctness lints fail the build. Other Clippy findings are reported
+        # to SonarCloud and fixed as the code around them changes.
+        run: >-
+          cargo clippy -p target-xteink-x4 --release
+          --target riscv32imc-unknown-none-elf
+          -- -D clippy::correctness
+
+      - name: Clippy (host crates)
+        run: >-
+          cargo clippy -p vaachak-core
+          --target x86_64-unknown-linux-gnu --all-targets
+          -- -D clippy::correctness

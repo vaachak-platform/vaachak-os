@@ -1,24 +1,14 @@
-// debounced input from ADC ladders and power button
-// one button at a time (ladder hw limitation)
-// ADC reads oversampled to reject noise (~40 us per channel)
+// debounced button input, board-neutral
+// the board decides which Button (if any) is down right now:
+//   X4:     ADC ladders + power button, one button at a time
+//   Sticky: three GPIO buttons, two-button chords for Back and Power
+// this driver turns that into Press / Release / LongPress / Repeat
 
 use esp_hal::time::{Duration, Instant};
 
-use crate::vaachak_x4::x4_kernel::board::InputHw;
-use crate::vaachak_x4::x4_kernel::board::button::{
-    Button, ROW1_THRESHOLDS, ROW2_THRESHOLDS, decode_ladder,
-};
+use crate::vaachak_x4::x4_kernel::board::button::Button;
+use crate::vaachak_x4::x4_kernel::board::{self, InputHw};
 use crate::vaachak_x4::x4_kernel::kernel::timing;
-
-macro_rules! read_averaged {
-    ($adc:expr, $pin:expr) => {{
-        let mut sum: u32 = 0;
-        for _ in 0..timing::ADC_OVERSAMPLE {
-            sum += nb::block!($adc.read_oneshot($pin)).unwrap() as u32;
-        }
-        (sum / timing::ADC_OVERSAMPLE) as u16
-    }};
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Event {
@@ -112,12 +102,12 @@ impl InputDriver {
             self.candidate_since = now;
         }
 
-        let debounced = if now - self.candidate_since >= Duration::from_millis(timing::DEBOUNCE_MS)
-        {
-            self.candidate
-        } else {
-            self.stable
-        };
+        let debounced =
+            if now - self.candidate_since >= Duration::from_millis(board::INPUT_DEBOUNCE_MS) {
+                self.candidate
+            } else {
+                self.stable
+            };
 
         if debounced != self.stable {
             if let Some(old) = self.stable {
@@ -158,26 +148,10 @@ impl InputDriver {
     }
 
     fn read_raw(&mut self) -> Option<Button> {
-        let power_low = crate::vaachak_x4::x4_kernel::board::power_button_is_low();
-        if power_low {
-            return Some(Button::Power);
-        }
-
-        let mv1 = self.read_averaged_row1();
-        let mv2 = self.read_averaged_row2();
-
-        decode_ladder(mv1, ROW1_THRESHOLDS).or_else(|| decode_ladder(mv2, ROW2_THRESHOLDS))
-    }
-
-    fn read_averaged_row1(&mut self) -> u16 {
-        read_averaged!(self.hw.adc, &mut self.hw.row1)
-    }
-
-    fn read_averaged_row2(&mut self) -> u16 {
-        read_averaged!(self.hw.adc, &mut self.hw.row2)
+        board::read_buttons(&mut self.hw)
     }
 
     pub fn read_battery_mv(&mut self) -> u16 {
-        read_averaged!(self.hw.adc, &mut self.hw.battery)
+        board::read_battery_adc_mv(&mut self.hw)
     }
 }

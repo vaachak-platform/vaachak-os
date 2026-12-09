@@ -5,7 +5,7 @@
 //! - no dynamic schema migration
 //! - plain UTF-8 line encoding for debugging on SD
 //!
-//! The goal is to make the future VaachakOS extraction easier without
+//! The goal is to make the future Vaachak extraction easier without
 //! disturbing the current X4 runtime path.
 //!
 //! This module makes the extraction surface explicit through BookIdentity,
@@ -26,10 +26,11 @@ pub enum ReaderFormat {
 
 impl ReaderFormat {
     pub fn from_path(path: &str) -> Self {
-        let bytes = path.as_bytes();
-        if bytes.len() >= 5 && bytes[bytes.len() - 5..] == *b".epub" {
+        // Case-insensitive, and ".EPU" covers EPUBs stored under 8.3 names.
+        let ext = path.rsplit_once('.').map(|(_, e)| e).unwrap_or("");
+        if ext.eq_ignore_ascii_case("epub") || ext.eq_ignore_ascii_case("epu") {
             ReaderFormat::Epub
-        } else if bytes.len() >= 4 && bytes[bytes.len() - 4..] == *b".txt" {
+        } else if ext.eq_ignore_ascii_case("txt") {
             ReaderFormat::Txt
         } else {
             ReaderFormat::Unknown
@@ -77,7 +78,7 @@ impl BookId {
 /// Reader-state boundary: stable, portable identity for one reader item.
 ///
 /// This type is intentionally independent of X4 UI/kernel objects so the same
-/// identity contract can be moved into VaachakOS later. The current X4 build
+/// identity contract can be moved into Vaachak later. The current X4 build
 /// still fingerprints paths, but all typed state should now move through this
 /// identity model rather than raw UI strings.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -175,7 +176,7 @@ impl BookStateLayout {
     }
 }
 
-/// Reader-state manifest for the VaachakOS reader slice.
+/// Reader-state manifest for the Vaachak reader slice.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReaderSliceDescriptor {
     pub schema: &'static str,
@@ -223,6 +224,12 @@ pub struct RecentBookRecord {
     pub chapter: u16,
     pub page: u32,
     pub byte_offset: u32,
+    /// Whole-book progress, 0-100, for the Home card. Optional 8th field so
+    /// records written by older firmware still load.
+    pub progress_pct: Option<u8>,
+    /// Author from the book's metadata, for Home and Library. Optional 9th
+    /// field; empty when unknown.
+    pub author: String,
 }
 
 impl RecentBookRecord {
@@ -239,6 +246,8 @@ impl RecentBookRecord {
             chapter: 0,
             page: 0,
             byte_offset: 0,
+            progress_pct: None,
+            author: String::new(),
         }
     }
 
@@ -264,12 +273,21 @@ impl RecentBookRecord {
         push_field(&mut line, &u32::from(self.chapter).to_string());
         push_field(&mut line, &self.page.to_string());
         push_field(&mut line, &self.byte_offset.to_string());
+        let author = self.author.trim();
+        match self.progress_pct {
+            Some(pct) => push_field(&mut line, &u32::from(pct.min(100)).to_string()),
+            None if !author.is_empty() => push_field(&mut line, ""),
+            None => {}
+        }
+        if !author.is_empty() {
+            push_field(&mut line, author);
+        }
         line
     }
 
     pub fn decode_line(line: &str) -> Option<Self> {
         let fields = split_fields(line);
-        if fields.len() != 7 {
+        if !(7..=9).contains(&fields.len()) {
             return None;
         }
         let book_id = BookId(fields[0].clone());
@@ -284,6 +302,11 @@ impl RecentBookRecord {
             chapter: fields[4].parse().ok()?,
             page: fields[5].parse().ok()?,
             byte_offset: fields[6].parse().ok()?,
+            progress_pct: fields
+                .get(7)
+                .and_then(|f| f.parse::<u8>().ok())
+                .map(|p| p.min(100)),
+            author: fields.get(8).cloned().unwrap_or_default(),
         })
     }
 }
@@ -471,10 +494,8 @@ impl BookmarkRecord {
         if !trimmed.is_empty() {
             return trimmed.to_string();
         }
-        let mut out = String::from("Ch ");
+        let mut out = String::from("Chapter ");
         out.push_str(&(u32::from(self.chapter) + 1).to_string());
-        out.push_str(" @ ");
-        out.push_str(&self.byte_offset.to_string());
         out
     }
 }
@@ -577,6 +598,20 @@ impl BookmarkIndexRecord {
         out
     }
 
+    /// A "Last read" entry built from the reader's saved position for a
+    /// book (BKMK.BIN). Older firmware listed these as bookmarks, so they
+    /// stay in the Bookmarks list alongside places saved by hand.
+    pub fn last_read(path: &str, chapter: u16, byte_offset: u32) -> Self {
+        Self {
+            book_id: BookId::from_path(path),
+            source_path: path.to_string(),
+            display_title: String::new(),
+            chapter,
+            byte_offset,
+            label: String::from(LAST_READ_LABEL),
+        }
+    }
+
     pub fn jump_message(&self) -> String {
         let mut line = String::new();
         push_field(&mut line, BOOKMARK_JUMP_PREFIX);
@@ -586,6 +621,8 @@ impl BookmarkIndexRecord {
         line
     }
 }
+
+pub const LAST_READ_LABEL: &str = "Last read";
 
 pub fn decode_bookmarks_index(payload: &str) -> Vec<BookmarkIndexRecord> {
     payload
@@ -921,6 +958,8 @@ pub fn normalized_path_key(path: &str) -> String {
     }
     out
 }
+
+pub use crate::vaachak_x4::library::titles::{book_type_label, choose_title, friendly_title};
 
 pub fn display_title(path: &str) -> String {
     if let Some((_, tail)) = path.rsplit_once('/') {

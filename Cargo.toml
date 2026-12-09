@@ -23,14 +23,15 @@ embedded-hal = "1.0.0"
 embedded-hal-bus = "0.3.0"
 embedded-sdmmc = { git = "https://github.com/hansmrtn/embedded-sdmmc-rs", branch = "async", features = ["async"] }
 
-# Embedded/X4 target dependencies. Pinned to the same ESP crate line that
-# worked in the x4-reader-os-rs firmware to avoid silent caret upgrades while
-# proving the first VaachakOS ESP32-C3 boot target.
-esp-hal = { version = "=1.0.0", features = ["esp32c3", "log-04", "unstable"] }
-esp-backtrace = { version = "=0.18.1", features = ["esp32c3", "panic-handler", "println"] }
-esp-println = { version = "=0.16.1", features = ["esp32c3", "log-04"] }
+# Embedded target dependencies. Pinned to the same ESP crate line that
+# worked in the x4-reader-os-rs firmware to avoid silent caret upgrades.
+# The chip feature (esp32c3 for the Xteink X4, esp32s3 for the reTerminal
+# Sticky) is chosen by the firmware crate's board-x4 / board-sticky feature.
+esp-hal = { version = "=1.0.0", features = ["log-04", "unstable"] }
+esp-backtrace = { version = "=0.18.1", features = ["panic-handler", "println"] }
+esp-println = { version = "=0.16.1", features = ["log-04"] }
 esp-alloc = { version = "=0.9.0", features = ["internal-heap-stats"] }
-esp-bootloader-esp-idf = { version = "=0.4.0", features = ["esp32c3", "log-04"] }
+esp-bootloader-esp-idf = { version = "=0.4.0", features = ["log-04"] }
 
 nb = "1.1.0"
 

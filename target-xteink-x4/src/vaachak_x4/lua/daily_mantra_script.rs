@@ -1,4 +1,4 @@
-//! SD-backed Daily Mantra Lua app proof for Vaachak OS.
+//! SD-backed Daily Mantra Lua app proof for Vaachak.
 //!
 //! This module keeps the safe Lua declaration subset as the fallback path.
 //! The optional `lua-vm` feature can layer VM execution on top of this file.
@@ -199,43 +199,43 @@ impl LuaDailyMantraScreen {
     pub fn missing_manifest() -> Self {
         diagnostic_screen(
             LuaDailyMantraSource::MissingManifest,
-            "Missing /VAACHAK/APPS/MANTRA/APP.TOM",
-            "Upload APP.TOM with Wi-Fi Transfer",
+            "Daily Mantra app files are missing",
+            "Copy the MANTRA app folder again",
         )
     }
     pub fn missing_entry() -> Self {
         diagnostic_screen(
             LuaDailyMantraSource::MissingEntry,
-            "Missing /VAACHAK/APPS/MANTRA/MAIN.LUA",
-            "Upload MAIN.LUA with Wi-Fi Transfer",
+            "Daily Mantra app files are missing",
+            "Copy the MANTRA app folder again",
         )
     }
     pub fn missing_mantras() -> Self {
         diagnostic_screen(
             LuaDailyMantraSource::MissingMantras,
-            "Missing /VAACHAK/APPS/MANTRA/MANTRAS.TXT",
-            "Upload MANTRAS.TXT with Wi-Fi Transfer",
+            "Daily Mantra data file is missing",
+            "Copy MANTRAS.TXT again with Wi-Fi",
         )
     }
     pub fn invalid_manifest_utf8() -> Self {
         diagnostic_screen(
             LuaDailyMantraSource::ManifestInvalidUtf8,
-            "APP.TOM is not valid UTF-8",
-            "Replace APP.TOM on SD card",
+            "An app file is damaged",
+            "Copy the app folder again",
         )
     }
     pub fn invalid_script_utf8() -> Self {
         diagnostic_screen(
             LuaDailyMantraSource::ScriptInvalidUtf8,
-            "MAIN.LUA is not valid UTF-8",
-            "Replace MAIN.LUA on SD card",
+            "An app file is damaged",
+            "Copy the app folder again",
         )
     }
     pub fn invalid_mantras_utf8() -> Self {
         diagnostic_screen(
             LuaDailyMantraSource::MantrasInvalidUtf8,
-            "MANTRAS.TXT is not valid UTF-8",
-            "Replace MANTRAS.TXT on SD card",
+            "MANTRAS.TXT is damaged",
+            "Copy MANTRAS.TXT again with Wi-Fi",
         )
     }
     pub fn invalid_manifest_contract() -> Self {
@@ -282,8 +282,10 @@ fn diagnostic_screen(
     screen.subtitle.set("Lua app SD files are incomplete");
     screen.line1.set(primary);
     screen.line2.set(remediation);
-    screen.line3.set("Back exits safely to Tools");
-    screen.footer.set("Canonical root: /VAACHAK/APPS");
+    screen.line3.set("Press Back to return");
+    screen
+        .footer
+        .set("App folders live in /VAACHAK/APPS on the SD card");
     screen
 }
 

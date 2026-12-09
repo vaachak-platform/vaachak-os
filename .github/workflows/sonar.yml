@@ -1,0 +1,70 @@
+name: SonarCloud Analysis
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sonar:
+    name: SonarCloud
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # Secrets are not available to pull requests from forks.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Rust toolchain and coverage tools
+        run: |
+          rustup show
+          rustup target add x86_64-unknown-linux-gnu
+          rustup component add llvm-tools-preview
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: cargo-llvm-cov
+
+      - name: Clippy report (JSON)
+        run: >-
+          cargo clippy -p target-xteink-x4 --release
+          --target riscv32imc-unknown-none-elf
+          --message-format=json > clippy-report.json
+
+      - name: Host-test coverage (LCOV)
+        run: >-
+          cargo llvm-cov -p vaachak-core -p target-xteink-x4
+          --target x86_64-unknown-linux-gnu --tests
+          --lcov --output-path lcov.info
+
+      - name: SonarCloud scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: sonar-inputs
+          path: |
+            clippy-report.json
+            lcov.info
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,3 +1,5 @@
+use crate::vaachak_x4::ui::crossink_internal;
+use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight;
 use alloc::string::String;
 use core::fmt::Write as FmtWrite;
 
@@ -11,9 +13,7 @@ use log::info;
 
 use crate::vaachak_x4::x4_apps::fonts;
 use crate::vaachak_x4::x4_apps::fonts::bitmap::BitmapFont;
-use crate::vaachak_x4::x4_apps::ui::{
-    Alignment, BitmapLabel, ButtonFeedback, CONTENT_TOP, LARGE_MARGIN, Region, stack_fmt,
-};
+use crate::vaachak_x4::x4_apps::ui::{ButtonFeedback, LARGE_MARGIN, stack_fmt};
 use crate::vaachak_x4::x4_kernel::board::action::{Action, ActionEvent, ButtonMapper};
 use crate::vaachak_x4::x4_kernel::board::{Epd, SCREEN_H, SCREEN_W};
 use crate::vaachak_x4::x4_kernel::drivers::sdcard::SdStorage;
@@ -61,18 +61,18 @@ pub enum NetworkTimeError {
 impl NetworkTimeError {
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::MissingCredentials => "missing Wi-Fi",
-            Self::RadioInit => "radio init failed",
-            Self::WifiInit => "Wi-Fi init failed",
-            Self::WifiConfig => "Wi-Fi config failed",
-            Self::WifiStart => "Wi-Fi start failed",
-            Self::WifiConnect => "Wi-Fi connect failed",
-            Self::DhcpTimeout => "DHCP timeout",
-            Self::DnsFailed => "DNS failed",
-            Self::UdpBind => "UDP bind failed",
-            Self::UdpSend => "NTP send failed",
-            Self::Timeout => "NTP timeout",
-            Self::InvalidPacket => "invalid NTP packet",
+            Self::MissingCredentials => "no Wi-Fi saved",
+            Self::RadioInit => "Wi-Fi radio did not start",
+            Self::WifiInit => "Wi-Fi did not start",
+            Self::WifiConfig => "Wi-Fi settings not accepted",
+            Self::WifiStart => "Wi-Fi did not start",
+            Self::WifiConnect => "could not join Wi-Fi",
+            Self::DhcpTimeout => "router gave no address",
+            Self::DnsFailed => "no internet access",
+            Self::UdpBind => "network error",
+            Self::UdpSend => "time server unreachable",
+            Self::Timeout => "time server did not reply",
+            Self::InvalidPacket => "bad reply from time server",
             Self::Cancelled => "cancelled",
         }
     }
@@ -158,12 +158,12 @@ pub async fn run_time_sync_mode(
             heading,
             body,
             &[
-                "Wi-Fi credentials missing",
-                "Set wifi_ssid and wifi_pass in",
-                "_x4/SETTINGS.TXT",
-                "Password is never shown",
+                "No Wi-Fi network saved yet",
+                "Open Settings > Wi-Fi networks",
+                "and pick your network first",
+                "",
             ],
-            Some("Press BACK to exit"),
+            Some("Press Back to leave"),
             bumps,
             false,
         )
@@ -201,7 +201,20 @@ pub async fn run_time_sync_mode(
             let cache = time_status::TimeCache::synced(result.unix, now_uptime, result.ip, "ntp");
             let mut buf = [0u8; TIME_STATUS_BUF_LEN];
             let n = time_status::write_time_txt(&cache, &mut buf);
-            let save_ok = storage::write_in_x4(sd, time_status::TIME_FILE, &buf[..n]).is_ok();
+            time_status::remember_sync(result.unix, now_uptime);
+            let mut save = storage::write_in_x4(sd, time_status::TIME_FILE, &buf[..n]);
+            if save.is_err() {
+                // One retry: a busy card or a stale handle often clears.
+                save = storage::write_in_x4(sd, time_status::TIME_FILE, &buf[..n]);
+            }
+            if let Err(ref e) = save {
+                info!(
+                    "time: TIME.TXT save failed kind={:?} at {}",
+                    e.kind(),
+                    e.source_tag()
+                );
+            }
+            let save_ok = save.is_ok();
 
             let mut time_buf = [0u8; 72];
             let time_len = stack_fmt(&mut time_buf, |w| {
@@ -217,11 +230,20 @@ pub async fn run_time_sync_mode(
             });
             let date_line = core::str::from_utf8(&date_buf[..date_len]).unwrap_or("Date synced");
 
-            let status = if save_ok {
-                "Saved to /_x4/TIME.TXT"
-            } else {
-                "Synced, save failed"
+            let status = match save.as_ref().map_err(|e| e.kind()) {
+                Ok(()) => "Saved to /VAACHAK/TIME.TXT",
+                Err(crate::vaachak_x4::x4_kernel::error::ErrorKind::OpenDir) => {
+                    "Not saved: the VAACHAK folder could not be opened. Clock works until restart."
+                }
+                Err(crate::vaachak_x4::x4_kernel::error::ErrorKind::OpenFile) => {
+                    "Not saved: TIME.TXT could not be opened. Clock works until restart."
+                }
+                Err(crate::vaachak_x4::x4_kernel::error::ErrorKind::NoCard) => {
+                    "Not saved: SD card busy. Clock works until restart."
+                }
+                Err(_) => "Not saved: writing TIME.TXT failed. Clock works until restart.",
             };
+            let _ = save_ok;
             render_time_screen(
                 epd,
                 strip,
@@ -229,7 +251,7 @@ pub async fn run_time_sync_mode(
                 heading,
                 body,
                 &["Time synced", time_line, date_line, status],
-                Some("Press BACK to exit"),
+                Some("Press Back to leave"),
                 bumps,
                 false,
             )
@@ -245,9 +267,10 @@ pub async fn run_time_sync_mode(
 
             let mut err_buf = [0u8; 72];
             let err_len = stack_fmt(&mut err_buf, |w| {
-                let _ = write!(w, "Sync failed: {}", err.as_str());
+                let _ = write!(w, "Could not set clock: {}", err.as_str());
             });
-            let err_line = core::str::from_utf8(&err_buf[..err_len]).unwrap_or("Sync failed");
+            let err_line =
+                core::str::from_utf8(&err_buf[..err_len]).unwrap_or("Could not set the clock");
             render_time_screen(
                 epd,
                 strip,
@@ -259,7 +282,7 @@ pub async fn run_time_sync_mode(
                     "Wi-Fi Transfer can still be used",
                     "Try again later",
                 ],
-                Some("Press BACK to exit"),
+                Some("Press Back to leave"),
                 bumps,
                 false,
             )
@@ -289,6 +312,7 @@ pub fn save_time_result_to_sd(
     uptime_secs: u32,
     source: &'static str,
 ) -> bool {
+    time_status::remember_sync(result.unix, uptime_secs);
     let cache = time_status::TimeCache::synced(result.unix, uptime_secs, result.ip, source);
     let mut buf = [0u8; TIME_STATUS_BUF_LEN];
     let n = time_status::write_time_txt(&cache, &mut buf);
@@ -594,47 +618,29 @@ async fn render_time_screen(
     bumps: &ButtonFeedback,
     full_refresh: bool,
 ) {
-    let heading_h = heading.line_height;
-    let body_h = body.line_height;
-    let body_stride = body_h + BODY_LINE_GAP;
-
-    let heading_region = Region::new(HEADING_X, CONTENT_TOP + 12, HEADING_W, heading_h);
-    let body_area_top = CONTENT_TOP + 12 + heading_h + 40;
-    let body_area_bottom = FOOTER_Y.saturating_sub(20);
-    let body_area_h = body_area_bottom.saturating_sub(body_area_top);
-    let total_body_h = if lines.is_empty() {
-        0
-    } else {
-        (lines.len() as u16 - 1) * body_stride + body_h
-    };
-    let body_start_y = body_area_top + body_area_h.saturating_sub(total_body_h) / 2;
-    let footer_region = Region::new(BODY_X, FOOTER_Y, BODY_W, body_h);
-
+    let _ = heading;
     let draw = |s: &mut StripBuffer| {
-        BitmapLabel::new(heading_region, "Date & Time", heading)
-            .alignment(Alignment::CenterLeft)
-            .draw(s)
-            .unwrap();
-
-        for (i, line) in lines.iter().enumerate() {
-            if line.is_empty() {
-                continue;
+        crossink_internal::draw_header(s, "Date & Time", "Wi-Fi on");
+        let mut y = crossink_internal::BODY_TOP;
+        let mut first = true;
+        for line in lines.iter().filter(|l| !l.is_empty()) {
+            if first {
+                y = crossink_internal::draw_empty_state(s, y, line, "");
+                first = false;
+            } else {
+                y = crossink_internal::draw_wrapped(
+                    s,
+                    y + 4,
+                    crossink_internal::BODY_BOTTOM,
+                    line,
+                    body,
+                    BitmapTextWeight::Regular,
+                );
             }
-            let y = body_start_y + (i as u16) * body_stride;
-            let region = Region::new(BODY_X, y, BODY_W, body_h);
-            BitmapLabel::new(region, line, body)
-                .alignment(Alignment::Center)
-                .draw(s)
-                .unwrap();
         }
-
         if let Some(text) = footer {
-            BitmapLabel::new(footer_region, text, body)
-                .alignment(Alignment::Center)
-                .draw(s)
-                .unwrap();
+            crossink_internal::draw_hint_line(s, text);
         }
-
         bumps.draw(s);
     };
 

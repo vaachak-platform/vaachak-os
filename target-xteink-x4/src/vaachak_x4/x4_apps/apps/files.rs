@@ -276,6 +276,9 @@ impl FilesApp {
 
     fn load_reader_tab_state(&mut self, k: &mut KernelHandle<'_>) {
         self.recent_record = Self::load_recent_record(k);
+        if let Some(rec) = self.recent_record.as_mut() {
+            rec.display_title = k.book_title(&rec.source_path, &rec.display_title);
+        }
         self.bookmark_entries.clear();
 
         let mut buf = [0u8; 4096];
@@ -290,6 +293,10 @@ impl FilesApp {
                     self.bookmark_entries = reader_state::decode_bookmarks_index(payload);
                 }
             }
+        }
+        append_last_read_positions(k, &mut self.bookmark_entries);
+        for entry in self.bookmark_entries.iter_mut() {
+            entry.display_title = k.book_title(&entry.source_path, &entry.display_title);
         }
 
         let total = self.bookmark_entries.len();
@@ -308,7 +315,7 @@ impl FilesApp {
     }
 
     fn load_recent_record(k: &mut KernelHandle<'_>) -> Option<reader_state::RecentBookRecord> {
-        let mut typed = [0u8; 192];
+        let mut typed = [0u8; 384];
         if let Ok(n) = k.read_app_subdir_chunk(
             reader_state::STATE_DIR,
             reader_state::RECENT_RECORD_FILE,
@@ -341,6 +348,7 @@ impl FilesApp {
         None
     }
 
+    #[allow(dead_code)]
     fn bookmark_row_label(entry: &reader_state::BookmarkIndexRecord) -> String {
         let mut out = String::new();
         let title = entry.display_title.trim();
@@ -715,7 +723,7 @@ impl App<AppId> for FilesApp {
     }
 
     fn draw(&self, strip: &mut StripBuffer) {
-        crossink_internal::draw_header(strip, "Reader", "");
+        crossink_internal::draw_header(strip, "Library", "");
         crossink_internal::draw_reader_tabs_focused(strip, self.reader_tab, self.focus_tabs);
 
         let mut status = BitmapDynLabel::<32>::new(
@@ -750,11 +758,12 @@ impl App<AppId> for FilesApp {
         match self.reader_tab {
             0 => {
                 if let Some(record) = &self.recent_record {
+                    let detail = recent_detail(record);
                     crossink_internal::draw_reader_compact_item(
                         strip,
                         self.row_region(0),
                         record.ui_title(),
-                        record.format.as_str(),
+                        &detail,
                         !self.focus_tabs,
                     );
                     for i in 1..self.page_size {
@@ -792,12 +801,10 @@ impl App<AppId> for FilesApp {
                     let region = self.row_region(i);
                     if i < self.count {
                         let entry = &self.entries[i];
-                        let name = entry.display_name();
-                        let value = if self.reader_tab == 1 {
-                            book_or_file_label(entry)
-                        } else {
-                            entry_kind_label(entry)
-                        };
+                        // Same title and type rule as Home, Recent and Bookmarks.
+                        let title = entry_title(entry);
+                        let name = title.as_str();
+                        let value = entry_kind_label(entry);
                         crossink_internal::draw_reader_compact_item(
                             strip,
                             region,
@@ -828,12 +835,13 @@ impl App<AppId> for FilesApp {
                     let region = self.bookmark_row_region(i);
                     if i < visible {
                         let idx = self.bookmark_scroll + i;
-                        let label = Self::bookmark_row_label(&self.bookmark_entries[idx]);
+                        let entry = &self.bookmark_entries[idx];
+                        let detail = bookmark_detail(entry);
                         crossink_internal::draw_reader_compact_item(
                             strip,
                             region,
-                            &label,
-                            "Mark",
+                            bookmark_title(entry),
+                            &detail,
                             idx == self.bookmark_selected && !self.focus_tabs,
                         );
                     } else {
@@ -1062,28 +1070,99 @@ fn entry_kind_label(entry: &DirEntry) -> &'static str {
     if entry.is_dir {
         return "Folder";
     }
+    reader_state::book_type_label(entry.name_str())
+}
 
-    let name = &entry.name[..entry.name_len as usize];
-    if is_epub_or_epu_name(name) {
-        "Book"
-    } else if is_text_name(name) {
-        "Text"
-    } else {
-        "File"
+/// Adds the reader's saved position for each recent book (BKMK.BIN, newest
+/// first) to a bookmark list, skipping books that already have a hand-made
+/// bookmark there. Home and the Library Bookmarks tab both use this.
+pub fn append_last_read_positions(
+    k: &mut KernelHandle<'_>,
+    entries: &mut Vec<reader_state::BookmarkIndexRecord>,
+) {
+    use crate::vaachak_x4::x4_kernel::kernel::bookmarks::{BmListEntry, SLOTS};
+    let mut list = [BmListEntry::EMPTY; SLOTS];
+    let n = k.bookmark_cache().load_all(&mut list);
+    for item in &list[..n] {
+        let name = item.filename_str();
+        if name.is_empty() || name == "?" {
+            continue;
+        }
+        let already = entries.iter().any(|e| {
+            let base = e.source_path.rsplit('/').next().unwrap_or("");
+            base.eq_ignore_ascii_case(name) || e.source_path.eq_ignore_ascii_case(name)
+        });
+        if already {
+            continue;
+        }
+        let Some(slot) = k.bookmark_cache().find(name.as_bytes()) else {
+            continue;
+        };
+        entries.push(reader_state::BookmarkIndexRecord::last_read(
+            name,
+            slot.chapter,
+            slot.byte_offset,
+        ));
     }
 }
 
-fn book_or_file_label(entry: &DirEntry) -> &'static str {
-    if entry.is_dir {
-        return "Folder";
+/// "EPUB · Chapter 6 · page 1 · 25%" for the Recent row and Home.
+pub fn recent_detail(record: &reader_state::RecentBookRecord) -> String {
+    let mut detail = String::new();
+    if !record.author.trim().is_empty() {
+        detail.push_str(record.author.trim());
+        detail.push_str(" \u{00B7} ");
     }
+    detail.push_str(reader_state::book_type_label(&record.source_path));
+    if matches!(record.format, reader_state::ReaderFormat::Epub) {
+        let _ = write!(
+            detail,
+            " \u{00B7} Chapter {}",
+            u32::from(record.chapter) + 1
+        );
+    }
+    let _ = write!(detail, " \u{00B7} page {}", record.page + 1);
+    if let Some(pct) = record.progress_pct {
+        let _ = write!(detail, " \u{00B7} {}%", pct.min(100));
+    }
+    detail
+}
 
-    let name = &entry.name[..entry.name_len as usize];
-    if is_epub_or_epu_name(name) || is_text_name(name) {
-        "Book"
+pub fn bookmark_title(entry: &reader_state::BookmarkIndexRecord) -> &str {
+    if entry.display_title.trim().is_empty() {
+        entry.source_path.trim()
     } else {
-        "File"
+        entry.display_title.trim()
     }
+}
+
+/// "Last read · Ch 3 · EPUB": what the saved place is, then the book type.
+pub fn bookmark_detail(entry: &reader_state::BookmarkIndexRecord) -> String {
+    let mut out = String::new();
+    let label = entry.label.trim();
+    if !label.is_empty() {
+        out.push_str(label);
+        out.push_str(" \u{00B7} ");
+    }
+    let _ = write!(
+        out,
+        "Ch {} \u{00B7} {}",
+        u32::from(entry.chapter) + 1,
+        reader_state::book_type_label(&entry.source_path)
+    );
+    out
+}
+
+fn entry_title(entry: &DirEntry) -> String {
+    if entry.is_dir {
+        return String::from(entry.name_str());
+    }
+    let scanned = if entry.has_real_title() {
+        Some(entry.display_name())
+    } else {
+        None
+    };
+    reader_state::choose_title(entry.name_str(), scanned, "")
 }
 
 fn is_epub_or_epu_name(name: &[u8]) -> bool {

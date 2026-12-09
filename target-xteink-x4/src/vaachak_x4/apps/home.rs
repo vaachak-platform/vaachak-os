@@ -82,22 +82,30 @@ const DICTIONARY_KEYBOARD_ROWS: usize = 5;
 const DICTIONARY_KEYBOARD_GAP: u16 = 6;
 const DICTIONARY_KEYBOARD_STATUS_GAP: u16 = 8;
 
+// Home: a Continue reading card on top, then six destination tiles.
+// Item 0 is the card, items 1..=6 are the tiles (tile i opens category i-1).
 const HOME_CARD_COUNT: usize = 6;
+const HOME_ITEM_COUNT: usize = HOME_CARD_COUNT + 1;
 const HOME_GRID_COLS: usize = 2;
 const HOME_GRID_ROWS: usize = 3;
-const HOME_GRID_GAP: u16 = 12;
-const HOME_CARD_PAD_X: u16 = 10;
-const HOME_CARD_PAD_Y: u16 = 8;
+const HOME_GRID_GAP: u16 = 10;
+const HOME_CARD_PAD_X: u16 = 14;
+const HOME_CARD_PAD_Y: u16 = 10;
 const HOME_HEADER_Y: u16 = CONTENT_TOP + 8;
 const HOME_HEADER_RULE_GAP: u16 = 6;
-const HOME_GRID_TOP_GAP: u16 = 10;
+const HOME_TODAY_GAP: u16 = 8;
 const HOME_FOOTER_RESERVED_H: u16 = BUTTON_BAR_H + 8;
 const HOME_FOOTER_GAP: u16 = 10;
 const HOME_CARD_TEXT_GAP: u16 = 5;
+const HOME_PROGRESS_H: u16 = 10;
+const HOME_PROGRESS_LABEL_W: u16 = 64;
+const HOME_ALSO_H: u16 = 44;
+const GET_BOOKS_SECTION_H: u16 = 28;
+const HOME_ICON: u16 = 22;
 
-const TOOLS_CATEGORY_ITEM_COUNT: usize = 6;
+const TOOLS_CATEGORY_ITEM_COUNT: usize = 3;
 
-const MAX_ITEMS: usize = HOME_CARD_COUNT;
+const MAX_ITEMS: usize = HOME_ITEM_COUNT;
 const RECENT_BUF_LEN: usize = 160;
 const NETWORK_SSID_BUF_LEN: usize = config::WIFI_SSID_CAP;
 
@@ -179,7 +187,7 @@ const DAILY_MANTRA_ENGLISH: [&str; 7] = [
 
 // bookmark list layout (matches Files app)
 // Group same-book bookmarks under one title to avoid row clipping.
-const BM_ROW_H: u16 = 52;
+const BM_ROW_H: u16 = crate::vaachak_x4::ui::ui_metrics::by_board(60, 68);
 const BM_ROW_GAP: u16 = 4;
 const BM_ROW_STRIDE: u16 = BM_ROW_H + BM_ROW_GAP;
 const BM_TITLE_Y: u16 = CONTENT_TOP + TITLE_Y_OFFSET;
@@ -194,48 +202,52 @@ const READER_HOME_TABS_UNIFIED_MARKER: &str = "crossink-reader-unified-tabs-home
 
 const CONTENT_REGION: Region = Region::new(0, CONTENT_TOP, SCREEN_W, SCREEN_H - CONTENT_TOP);
 
-fn compute_item_regions(heading_line_h: u16) -> [Region; MAX_ITEMS] {
-    let rule_y = HOME_HEADER_Y + heading_line_h + HOME_HEADER_RULE_GAP;
-    let grid_y = rule_y + 2 + HOME_GRID_TOP_GAP;
+fn home_rule_y() -> u16 {
+    HOME_HEADER_Y + fonts::ui_heading_font_fixed().line_height + HOME_HEADER_RULE_GAP
+}
+
+fn home_today_y() -> u16 {
+    home_rule_y() + 2 + HOME_TODAY_GAP
+}
+
+fn home_also_region_from(card: Region) -> Region {
+    Region::new(card.x, card.y + card.h + HOME_GRID_GAP, card.w, HOME_ALSO_H)
+}
+
+fn compute_item_regions() -> [Region; MAX_ITEMS] {
+    let chrome_h = fonts::chrome_font().line_height;
+    let title_h = fonts::ui_list_section_font_fixed().line_height;
+
+    let card_y = home_today_y() + chrome_h + HOME_TODAY_GAP;
+    let card_h = HOME_CARD_PAD_Y * 2
+        + chrome_h
+        + title_h
+        + chrome_h
+        + HOME_PROGRESS_H
+        + chrome_h
+        + HOME_CARD_TEXT_GAP * 4
+        + 6;
+    let card = Region::new(LARGE_MARGIN, card_y, FULL_CONTENT_W, card_h);
+
+    let grid_y = home_also_region_from(card).y + HOME_ALSO_H + HOME_GRID_GAP;
     let footer_y = SCREEN_H.saturating_sub(HOME_FOOTER_RESERVED_H);
     let grid_h = footer_y.saturating_sub(grid_y + HOME_FOOTER_GAP);
-    let card_w = (FULL_CONTENT_W.saturating_sub(HOME_GRID_GAP)) / HOME_GRID_COLS as u16;
-    let card_h = (grid_h.saturating_sub(HOME_GRID_GAP * (HOME_GRID_ROWS as u16 - 1)))
+    let tile_w = (FULL_CONTENT_W.saturating_sub(HOME_GRID_GAP)) / HOME_GRID_COLS as u16;
+    let tile_h = (grid_h.saturating_sub(HOME_GRID_GAP * (HOME_GRID_ROWS as u16 - 1)))
         / HOME_GRID_ROWS as u16;
 
-    [
-        Region::new(LARGE_MARGIN, grid_y, card_w, card_h),
-        Region::new(
-            LARGE_MARGIN + card_w + HOME_GRID_GAP,
-            grid_y,
-            card_w,
-            card_h,
-        ),
-        Region::new(
-            LARGE_MARGIN,
-            grid_y + card_h + HOME_GRID_GAP,
-            card_w,
-            card_h,
-        ),
-        Region::new(
-            LARGE_MARGIN + card_w + HOME_GRID_GAP,
-            grid_y + card_h + HOME_GRID_GAP,
-            card_w,
-            card_h,
-        ),
-        Region::new(
-            LARGE_MARGIN,
-            grid_y + (card_h + HOME_GRID_GAP) * 2,
-            card_w,
-            card_h,
-        ),
-        Region::new(
-            LARGE_MARGIN + card_w + HOME_GRID_GAP,
-            grid_y + (card_h + HOME_GRID_GAP) * 2,
-            card_w,
-            card_h,
-        ),
-    ]
+    let mut regions = [card; MAX_ITEMS];
+    for (tile, region) in regions.iter_mut().skip(1).enumerate() {
+        let col = (tile % HOME_GRID_COLS) as u16;
+        let row = (tile / HOME_GRID_COLS) as u16;
+        *region = Region::new(
+            LARGE_MARGIN + col * (tile_w + HOME_GRID_GAP),
+            grid_y + row * (tile_h + HOME_GRID_GAP),
+            tile_w,
+            tile_h,
+        );
+    }
+    regions
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -276,6 +288,7 @@ enum PanchangMantraScan {
 }
 
 enum MenuAction {
+    ContinueReading,
     OpenCategory(usize),
 }
 
@@ -337,6 +350,7 @@ pub struct HomeApp {
     time_cache: time_status::TimeCache,
     time_status_loaded: bool,
     resume_date_time_after_sync: bool,
+    resume_to_category: bool,
     time_uptime_secs: u32,
     home_battery_mv: u16,
     needs_load_time_status: bool,
@@ -359,6 +373,7 @@ pub struct HomeApp {
     needs_load_flashcards: bool,
     flashcards_topic_index: usize,
     flashcards_card_index: usize,
+    flashcards_topic_open: bool,
     flashcards_show_back: bool,
     flashcards_image_buf: Vec<u8>,
     flashcards_image_ready: bool,
@@ -366,6 +381,8 @@ pub struct HomeApp {
     recent_book: [u8; RECENT_BUF_LEN],
     recent_book_len: usize,
     recent_record: Option<reader_state::RecentBookRecord>,
+    // Second most recent book for the "Also reading" row: (title, type).
+    also_reading: Option<(String, &'static str)>,
     needs_load_recent: bool,
 
     bm_entries: Vec<reader_state::BookmarkIndexRecord>,
@@ -392,8 +409,8 @@ impl HomeApp {
             ui_fonts: uf,
             ui_font_size_idx: 0,
             ui_font_source: 0,
-            item_regions: compute_item_regions(fonts::heading_font(0).line_height),
-            item_count: HOME_CARD_COUNT,
+            item_regions: compute_item_regions(),
+            item_count: HOME_ITEM_COUNT,
             active_category: 0,
             return_target: ReturnTarget::Menu,
             placeholder_title: "Coming soon",
@@ -442,6 +459,7 @@ impl HomeApp {
             time_cache: time_status::TimeCache::default(),
             time_status_loaded: false,
             resume_date_time_after_sync: false,
+            resume_to_category: false,
             time_uptime_secs: 0,
             home_battery_mv: 0,
             needs_load_time_status: false,
@@ -463,12 +481,14 @@ impl HomeApp {
             needs_load_flashcards: false,
             flashcards_topic_index: 0,
             flashcards_card_index: 0,
+            flashcards_topic_open: false,
             flashcards_show_back: false,
             flashcards_image_buf: Vec::new(),
             flashcards_image_ready: false,
             recent_book: [0u8; RECENT_BUF_LEN],
             recent_book_len: 0,
             recent_record: None,
+            also_reading: None,
             needs_load_recent: false,
             bm_entries: Vec::new(),
             bm_count: 0,
@@ -478,6 +498,10 @@ impl HomeApp {
             reader_tab: 3,
             reader_focus_tabs: true,
         }
+    }
+
+    pub fn is_dashboard(&self) -> bool {
+        self.state == HomeState::Menu
     }
 
     pub fn is_game_screen(&self) -> bool {
@@ -493,7 +517,7 @@ impl HomeApp {
     }
 
     fn refresh_menu_layout(&mut self) {
-        self.item_regions = compute_item_regions(self.header_font().line_height);
+        self.item_regions = compute_item_regions();
     }
 
     // Session state accessors for RTC persistence
@@ -564,7 +588,7 @@ impl HomeApp {
             10 => HomeState::ShowLuaPanchang,
             _ => HomeState::Menu,
         };
-        self.selected = selected.min(HOME_CARD_COUNT - 1);
+        self.selected = selected.min(HOME_ITEM_COUNT - 1);
         self.active_category = self
             .active_category
             .min(Self::category_count().saturating_sub(1));
@@ -630,7 +654,7 @@ impl HomeApp {
     }
 
     fn load_recent_record_from_state(&mut self, k: &mut KernelHandle<'_>) -> bool {
-        let mut buf = [0u8; 192];
+        let mut buf = [0u8; 384];
         let size = match k.read_app_subdir_chunk(
             reader_state::STATE_DIR,
             reader_state::RECENT_RECORD_FILE,
@@ -646,7 +670,7 @@ impl HomeApp {
             Err(_) => return false,
         };
 
-        let Some(rec) = reader_state::RecentBookRecord::decode_line(text) else {
+        let Some(mut rec) = reader_state::RecentBookRecord::decode_line(text) else {
             log::warn!("reader-state: ignored invalid typed recent record");
             return false;
         };
@@ -660,6 +684,7 @@ impl HomeApp {
             rec.book_id.as_str(),
             rec.open_path()
         );
+        rec.display_title = k.book_title(&rec.source_path, &rec.display_title);
         self.set_recent_record(rec);
         true
     }
@@ -684,7 +709,8 @@ impl HomeApp {
                     return false;
                 }
 
-                let rec = reader_state::RecentBookRecord::from_path(text);
+                let mut rec = reader_state::RecentBookRecord::from_path(text);
+                rec.display_title = k.book_title(&rec.source_path, &rec.display_title);
                 log::info!(
                     "reader-state: upgraded legacy recent path to typed record book_id={} path={}",
                     rec.book_id.as_str(),
@@ -698,6 +724,27 @@ impl HomeApp {
                 false
             }
         }
+    }
+
+    // The newest book in the reader's saved positions that isn't the one on
+    // the Continue card.
+    fn load_also_reading(&mut self, k: &mut KernelHandle<'_>) {
+        use crate::vaachak_x4::x4_kernel::kernel::bookmarks::{BmListEntry, SLOTS};
+        let current = self
+            .recent_record
+            .as_ref()
+            .map(|r| String::from(r.source_path.rsplit('/').next().unwrap_or("")))
+            .unwrap_or_default();
+        let mut list = [BmListEntry::EMPTY; SLOTS];
+        let n = k.bookmark_cache().load_all(&mut list);
+        let other = list[..n]
+            .iter()
+            .map(|e| String::from(e.filename_str()))
+            .find(|name| !name.is_empty() && name != "?" && !name.eq_ignore_ascii_case(&current));
+        self.also_reading = other.map(|name| {
+            let kind = reader_state::book_type_label(&name);
+            (k.book_title(&name, ""), kind)
+        });
     }
 
     pub fn load_recent(&mut self, k: &mut KernelHandle<'_>) {
@@ -1096,7 +1143,7 @@ impl HomeApp {
         let len = write_settings_txt(&settings, &wifi, &mut out);
         match k.write_app_data(config::SETTINGS_FILE, &out[..len]) {
             Ok(_) => {
-                self.wifi_editor_message = "Saved to _x4/SETTINGS.TXT";
+                self.wifi_editor_message = "Saved to /VAACHAK/SETTINGS.TXT";
                 true
             }
             Err(_) => {
@@ -1206,6 +1253,31 @@ impl HomeApp {
                 PanchangMantraScan::Missing => {}
             }
         }
+
+        // No yearly tithi mantra file on the card (or no row for today):
+        // show the weekday mantra used by Daily Mantra instead of an error.
+        if let Some(idx) = Self::panchang_weekday_index(panchang.weekday) {
+            self.panchang_mantra_len = Self::copy_panchang_ascii(
+                DAILY_MANTRA_ENGLISH[idx].as_bytes(),
+                &mut self.panchang_mantra,
+            );
+            self.panchang_mantra_found = self.panchang_mantra_len > 0;
+        }
+    }
+
+    fn panchang_weekday_index(weekday: &str) -> Option<usize> {
+        let day = weekday.split(" / ").next().unwrap_or(weekday);
+        [
+            "Sunday",
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+        ]
+        .iter()
+        .position(|name| name.eq_ignore_ascii_case(day.trim()))
     }
 
     fn scan_panchang_mantra_file(
@@ -1449,7 +1521,7 @@ impl HomeApp {
         if !self.panchang_mantra_loaded {
             "Loading mantra from SD"
         } else if !self.panchang_mantra_file_found {
-            "Mantra file not found: try Yearly_h.txt"
+            "No mantra for today"
         } else {
             "No matching mantra in file"
         }
@@ -1870,12 +1942,13 @@ impl HomeApp {
             Ok((_size, n)) if n > 0 => time_status::parse_time_txt(&buf[..n]),
             _ => time_status::TimeCache::default(),
         };
+        time_status::apply_ram_sync(&mut self.time_cache);
         self.time_status_loaded = true;
         self.needs_load_time_status = false;
     }
 
     fn rebuild_item_count(&mut self) {
-        self.item_count = HOME_CARD_COUNT;
+        self.item_count = HOME_ITEM_COUNT;
         if self.selected >= self.item_count {
             self.selected = 0;
         }
@@ -1927,7 +2000,11 @@ impl HomeApp {
     }
 
     fn item_action(&self, idx: usize) -> MenuAction {
-        MenuAction::OpenCategory(idx.min(Self::category_count().saturating_sub(1)))
+        if idx == 0 {
+            MenuAction::ContinueReading
+        } else {
+            MenuAction::OpenCategory((idx - 1).min(Self::category_count().saturating_sub(1)))
+        }
     }
 
     fn set_selection(&mut self, selected: usize, ctx: &mut AppContext) {
@@ -1943,36 +2020,45 @@ impl HomeApp {
         }
     }
 
+    // Side keys move a row: the card is the row above the tile grid.
     fn move_selection_row(&mut self, delta: isize, ctx: &mut AppContext) {
-        let col = self.selected % HOME_GRID_COLS;
-        let row = self.selected / HOME_GRID_COLS;
-        let next_row = if delta > 0 {
-            (row + 1).min(HOME_GRID_ROWS - 1)
+        if self.selected == 0 {
+            if delta > 0 {
+                self.set_selection(1, ctx);
+            }
+            return;
+        }
+        let tile = self.selected - 1;
+        let col = tile % HOME_GRID_COLS;
+        let row = tile / HOME_GRID_COLS;
+        if delta > 0 {
+            let next_row = (row + 1).min(HOME_GRID_ROWS - 1);
+            self.set_selection(1 + next_row * HOME_GRID_COLS + col, ctx);
+        } else if row == 0 {
+            self.set_selection(0, ctx);
         } else {
-            row.saturating_sub(1)
-        };
-        self.set_selection(next_row * HOME_GRID_COLS + col, ctx);
+            self.set_selection(1 + (row - 1) * HOME_GRID_COLS + col, ctx);
+        }
     }
 
-    fn move_selection_col(&mut self, delta: isize, ctx: &mut AppContext) {
-        let col = self.selected % HOME_GRID_COLS;
-        let row = self.selected / HOME_GRID_COLS;
-        let next_col = if delta > 0 {
-            (col + 1).min(HOME_GRID_COLS - 1)
+    // Front arrow buttons step through every item in reading order.
+    fn move_selection_linear(&mut self, delta: isize, ctx: &mut AppContext) {
+        let next = if delta > 0 {
+            (self.selected + 1).min(self.item_count.saturating_sub(1))
         } else {
-            col.saturating_sub(1)
+            self.selected.saturating_sub(1)
         };
-        self.set_selection(row * HOME_GRID_COLS + next_col, ctx);
+        self.set_selection(next, ctx);
     }
 
     #[inline]
     fn header_font(&self) -> &'static BitmapFont {
-        fonts::heading_font(0)
+        fonts::heading_font(1)
     }
 
     #[inline]
     fn card_title_font(&self) -> &'static BitmapFont {
-        fonts::body_font(1)
+        fonts::ui_section_font_fixed()
     }
 
     #[inline]
@@ -1981,6 +2067,11 @@ impl HomeApp {
     }
 
     fn bm_group_title(&self) -> Option<&str> {
+        // Every row now carries its own book title (Library design), so the
+        // single-book section header is no longer drawn.
+        if !self.bm_entries.is_empty() {
+            return None;
+        }
         let first = self.bm_entries.first()?;
         let first_id = first.book_id.as_str();
 
@@ -2129,10 +2220,16 @@ impl App<AppId> for HomeApp {
             self.resume_date_time_after_sync = false;
             self.state = HomeState::ShowDateTime;
             self.return_target = ReturnTarget::CategoryItems;
+        } else if self.resume_to_category {
+            self.state = HomeState::ShowCategoryItems;
+            self.selected = self
+                .selected
+                .min(Self::category_item_count(self.active_category).saturating_sub(1));
         } else {
             self.state = HomeState::Menu;
             self.selected = 0;
         }
+        self.resume_to_category = false;
         self.needs_load_recent = true;
         self.needs_load_bookmarks = true;
         self.needs_load_time_status = true;
@@ -2184,6 +2281,7 @@ impl App<AppId> for HomeApp {
             if !self.load_recent_record_from_state(k) && !self.load_recent_legacy(k) {
                 self.clear_recent();
             }
+            self.load_also_reading(k);
             self.rebuild_item_count();
             self.needs_load_recent = false;
             self.refresh_menu_layout();
@@ -2247,7 +2345,13 @@ impl App<AppId> for HomeApp {
 
         if self.needs_load_lua_daily_mantra {
             self.load_lua_daily_mantra(k);
-            if self.state == HomeState::ShowLuaDailyMantra {
+            if self.state == HomeState::ShowLuaDailyMantra
+                && self.lua_daily_mantra_screen.source
+                    == crate::vaachak_x4::lua::daily_mantra_script::LuaDailyMantraSource::MissingManifest
+            {
+                // No MANTRA app on the card: use the built-in Daily Mantra.
+                self.open_daily_mantra(ctx);
+            } else if self.state == HomeState::ShowLuaDailyMantra {
                 ctx.request_full_redraw();
             }
         }
@@ -2261,7 +2365,13 @@ impl App<AppId> for HomeApp {
 
         if self.needs_load_lua_panchang {
             self.load_lua_panchang(k);
-            if self.state == HomeState::ShowLuaPanchang {
+            if self.state == HomeState::ShowLuaPanchang
+                && self.lua_panchang_screen.source
+                    == crate::vaachak_x4::lua::panchang_script::LuaPanchangSource::MissingManifest
+            {
+                // No PANCHANG app on the card: use the built-in Panchang.
+                self.open_panchang_lite(ctx);
+            } else if self.state == HomeState::ShowLuaPanchang {
                 ctx.request_full_redraw();
             }
         }
@@ -2281,6 +2391,13 @@ impl App<AppId> for HomeApp {
                         self.bm_entries = reader_state::decode_bookmarks_index(payload);
                     }
                 }
+            }
+            crate::vaachak_x4::x4_apps::apps::files::append_last_read_positions(
+                k,
+                &mut self.bm_entries,
+            );
+            for entry in self.bm_entries.iter_mut() {
+                entry.display_title = k.book_title(&entry.source_path, &entry.display_title);
             }
 
             self.bm_count = self.bm_entries.len();
@@ -2306,7 +2423,7 @@ impl App<AppId> for HomeApp {
                 ctx.mark_dirty(self.bm_list_region());
                 ctx.mark_dirty(self.bm_status_region());
             } else if self.state == HomeState::Menu {
-                ctx.mark_dirty(self.item_regions[3]);
+                ctx.mark_dirty(self.item_regions[1]);
             }
         }
     }
@@ -2375,14 +2492,15 @@ impl HomeApp {
                 Transition::None
             }
             ActionEvent::Press(Action::NextJump) | ActionEvent::Repeat(Action::NextJump) => {
-                self.move_selection_col(1, ctx);
+                self.move_selection_linear(1, ctx);
                 Transition::None
             }
             ActionEvent::Press(Action::PrevJump) | ActionEvent::Repeat(Action::PrevJump) => {
-                self.move_selection_col(-1, ctx);
+                self.move_selection_linear(-1, ctx);
                 Transition::None
             }
             ActionEvent::Press(Action::Select) => match self.item_action(self.selected) {
+                MenuAction::ContinueReading => self.open_reader_entry(ctx),
                 MenuAction::OpenCategory(category) => {
                     self.open_category(category, ctx);
                     Transition::None
@@ -2469,6 +2587,7 @@ impl HomeApp {
 
     fn open_lua_flashcards(&mut self, ctx: &mut AppContext) {
         self.return_target = ReturnTarget::CategoryItems;
+        self.flashcards_topic_open = false;
         self.flashcards_show_back = false;
         self.flashcards_image_buf.clear();
         self.flashcards_image_ready = false;
@@ -2502,8 +2621,8 @@ impl HomeApp {
             Err(_) => {
                 self.flashcards_screen = FlashcardsScreen::diagnostic(
                     flashcards_script::FlashcardsSource::ManifestInvalidUtf8,
-                    "APP.TOM is not valid UTF-8",
-                    "Re-upload the Flashcards manifest",
+                    "Flashcards app file is damaged",
+                    "Copy the FLASHCARDS folder again",
                 );
                 return;
             }
@@ -2530,8 +2649,8 @@ impl HomeApp {
             Err(_) => {
                 self.flashcards_screen = FlashcardsScreen::diagnostic(
                     flashcards_script::FlashcardsSource::ScriptInvalidUtf8,
-                    "MAIN.LUA is not valid UTF-8",
-                    "Re-upload the Flashcards script",
+                    "Flashcards app file is damaged",
+                    "Copy the FLASHCARDS folder again",
                 );
                 return;
             }
@@ -2544,15 +2663,16 @@ impl HomeApp {
                 let default_index = flashcards_script::FLASHCARDS_DEFAULT_TOPIC_INDEX.as_bytes();
                 let mut probe = [0u8; 1];
                 let has_seed_topic = k
-                    .read_lua_flashcards_topic_cards_start("SANSKRIT", &mut probe)
-                    .is_ok()
-                    || k.read_lua_flashcards_topic_cards_start("SPANISH", &mut probe)
-                        .is_ok();
+                    .read_lua_flashcards_topic_cards_start(
+                        flashcards_script::FLASHCARDS_DEFAULT_TEXT_TOPIC_FOLDER,
+                        &mut probe,
+                    )
+                    .is_ok();
                 if !has_seed_topic || default_index.len() > topic_index_buf.len() {
                     self.flashcards_screen = FlashcardsScreen::diagnostic(
                         flashcards_script::FlashcardsSource::MissingTopicIndex,
                         "TOPICS/INDEX.TXT is missing",
-                        "Add topic rows such as SANSKRIT|Learn Sanskrit|CARDS.TXT",
+                        "Add topic rows such as TEXTDEMO|Text Flashcards|TEXT",
                     );
                     return;
                 }
@@ -2565,8 +2685,8 @@ impl HomeApp {
             Err(_) => {
                 self.flashcards_screen = FlashcardsScreen::diagnostic(
                     flashcards_script::FlashcardsSource::TopicIndexInvalidUtf8,
-                    "TOPICS/INDEX.TXT is not valid UTF-8",
-                    "Re-upload the topic index",
+                    "Topic list file is damaged",
+                    "Copy TOPICS/INDEX.TXT again",
                 );
                 return;
             }
@@ -2577,13 +2697,28 @@ impl HomeApp {
             self.flashcards_screen = FlashcardsScreen::diagnostic(
                 flashcards_script::FlashcardsSource::EmptyTopicIndex,
                 "No topics found in TOPICS/INDEX.TXT",
-                "Add SANSKRIT and SPANISH topic rows",
+                "Add TEXTDEMO, IMGDEMO, or your own topic rows",
             );
             return;
         }
         self.flashcards_topic_index = self
             .flashcards_topic_index
             .min(topic_count.saturating_sub(1));
+
+        if !self.flashcards_topic_open {
+            self.flashcards_screen = flashcards_script::build_flashcards_topic_list_screen(
+                manifest,
+                script,
+                topic_index,
+                self.flashcards_topic_index,
+            );
+            log::info!(
+                "lua-app marker={} app=flashcards mode=topic-list source={}",
+                LUA_FLASHCARDS_APP_MARKER,
+                self.flashcards_screen.source.label()
+            );
+            return;
+        }
 
         let Some(topic_folder) =
             flashcards_script::topic_folder_at(topic_index, self.flashcards_topic_index)
@@ -2615,8 +2750,8 @@ impl HomeApp {
             Err(_) => {
                 self.flashcards_screen = FlashcardsScreen::diagnostic(
                     flashcards_script::FlashcardsSource::TopicCardsInvalidUtf8,
-                    "CARDS.TXT is not valid UTF-8",
-                    "Re-upload the selected topic cards",
+                    "This topic's cards are damaged",
+                    "Copy its CARDS.TXT again",
                 );
                 return;
             }
@@ -2776,20 +2911,31 @@ impl HomeApp {
                 }
                 match core::str::from_utf8(&data_buf[..len]) {
                     Ok(data) => {
-                        self.dictionary.load_dictionary_json(data);
-                        self.lua_tool_screen.footer.set("Loaded fallback DICT.JSN");
+                        match self.dictionary.load_dictionary_json_with_source(data, true) {
+                            Ok(()) => {
+                                self.lua_tool_screen.footer.set("Loaded fallback DICT.JSN");
+                            }
+                            Err(_) => {
+                                self.dictionary.load_default();
+                                self.lua_tool_screen
+                                    .footer
+                                    .set("Using built-in dictionary fallback");
+                            }
+                        }
                     }
                     Err(_) => {
-                        self.dictionary.mark_parse_failed("DICT.JSN invalid UTF-8");
-                        self.lua_tool_screen.line2.set("DICT.JSN invalid UTF-8");
+                        self.dictionary.load_default();
+                        self.lua_tool_screen
+                            .line2
+                            .set("DICT.JSN invalid UTF-8; using built-in fallback");
                     }
                 }
             }
             Err(_) => {
-                self.dictionary.mark_missing_index();
+                self.dictionary.load_default();
                 self.lua_tool_screen
                     .line2
-                    .set("Missing INDEX.TXT and DICT.JSN");
+                    .set("Missing INDEX.TXT/DICT.JSN; using built-in fallback");
             }
         }
     }
@@ -2868,14 +3014,20 @@ impl HomeApp {
                 }
                 match core::str::from_utf8(&data_buf[..data_len]) {
                     Ok(data) => {
-                        let _ = self.dictionary.load_shard_json_with_label(
+                        match self.dictionary.load_shard_json_with_label(
                             self.dictionary.desired_shard_letter(),
                             data,
                             shard_path.as_str(),
-                        );
-                        self.lua_tool_screen
-                            .footer
-                            .set("Loaded dictionary prefix shard from DATA");
+                        ) {
+                            Ok(()) => {
+                                self.lua_tool_screen
+                                    .footer
+                                    .set("Loaded dictionary prefix shard from DATA");
+                            }
+                            Err(_) => {
+                                self.load_dictionary_fallback_json(k);
+                            }
+                        }
                     }
                     Err(_) => {
                         self.dictionary.mark_parse_failed("shard invalid UTF-8");
@@ -2904,8 +3056,8 @@ impl HomeApp {
                     self.lua_tool_screen = LuaToolStubScreen::diagnostic(
                         self.lua_tool_index,
                         tool_stub_script::LuaToolStubSource::MissingManifest,
-                        "Lua tool APP.TOM is missing",
-                        "Upload APP.TOM with Wi-Fi Transfer",
+                        "This tool's files are missing",
+                        "Copy its app folder with Wi-Fi",
                     );
                     return;
                 }
@@ -2916,8 +3068,8 @@ impl HomeApp {
                 self.lua_tool_screen = LuaToolStubScreen::diagnostic(
                     self.lua_tool_index,
                     tool_stub_script::LuaToolStubSource::ManifestInvalidUtf8,
-                    "APP.TOM is not valid UTF-8",
-                    "Re-upload the manifest file",
+                    "This tool's files are damaged",
+                    "Copy its app folder again",
                 );
                 return;
             }
@@ -2931,8 +3083,8 @@ impl HomeApp {
                     self.lua_tool_screen = LuaToolStubScreen::diagnostic(
                         self.lua_tool_index,
                         tool_stub_script::LuaToolStubSource::MissingEntry,
-                        "Lua tool MAIN.LUA is missing",
-                        "Upload MAIN.LUA with Wi-Fi Transfer",
+                        "This tool's files are missing",
+                        "Copy its app folder with Wi-Fi",
                     );
                     return;
                 }
@@ -2943,8 +3095,8 @@ impl HomeApp {
                 self.lua_tool_screen = LuaToolStubScreen::diagnostic(
                     self.lua_tool_index,
                     tool_stub_script::LuaToolStubSource::ScriptInvalidUtf8,
-                    "MAIN.LUA is not valid UTF-8",
-                    "Re-upload the script file",
+                    "This tool's files are damaged",
+                    "Copy its app folder again",
                 );
                 return;
             }
@@ -2989,8 +3141,8 @@ impl HomeApp {
                         self.lua_tool_screen = LuaToolStubScreen::diagnostic(
                             self.lua_tool_index,
                             tool_stub_script::LuaToolStubSource::ScriptInvalidUtf8,
-                            "QUOTES.TXT is not valid UTF-8",
-                            "Re-upload quote data",
+                            "Quotes file is damaged",
+                            "Copy QUOTES.TXT again",
                         );
                     }
                 },
@@ -2998,8 +3150,8 @@ impl HomeApp {
                     self.lua_tool_screen = LuaToolStubScreen::diagnostic(
                         self.lua_tool_index,
                         tool_stub_script::LuaToolStubSource::MissingEntry,
-                        "Missing QUOTES.TXT",
-                        "Upload quote data with Wi-Fi Transfer",
+                        "Quotes file is missing",
+                        "Copy QUOTES.TXT with Wi-Fi",
                     );
                 }
             }
@@ -3114,8 +3266,8 @@ impl HomeApp {
                     self.lua_game_screen = LuaGameStubScreen::diagnostic(
                         self.lua_game_index,
                         game_stub_script::LuaGameStubSource::MissingManifest,
-                        "Missing APP.TOM",
-                        "Upload the app folder with Wi-Fi Transfer",
+                        "This game's files are missing",
+                        "Copy its app folder with Wi-Fi",
                     );
                     return;
                 }
@@ -3127,8 +3279,8 @@ impl HomeApp {
                 self.lua_game_screen = LuaGameStubScreen::diagnostic(
                     self.lua_game_index,
                     game_stub_script::LuaGameStubSource::ManifestInvalidUtf8,
-                    "APP.TOM is not valid UTF-8",
-                    "Replace APP.TOM and reopen the app",
+                    "An app file is damaged",
+                    "Copy the app folder again",
                 );
                 return;
             }
@@ -3142,8 +3294,8 @@ impl HomeApp {
                     self.lua_game_screen = LuaGameStubScreen::diagnostic(
                         self.lua_game_index,
                         game_stub_script::LuaGameStubSource::MissingEntry,
-                        "Missing MAIN.LUA",
-                        "Upload MAIN.LUA and reopen the app",
+                        "This game's files are missing",
+                        "Copy its app folder with Wi-Fi",
                     );
                     return;
                 }
@@ -3155,8 +3307,8 @@ impl HomeApp {
                 self.lua_game_screen = LuaGameStubScreen::diagnostic(
                     self.lua_game_index,
                     game_stub_script::LuaGameStubSource::ScriptInvalidUtf8,
-                    "MAIN.LUA is not valid UTF-8",
-                    "Replace MAIN.LUA and reopen the app",
+                    "An app file is damaged",
+                    "Copy the app folder again",
                 );
                 return;
             }
@@ -3300,11 +3452,11 @@ impl HomeApp {
                 Transition::None
             }
             ActionEvent::Press(Action::NextJump) | ActionEvent::Repeat(Action::NextJump) => {
-                self.move_selection_col(1, ctx);
+                self.move_selection_linear(1, ctx);
                 Transition::None
             }
             ActionEvent::Press(Action::PrevJump) | ActionEvent::Repeat(Action::PrevJump) => {
-                self.move_selection_col(-1, ctx);
+                self.move_selection_linear(-1, ctx);
                 Transition::None
             }
             ActionEvent::Press(Action::Back) | ActionEvent::LongPress(Action::Back) => {
@@ -3314,7 +3466,7 @@ impl HomeApp {
                 Transition::None
             }
             ActionEvent::Press(Action::Select) => {
-                self.open_category(self.selected, ctx);
+                self.open_category(self.selected.saturating_sub(1), ctx);
                 Transition::None
             }
             _ => Transition::None,
@@ -3344,7 +3496,7 @@ impl HomeApp {
                 Transition::None
             }
             ActionEvent::Press(Action::Back) | ActionEvent::LongPress(Action::Back) => {
-                self.selected = self.active_category;
+                self.selected = self.active_category + 1;
                 self.state = HomeState::Menu;
                 ctx.request_full_redraw();
                 Transition::None
@@ -3357,83 +3509,82 @@ impl HomeApp {
     }
 
     fn open_category_item(&mut self, ctx: &mut AppContext) -> Transition {
+        let transition = self.open_category_item_inner(ctx);
+        // Apps pushed from a list (Preferences, Wi-Fi networks, Library,
+        // Wi-Fi Transfer) come back to that list, not to the dashboard.
+        self.resume_to_category = matches!(transition, Transition::Push(_));
+        transition
+    }
+
+    fn open_category_item_inner(&mut self, ctx: &mut AppContext) -> Transition {
         match (self.active_category, self.selected) {
-            // Network
-            (0, 0) => Transition::Push(AppId::BiscuitWifi),
-            (0, 1) => Transition::Push(AppId::Upload),
+            // Library
+            (0, 0) => self.open_reader_entry(ctx),
+            (0, 1) => Transition::Push(AppId::Files),
             (0, _) => {
-                self.open_network_status(ctx);
-                Transition::None
-            }
-
-            // Productivity
-            (1, 0) => {
-                self.open_calendar(ctx);
-                Transition::None
-            }
-            (1, _) => {
-                self.open_lua_flashcards(ctx);
-                Transition::None
-            }
-
-            // Games
-            (2, _) => {
-                self.open_lua_game_stub(self.selected, ctx);
-                Transition::None
-            }
-
-            // Reader
-            (3, 0) => self.open_reader_entry(ctx),
-            (3, 1) => Transition::Push(AppId::Files),
-            (3, _) => {
                 self.open_bookmarks(ReturnTarget::CategoryItems, ctx);
                 Transition::None
             }
 
-            // System
-            (4, 0) => Transition::Push(AppId::Settings),
-            (4, 1) => {
-                self.open_date_time(ctx);
+            // Get books
+            (1, 4) => Transition::Push(AppId::Upload),
+            (1, _) => {
+                self.open_placeholder(
+                    Self::category_item_title(1, self.selected),
+                    "Catalog downloads are coming in\nthe next update.\n\nFor now, use Wi-Fi Transfer to\nsend books from a computer.",
+                    ReturnTarget::CategoryItems,
+                    ctx,
+                );
                 Transition::None
             }
-            (4, 2) => {
-                self.open_sleep_image_info(ctx);
+
+            // Productivity
+            (2, 0) => {
+                self.open_calendar(ctx);
                 Transition::None
             }
-            (4, _) => {
-                self.open_device_info(ctx);
+            (2, 1) => {
+                self.open_lua_panchang(ctx);
+                Transition::None
+            }
+            (2, 2) => {
+                self.open_lua_daily_mantra(ctx);
+                Transition::None
+            }
+            (2, _) => {
+                self.open_lua_flashcards(ctx);
                 Transition::None
             }
 
             // Tools
-            (5, 0) => Transition::Push(AppId::Files),
-            (5, 1) => {
-                self.open_lua_daily_mantra(ctx);
+            (3, idx) => {
+                self.open_lua_tool_stub(idx.min(2), ctx);
                 Transition::None
             }
+
+            // Games
+            (4, _) => {
+                self.open_lua_game_stub(self.selected, ctx);
+                Transition::None
+            }
+
+            // Settings
+            (5, 0) => Transition::Push(AppId::Settings),
+            (5, 1) => Transition::Push(AppId::BiscuitWifi),
             (5, 2) => {
-                self.open_lua_panchang(ctx);
+                self.open_date_time(ctx);
                 Transition::None
             }
             (5, 3) => {
-                self.open_lua_tool_stub(0, ctx);
+                self.open_network_status(ctx);
                 Transition::None
             }
             (5, 4) => {
-                self.open_lua_tool_stub(1, ctx);
-                Transition::None
-            }
-            (5, 5) => {
-                self.open_lua_tool_stub(2, ctx);
+                self.open_sleep_image_info(ctx);
                 Transition::None
             }
             (5, _) => {
-                self.open_placeholder(
-                    "Placeholder",
-                    "This app slot is not assigned.",
-                    ReturnTarget::CategoryItems,
-                    ctx,
-                );
+                self.open_device_info(ctx);
                 Transition::None
             }
             _ => Transition::None,
@@ -3483,52 +3634,70 @@ impl HomeApp {
     fn on_event_lua_flashcards(&mut self, event: ActionEvent, ctx: &mut AppContext) -> Transition {
         match event {
             ActionEvent::Press(Action::Back) | ActionEvent::LongPress(Action::Back) => {
-                self.return_to_target(ctx)
-            }
-            ActionEvent::Press(Action::Next) | ActionEvent::Repeat(Action::Next) => {
-                let count = self.flashcards_screen.card_count.max(1);
-                self.flashcards_card_index = (self.flashcards_card_index + 1) % count;
-                self.flashcards_show_back = false;
-                self.needs_load_flashcards = true;
-                ctx.request_full_redraw();
-                Transition::None
-            }
-            ActionEvent::Press(Action::Prev) | ActionEvent::Repeat(Action::Prev) => {
-                let count = self.flashcards_screen.card_count.max(1);
-                self.flashcards_card_index = if self.flashcards_card_index == 0 {
-                    count.saturating_sub(1)
+                if self.flashcards_topic_open {
+                    self.flashcards_topic_open = false;
+                    self.flashcards_show_back = false;
+                    self.flashcards_image_buf.clear();
+                    self.flashcards_image_ready = false;
+                    self.needs_load_flashcards = true;
+                    ctx.request_full_redraw();
+                    Transition::None
                 } else {
-                    self.flashcards_card_index.saturating_sub(1)
-                };
-                self.flashcards_show_back = false;
-                self.needs_load_flashcards = true;
-                ctx.request_full_redraw();
-                Transition::None
+                    self.return_to_target(ctx)
+                }
             }
-            ActionEvent::Press(Action::NextJump) | ActionEvent::Repeat(Action::NextJump) => {
-                let count = self.flashcards_screen.topic_count.max(1);
-                self.flashcards_topic_index = (self.flashcards_topic_index + 1) % count;
-                self.flashcards_card_index = 0;
-                self.flashcards_show_back = false;
-                self.needs_load_flashcards = true;
-                ctx.request_full_redraw();
-                Transition::None
-            }
-            ActionEvent::Press(Action::PrevJump) | ActionEvent::Repeat(Action::PrevJump) => {
-                let count = self.flashcards_screen.topic_count.max(1);
-                self.flashcards_topic_index = if self.flashcards_topic_index == 0 {
-                    count.saturating_sub(1)
+            ActionEvent::Press(Action::Next)
+            | ActionEvent::Repeat(Action::Next)
+            | ActionEvent::Press(Action::NextJump)
+            | ActionEvent::Repeat(Action::NextJump) => {
+                if self.flashcards_topic_open {
+                    let count = self.flashcards_screen.card_count.max(1);
+                    self.flashcards_card_index = (self.flashcards_card_index + 1) % count;
+                    self.flashcards_show_back = false;
                 } else {
-                    self.flashcards_topic_index.saturating_sub(1)
-                };
-                self.flashcards_card_index = 0;
-                self.flashcards_show_back = false;
+                    let count = self.flashcards_screen.topic_count.max(1);
+                    self.flashcards_topic_index = (self.flashcards_topic_index + 1) % count;
+                    self.flashcards_card_index = 0;
+                    self.flashcards_show_back = false;
+                }
+                self.needs_load_flashcards = true;
+                ctx.request_full_redraw();
+                Transition::None
+            }
+            ActionEvent::Press(Action::Prev)
+            | ActionEvent::Repeat(Action::Prev)
+            | ActionEvent::Press(Action::PrevJump)
+            | ActionEvent::Repeat(Action::PrevJump) => {
+                if self.flashcards_topic_open {
+                    let count = self.flashcards_screen.card_count.max(1);
+                    self.flashcards_card_index = if self.flashcards_card_index == 0 {
+                        count.saturating_sub(1)
+                    } else {
+                        self.flashcards_card_index.saturating_sub(1)
+                    };
+                    self.flashcards_show_back = false;
+                } else {
+                    let count = self.flashcards_screen.topic_count.max(1);
+                    self.flashcards_topic_index = if self.flashcards_topic_index == 0 {
+                        count.saturating_sub(1)
+                    } else {
+                        self.flashcards_topic_index.saturating_sub(1)
+                    };
+                    self.flashcards_card_index = 0;
+                    self.flashcards_show_back = false;
+                }
                 self.needs_load_flashcards = true;
                 ctx.request_full_redraw();
                 Transition::None
             }
             ActionEvent::Press(Action::Select) => {
-                self.flashcards_show_back = !self.flashcards_show_back;
+                if self.flashcards_topic_open {
+                    self.flashcards_show_back = !self.flashcards_show_back;
+                } else {
+                    self.flashcards_topic_open = true;
+                    self.flashcards_card_index = 0;
+                    self.flashcards_show_back = false;
+                }
                 self.needs_load_flashcards = true;
                 ctx.request_full_redraw();
                 Transition::None
@@ -4007,34 +4176,215 @@ impl HomeApp {
     }
 
     fn draw_menu(&self, strip: &mut StripBuffer) {
-        let header_font = self.header_font();
+        let header_font = fonts::ui_heading_font_fixed();
         let title_region = Region::new(
             LARGE_MARGIN,
             HOME_HEADER_Y,
-            FULL_CONTENT_W.saturating_sub(152),
+            FULL_CONTENT_W.saturating_sub(180),
             header_font.line_height,
         );
         BitmapLabel::new(title_region, "Vaachak", header_font)
             .alignment(Alignment::CenterLeft)
+            .semibold()
             .draw(strip)
             .unwrap();
 
-        self.draw_home_header_status(strip, HOME_HEADER_Y);
-
-        let rule = Region::new(
-            LARGE_MARGIN,
-            HOME_HEADER_Y + header_font.line_height + HOME_HEADER_RULE_GAP,
-            FULL_CONTENT_W,
-            2,
+        self.draw_home_header_status(
+            strip,
+            HOME_HEADER_Y
+                + header_font
+                    .line_height
+                    .saturating_sub(self.card_meta_font().line_height)
+                    / 2,
         );
-        rule.to_rect()
+
+        Region::new(LARGE_MARGIN, home_rule_y(), FULL_CONTENT_W, 2)
+            .to_rect()
             .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
             .draw(strip)
             .unwrap();
 
-        for i in 0..HOME_CARD_COUNT {
-            self.draw_home_card(strip, i);
+        self.draw_home_today(strip);
+        self.draw_continue_card(strip);
+        self.draw_also_reading(strip);
+        for tile in 0..HOME_CARD_COUNT {
+            self.draw_home_card(strip, tile + 1);
         }
+    }
+
+    // "Wed, Dec 9 2026 · Shukla Ekadashi", or a hint when the clock is unset.
+    fn draw_home_today(&self, strip: &mut StripBuffer) {
+        let font = self.card_meta_font();
+        let mut line = BitmapDynLabel::<96>::new(
+            Region::new(
+                LARGE_MARGIN,
+                home_today_y(),
+                FULL_CONTENT_W,
+                font.line_height,
+            ),
+            font,
+        )
+        .alignment(Alignment::CenterLeft);
+        if self
+            .time_cache
+            .display_date(self.time_uptime_secs)
+            .is_some()
+        {
+            let _ = self
+                .time_cache
+                .write_date_value(self.time_uptime_secs, &mut line);
+            if let Some(p) = self.time_cache.display_panchang_lite(self.time_uptime_secs) {
+                let _ = write!(line, " \u{00B7} {} {}", p.paksha, p.tithi);
+            }
+        } else {
+            let _ = write!(line, "Set the date in Settings > Date and time");
+        }
+        line.draw(strip).unwrap();
+    }
+
+    fn draw_continue_card(&self, strip: &mut StripBuffer) {
+        let region = self.item_regions[0];
+        // The card is always dark, as in the design; when it has the focus a
+        // white frame runs just inside its edge.
+        let focused = self.selected == 0;
+        let selected = true;
+        let stroke = BinaryColor::Off;
+        region
+            .to_rect()
+            .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+            .draw(strip)
+            .unwrap();
+        if focused {
+            Region::new(
+                region.x + 4,
+                region.y + 4,
+                region.w.saturating_sub(8),
+                region.h.saturating_sub(8),
+            )
+            .to_rect()
+            .into_styled(PrimitiveStyle::with_stroke(BinaryColor::Off, 2))
+            .draw(strip)
+            .unwrap();
+        }
+
+        let chrome = self.card_meta_font();
+        let title_font = fonts::ui_list_section_font_fixed();
+        let x = region.x + HOME_CARD_PAD_X;
+        let w = region.w.saturating_sub(HOME_CARD_PAD_X * 2);
+        let mut y = region.y + HOME_CARD_PAD_Y + 3;
+
+        let recent = self.recent_record.as_ref().filter(|_| self.has_recent());
+        let label = if recent.is_some() {
+            "CONTINUE READING"
+        } else {
+            "START READING"
+        };
+        BitmapLabel::new(Region::new(x, y, w, chrome.line_height), label, chrome)
+            .alignment(Alignment::CenterLeft)
+            .inverted(selected)
+            .semibold()
+            .draw(strip)
+            .unwrap();
+        y += chrome.line_height + HOME_CARD_TEXT_GAP;
+
+        let Some(rec) = recent else {
+            BitmapLabel::new(
+                Region::new(x, y, w, title_font.line_height),
+                "No book open yet",
+                title_font,
+            )
+            .alignment(Alignment::CenterLeft)
+            .inverted(selected)
+            .draw(strip)
+            .unwrap();
+            y += title_font.line_height + HOME_CARD_TEXT_GAP;
+            BitmapLabel::new(
+                Region::new(x, y, w, chrome.line_height),
+                "Press OK to choose one from your Library",
+                chrome,
+            )
+            .alignment(Alignment::CenterLeft)
+            .inverted(selected)
+            .draw(strip)
+            .unwrap();
+            return;
+        };
+
+        BitmapLabel::new(
+            Region::new(x, y, w, title_font.line_height),
+            rec.ui_title(),
+            title_font,
+        )
+        .alignment(Alignment::CenterLeft)
+        .inverted(selected)
+        .draw(strip)
+        .unwrap();
+        y += title_font.line_height + HOME_CARD_TEXT_GAP;
+
+        // Author line (design); blank when the book doesn't name one.
+        BitmapLabel::new(
+            Region::new(x, y, w, chrome.line_height),
+            rec.author.trim(),
+            chrome,
+        )
+        .alignment(Alignment::CenterLeft)
+        .inverted(selected)
+        .draw(strip)
+        .unwrap();
+        y += chrome.line_height + HOME_CARD_TEXT_GAP;
+
+        let mut meta = BitmapDynLabel::<48>::new(Region::new(x, y, w, chrome.line_height), chrome)
+            .alignment(Alignment::CenterLeft)
+            .inverted(selected);
+        if matches!(rec.format, reader_state::ReaderFormat::Epub) {
+            let _ = write!(
+                meta,
+                "{} \u{00B7} Chapter {} \u{00B7} page {}",
+                reader_state::book_type_label(&rec.source_path),
+                u32::from(rec.chapter) + 1,
+                rec.page + 1
+            );
+        } else {
+            let _ = write!(
+                meta,
+                "{} \u{00B7} Page {}",
+                reader_state::book_type_label(&rec.source_path),
+                rec.page + 1
+            );
+        }
+        meta.draw(strip).unwrap();
+        y += chrome.line_height + HOME_CARD_TEXT_GAP;
+
+        let Some(pct) = rec.progress_pct else {
+            return;
+        };
+        let bar_w = w.saturating_sub(HOME_PROGRESS_LABEL_W);
+        let bar = Region::new(x, y, bar_w, HOME_PROGRESS_H);
+        bar.to_rect()
+            .into_styled(PrimitiveStyle::with_stroke(stroke, 2))
+            .draw(strip)
+            .unwrap();
+        let fill_w = (u32::from(bar_w) * u32::from(pct.min(100)) / 100) as u16;
+        if fill_w > 0 {
+            Region::new(x, y, fill_w, HOME_PROGRESS_H)
+                .to_rect()
+                .into_styled(PrimitiveStyle::with_fill(stroke))
+                .draw(strip)
+                .unwrap();
+        }
+        let mut pct_label = BitmapDynLabel::<8>::new(
+            Region::new(
+                x + bar_w,
+                y + HOME_PROGRESS_H / 2 - chrome.line_height / 2,
+                HOME_PROGRESS_LABEL_W,
+                chrome.line_height,
+            ),
+            chrome,
+        )
+        .alignment(Alignment::CenterRight)
+        .inverted(selected);
+        let _ = write!(pct_label, "{}%", pct.min(100));
+        pct_label.draw(strip).unwrap();
     }
 
     fn draw_home_card(&self, strip: &mut StripBuffer, idx: usize) {
@@ -4067,9 +4417,20 @@ impl HomeApp {
         let meta_font = self.card_meta_font();
         let text_x = region.x + HOME_CARD_PAD_X;
         let text_w = region.w.saturating_sub(HOME_CARD_PAD_X * 2);
-        let title_y = region.y + HOME_CARD_PAD_Y;
+        // Name and description sit at the bottom of the tile.
+        let block_h = title_font.line_height + HOME_CARD_TEXT_GAP + meta_font.line_height;
+        let title_y = (region.y + region.h)
+            .saturating_sub(HOME_CARD_PAD_Y + block_h)
+            .max(region.y + HOME_CARD_PAD_Y);
         let subtitle_y = title_y + title_font.line_height + HOME_CARD_TEXT_GAP;
-        let detail_y = subtitle_y + meta_font.line_height + HOME_CARD_TEXT_GAP;
+
+        Self::draw_tile_icon(
+            strip,
+            idx.saturating_sub(1),
+            text_x,
+            region.y + HOME_CARD_PAD_Y + 2,
+            stroke,
+        );
 
         BitmapLabel::new(
             Region::new(text_x, title_y, text_w, title_font.line_height),
@@ -4078,6 +4439,7 @@ impl HomeApp {
         )
         .alignment(Alignment::CenterLeft)
         .inverted(selected)
+        .semibold()
         .draw(strip)
         .unwrap();
 
@@ -4090,54 +4452,169 @@ impl HomeApp {
         .inverted(selected)
         .draw(strip)
         .unwrap();
+    }
 
-        let detail = self.card_detail(idx);
-        if !detail.is_empty() {
-            let detail_region = Region::new(text_x, detail_y, text_w, meta_font.line_height);
-            BitmapLabel::new(detail_region, detail.as_str(), meta_font)
-                .alignment(Alignment::CenterLeft)
-                .inverted(selected)
+    fn draw_also_reading(&self, strip: &mut StripBuffer) {
+        let region = home_also_region_from(self.item_regions[0]);
+        region
+            .to_rect()
+            .into_styled(PrimitiveStyle::with_fill(BinaryColor::Off))
+            .draw(strip)
+            .unwrap();
+        region
+            .to_rect()
+            .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 2))
+            .draw(strip)
+            .unwrap();
+        let chrome = self.card_meta_font();
+        let title_font = fonts::ui_section_font_fixed();
+        let label_w: u16 = 132;
+        let kind_w: u16 = 56;
+        let x = region.x + HOME_CARD_PAD_X;
+        BitmapLabel::new(
+            Region::new(x, region.y, label_w, region.h),
+            "ALSO READING",
+            chrome,
+        )
+        .alignment(Alignment::CenterLeft)
+        .semibold()
+        .draw(strip)
+        .unwrap();
+        let (title, kind) = match &self.also_reading {
+            Some((t, k)) => (t.as_str(), *k),
+            None => ("Nothing else open yet", ""),
+        };
+        let title_x = x + label_w;
+        let title_w = region
+            .w
+            .saturating_sub(HOME_CARD_PAD_X * 2 + label_w + kind_w);
+        BitmapLabel::new(
+            Region::new(title_x, region.y, title_w, region.h),
+            title,
+            if self.also_reading.is_some() {
+                title_font
+            } else {
+                chrome
+            },
+        )
+        .alignment(Alignment::CenterLeft)
+        .draw(strip)
+        .unwrap();
+        if !kind.is_empty() {
+            BitmapLabel::new(
+                Region::new(title_x + title_w, region.y, kind_w, region.h),
+                kind,
+                chrome,
+            )
+            .alignment(Alignment::CenterRight)
+            .draw(strip)
+            .unwrap();
+        }
+    }
+
+    // Small line icons for the Home tiles, drawn with primitives so they
+    // stay sharp on the 1-bit panel: book, download, calendar, wrench,
+    // puzzle piece, gear.
+    fn draw_tile_icon(strip: &mut StripBuffer, category: usize, x: u16, y: u16, c: BinaryColor) {
+        use embedded_graphics::primitives::{Circle, Line, Rectangle};
+        let s = HOME_ICON as i32;
+        let (x, y) = (x as i32, y as i32);
+        let thin = PrimitiveStyle::with_stroke(c, 2);
+        let line = |strip: &mut StripBuffer, x0: i32, y0: i32, x1: i32, y1: i32| {
+            Line::new(Point::new(x + x0, y + y0), Point::new(x + x1, y + y1))
+                .into_styled(thin)
                 .draw(strip)
                 .unwrap();
+        };
+        let rect = |strip: &mut StripBuffer, x0: i32, y0: i32, w: u32, h: u32| {
+            Rectangle::new(Point::new(x + x0, y + y0), Size::new(w, h))
+                .into_styled(thin)
+                .draw(strip)
+                .unwrap();
+        };
+        match category {
+            0 => {
+                // open book
+                rect(strip, 1, 3, (s / 2 - 1) as u32, (s - 6) as u32);
+                rect(strip, s / 2, 3, (s / 2 - 1) as u32, (s - 6) as u32);
+            }
+            1 => {
+                // download arrow into a tray
+                line(strip, s / 2, 1, s / 2, s - 7);
+                line(strip, s / 2 - 6, s - 13, s / 2, s - 7);
+                line(strip, s / 2 + 6, s - 13, s / 2, s - 7);
+                line(strip, 2, s - 2, s - 2, s - 2);
+            }
+            2 => {
+                // calendar
+                rect(strip, 1, 4, (s - 2) as u32, (s - 5) as u32);
+                line(strip, 1, 9, s - 2, 9);
+                line(strip, 6, 1, 6, 6);
+                line(strip, s - 7, 1, s - 7, 6);
+            }
+            3 => {
+                // wrench
+                Circle::new(Point::new(x + s - 11, y + 1), 10)
+                    .into_styled(thin)
+                    .draw(strip)
+                    .unwrap();
+                line(strip, 2, s - 2, s - 9, 9);
+            }
+            4 => {
+                // puzzle: framed square with a knob
+                rect(strip, 1, 6, (s - 7) as u32, (s - 7) as u32);
+                Circle::new(Point::new(x + s - 9, y + s / 2 - 2), 8)
+                    .into_styled(thin)
+                    .draw(strip)
+                    .unwrap();
+            }
+            _ => {
+                // gear: ring with spokes
+                Circle::new(Point::new(x + 4, y + 4), (s - 8) as u32)
+                    .into_styled(thin)
+                    .draw(strip)
+                    .unwrap();
+                line(strip, s / 2, 0, s / 2, 4);
+                line(strip, s / 2, s - 4, s / 2, s);
+                line(strip, 0, s / 2, 4, s / 2);
+                line(strip, s - 4, s / 2, s, s / 2);
+            }
         }
     }
 
     fn card_title(&self, idx: usize) -> &'static str {
-        Self::category_title(idx)
+        Self::category_title(idx.saturating_sub(1))
     }
 
     fn card_subtitle(&self, idx: usize) -> &'static str {
-        Self::category_detail(idx)
-    }
-
-    fn card_detail(&self, _idx: usize) -> String {
-        String::new()
+        Self::category_detail(idx.saturating_sub(1))
     }
 
     const fn category_count() -> usize {
         6
     }
 
+    // Home destinations, in tile order.
     const fn category_title(idx: usize) -> &'static str {
         match idx {
-            0 => "Network",
-            1 => "Productivity",
-            2 => "Games",
-            3 => "Reader",
-            4 => "System",
-            5 => "Tools",
+            0 => "Library",
+            1 => "Get books",
+            2 => "Productivity",
+            3 => "Tools",
+            4 => "Games",
+            5 => "Settings",
             _ => "",
         }
     }
 
     const fn category_detail(idx: usize) -> &'static str {
         match idx {
-            0 => "Connect & diagnose",
-            1 => "Calendar, study & events",
-            2 => "Puzzles & board games",
-            3 => "Books & bookmarks",
-            4 => "Device & settings",
-            5 => "Apps & helpers",
+            0 => "Books, files, bookmarks",
+            1 => "Catalogs and transfer",
+            2 => "Calendar, Panchang, Mantra",
+            3 => "Dictionary, converter, Gita",
+            4 => "Puzzles and board games",
+            5 => "Wi-Fi, time, device",
             _ => "",
         }
     }
@@ -4145,74 +4622,78 @@ impl HomeApp {
     const fn category_item_count(category: usize) -> usize {
         match category {
             0 => 3,
-            1 => 2,
-            2 => 7,
+            1 => 5,
+            2 => 4,
             3 => 3,
-            4 => 4,
-            5 => TOOLS_CATEGORY_ITEM_COUNT,
-
+            4 => 7,
+            5 => 6,
             _ => 0,
         }
     }
 
     const fn category_item_title(category: usize, idx: usize) -> &'static str {
         match (category, idx) {
-            (0, 0) => "Wi-Fi Networks",
-            (0, 1) => "Wi-Fi Transfer",
-            (0, 2) => "Network Status",
-            (1, 0) => "Calendar",
-            (1, 1) => "Flashcards",
-            (2, 0) => "Sudoku",
-            (2, 1) => "Minesweeper",
-            (2, 2) => "FreeCell",
-            (2, 3) => "Memory Cards",
-            (2, 4) => "Solitaire",
-            (2, 5) => "Ludo",
-            (2, 6) => "Snakes and Ladder",
-            (3, 0) => "Continue Reading",
-            (3, 1) => "Library",
-            (3, 2) => "Bookmarks",
-            (4, 0) => "Settings",
-            (4, 1) => "Date & Time",
-            (4, 2) => "Sleep Image",
-            (4, 3) => "Device Info",
-            (5, 0) => "File Browser",
-            (5, 1) => "Daily Mantra",
-            (5, 2) => "Panchang",
-            (5, 3) => "Dictionary",
-            (5, 4) => "Unit Converter",
-            (5, 5) => "Daily Gita Quote",
+            (0, 0) => "Continue reading",
+            (0, 1) => "Books and files",
+            (0, 2) => "Bookmarks",
+            (1, 0) => "BookOrbit",
+            (1, 1) => "Project Gutenberg",
+            (1, 2) => "Standard Ebooks",
+            (1, 3) => "ManyBooks",
+            (1, 4) => "Wi-Fi Transfer",
+            (2, 0) => "Calendar",
+            (2, 1) => "Panchang",
+            (2, 2) => "Daily Mantra",
+            (2, 3) => "Flashcards",
+            (3, 0) => "Dictionary",
+            (3, 1) => "Unit Converter",
+            (3, 2) => "Daily Gita Quote",
+            (4, 0) => "Sudoku",
+            (4, 1) => "Minesweeper",
+            (4, 2) => "FreeCell",
+            (4, 3) => "Memory Cards",
+            (4, 4) => "Solitaire",
+            (4, 5) => "Ludo",
+            (4, 6) => "Snakes and Ladders",
+            (5, 0) => "Preferences",
+            (5, 1) => "Wi-Fi networks",
+            (5, 2) => "Date and time",
+            (5, 3) => "Network status",
+            (5, 4) => "Sleep images",
+            (5, 5) => "Device info",
             _ => "",
         }
     }
 
     const fn category_item_detail(category: usize, idx: usize) -> &'static str {
         match (category, idx) {
-            (0, 0) => "Scan SSID + password",
-            (0, 1) => "Transfer + time sync",
-            (0, 2) => "Wi-Fi, SD and runtime",
-            (1, 0) => "Month grid + SD events",
-            (1, 1) => "SD topics + cards",
-            (2, 0) => "Grid puzzle",
-            (2, 1) => "Mine puzzle",
-            (2, 2) => "Card puzzle",
-            (2, 3) => "Memory puzzle",
-            (2, 4) => "Card solitaire",
-            (2, 5) => "Board race",
-            (2, 6) => "Board ladder",
-            (3, 0) => "Resume last book",
-            (3, 1) => "Open file library",
-            (3, 2) => "Open bookmark list",
-            (4, 0) => "Preferences",
-            (4, 1) => "Clock and sync",
-            (4, 2) => "Sleep image options",
-            (4, 3) => "Device and runtime",
-            (5, 0) => "Open file library",
-            (5, 1) => "Daily SD Lua mantra",
-            (5, 2) => "Cached Hindu calendar",
-            (5, 3) => "Offline word lookup",
-            (5, 4) => "Offline units helper",
-            (5, 5) => "Daily Gita quote",
+            (0, 0) => "Pick up where you left off",
+            (0, 1) => "Everything on the SD card",
+            (0, 2) => "Places you saved in books",
+            (1, 0) => "Home library, syncs reading progress",
+            (1, 1) => "Public-domain classics",
+            (1, 2) => "Carefully typeset public-domain books",
+            (1, 3) => "Free classics and indie titles",
+            (1, 4) => "Send files from a browser on your computer",
+            (2, 0) => "Month view and SD events",
+            (2, 1) => "Tithi, paksha and the day's mantra",
+            (2, 2) => "A mantra for each weekday",
+            (2, 3) => "Study cards from the SD card",
+            (3, 0) => "Look up words offline",
+            (3, 1) => "Convert units offline",
+            (4, 0) => "Number grid puzzle",
+            (4, 1) => "Find the hidden mines",
+            (4, 2) => "Card puzzle",
+            (4, 3) => "Match the pairs",
+            (4, 4) => "Classic card game",
+            (4, 5) => "Board race",
+            (4, 6) => "Board race with ladders",
+            (5, 0) => "Reading, display, buttons",
+            (5, 1) => "Scan and join a network",
+            (5, 2) => "Clock and time sync",
+            (5, 3) => "Wi-Fi, SD card and memory",
+            (5, 4) => "Pictures shown while asleep",
+            (5, 5) => "Model, firmware, storage",
             _ => "",
         }
     }
@@ -4222,7 +4703,27 @@ impl HomeApp {
     }
 
     fn app_row_region(&self, idx: usize) -> Region {
-        crossink_internal::list_row_region_from(crossink_internal::LIST_TOP_NO_TABS, idx)
+        let sections = Self::sections_before(self.active_category, idx) as u16;
+        crossink_internal::two_line_row_region(
+            crossink_internal::LIST_TOP_NO_TABS + sections * GET_BOOKS_SECTION_H,
+            idx,
+        )
+    }
+
+    /// Section heading shown above an item, if any (Get books design).
+    fn section_heading(category: usize, idx: usize) -> Option<&'static str> {
+        match (category, idx) {
+            (1, 0) => Some("AT HOME"),
+            (1, 1) => Some("FREE CATALOGS"),
+            (1, 4) => Some("FROM A COMPUTER"),
+            _ => None,
+        }
+    }
+
+    fn sections_before(category: usize, idx: usize) -> usize {
+        (0..=idx)
+            .filter(|i| Self::section_heading(category, *i).is_some())
+            .count()
     }
 
     fn merged_redraw_region(first: Region, second: Region) -> Region {
@@ -4264,8 +4765,8 @@ impl HomeApp {
     }
 
     fn draw_category_card(&self, strip: &mut StripBuffer, idx: usize) {
-        let region = self.item_regions[idx];
-        let selected = idx == self.selected.min(Self::category_count().saturating_sub(1));
+        let region = self.item_regions[idx + 1];
+        let selected = idx + 1 == self.selected;
 
         let fill = if selected {
             BinaryColor::On
@@ -4324,12 +4825,68 @@ impl HomeApp {
             fonts::chrome_font(),
         )
         .alignment(Alignment::CenterRight);
-        let _ = time_status::battery_label(self.home_battery_mv, &mut status);
+        if self.active_category == 1 {
+            // Wi-Fi only runs inside Transfer and the catalogs.
+            let _ = write!(status, "Wi-Fi off");
+        } else {
+            let _ = time_status::battery_label(self.home_battery_mv, &mut status);
+        }
         self.draw_screen_header(strip, Self::category_title(self.active_category), "");
         status.draw(strip).unwrap();
 
+        let chrome = fonts::chrome_font();
         for idx in 0..count {
+            if let Some(heading) = Self::section_heading(self.active_category, idx) {
+                let row = self.app_row_region(idx);
+                BitmapLabel::new(
+                    Region::new(
+                        row.x,
+                        row.y.saturating_sub(GET_BOOKS_SECTION_H),
+                        row.w,
+                        GET_BOOKS_SECTION_H,
+                    ),
+                    heading,
+                    chrome,
+                )
+                .alignment(Alignment::BottomLeft)
+                .semibold()
+                .draw(strip)
+                .unwrap();
+            }
             self.draw_category_item_row(strip, idx);
+        }
+
+        if self.active_category == 1 && count > 0 {
+            let last = self.app_row_region(count - 1);
+            let note = Region::new(
+                last.x,
+                last.y + last.h + 16,
+                last.w,
+                chrome.line_height * 3 + 20,
+            );
+            note.to_rect()
+                .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 2))
+                .draw(strip)
+                .unwrap();
+            let lines = [
+                "Wi-Fi is on only while you use these.",
+                "Books you get appear in Library under",
+                "their real titles.",
+            ];
+            for (i, line) in lines.iter().enumerate() {
+                let r = Region::new(
+                    note.x + 12,
+                    note.y + 10 + i as u16 * chrome.line_height,
+                    note.w.saturating_sub(24),
+                    chrome.line_height,
+                );
+                let label = BitmapLabel::new(r, line, chrome).alignment(Alignment::CenterLeft);
+                if i == 0 {
+                    label.semibold().draw(strip).unwrap();
+                } else {
+                    label.draw(strip).unwrap();
+                }
+            }
         }
     }
 
@@ -4339,7 +4896,7 @@ impl HomeApp {
                 .selected
                 .min(Self::category_item_count(self.active_category).saturating_sub(1));
         let row = self.app_row_region(idx);
-        crossink_internal::draw_list_item(
+        crossink_internal::draw_two_line_item(
             strip,
             row,
             Self::category_item_title(self.active_category, idx),
@@ -4355,156 +4912,48 @@ impl HomeApp {
             self.time_cache.freshness(self.time_uptime_secs).as_str()
         };
         self.draw_screen_header(strip, "Panchang", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = CONTENT_TOP + 52;
-        let bottom_y = SCREEN_H.saturating_sub(BUTTON_BAR_H + 14);
+        let mut y = crossink_internal::BODY_TOP;
+        let bottom = crossink_internal::BODY_BOTTOM;
 
         if !self.time_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading cached Date & Time...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(strip, y, "Reading the saved date", "One moment.");
             return;
         }
 
         let Some(panchang) = self.time_cache.display_panchang_lite(self.time_uptime_secs) else {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Sync Date & Time first",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + PANCHANG_LINE_GAP;
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                "Panchang works offline after one successful sync",
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(
+                strip,
+                y,
+                "Set the date first",
+                "Sync Date & Time once; Panchang then works offline.",
+            );
             return;
         };
 
-        self.draw_panchang_line(strip, y, "Weekday", panchang.weekday, meta_font);
-        y += meta_font.line_height + PANCHANG_LINE_GAP;
-        self.draw_panchang_line(strip, y, "Tithi", panchang.tithi, meta_font);
-        y += meta_font.line_height + PANCHANG_LINE_GAP;
-        self.draw_panchang_line(strip, y, "Paksha", panchang.paksha, meta_font);
-        y += meta_font.line_height + PANCHANG_LINE_GAP;
-        self.draw_panchang_line(strip, y, "Month", panchang.month, meta_font);
-        y += meta_font.line_height + PANCHANG_MANTRA_BLOCK_GAP;
+        y = crossink_internal::draw_section_label(strip, y, "TODAY");
+        y = crossink_internal::draw_info_row(strip, y, "Weekday", panchang.weekday);
+        y = crossink_internal::draw_info_row(strip, y, "Tithi", panchang.tithi);
+        y = crossink_internal::draw_info_row(strip, y, "Paksha", panchang.paksha);
+        y = crossink_internal::draw_info_row(strip, y, "Month", panchang.month);
+        y += crossink_internal::BLOCK_GAP;
 
-        if y + title_font.line_height + meta_font.line_height <= bottom_y {
-            y = self.draw_panchang_mantra_block(
+        let mantra = self.panchang_mantra_status();
+        if !mantra.is_empty() && y + 3 * fonts::chrome_font().line_height < bottom {
+            y = crossink_internal::draw_section_label(strip, y, "DAY MANTRA");
+            y = crossink_internal::draw_wrapped(
                 strip,
-                y,
-                self.panchang_mantra_status(),
-                title_font,
-                meta_font,
+                y + 4,
+                bottom,
+                mantra,
+                fonts::ui_list_font_fixed(),
+                crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight::SemiBold,
             );
-            y += PANCHANG_MANTRA_BLOCK_GAP;
+            y += crossink_internal::BLOCK_GAP;
         }
 
-        if y + meta_font.line_height <= bottom_y && !panchang.note.is_empty() {
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                panchang.note,
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+        if !panchang.note.is_empty() && y + 2 * fonts::chrome_font().line_height + 20 < bottom {
+            crossink_internal::draw_note_box(strip, y, &["Note", panchang.note]);
         }
-    }
-
-    fn draw_panchang_mantra_block(
-        &self,
-        strip: &mut StripBuffer,
-        mut y: u16,
-        mantra: &str,
-        mantra_font: &'static BitmapFont,
-        label_font: &'static BitmapFont,
-    ) -> u16 {
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, label_font.line_height),
-            "Day Mantra",
-            label_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-
-        y += label_font.line_height + 6;
-
-        let mut current =
-            BitmapDynLabel::<112>::new(Region::new(x, y, w, mantra_font.line_height), mantra_font)
-                .alignment(Alignment::CenterLeft);
-
-        let mut current_len = 0usize;
-        let mut has_words = false;
-
-        for word in mantra.split_whitespace() {
-            let extra = if current_len == 0 { 0 } else { 1 };
-
-            if current_len > 0 && current_len + word.len() + extra > 48 {
-                current.draw(strip).unwrap();
-                y += mantra_font.line_height + 4;
-
-                current = BitmapDynLabel::<112>::new(
-                    Region::new(x, y, w, mantra_font.line_height),
-                    mantra_font,
-                )
-                .alignment(Alignment::CenterLeft);
-
-                current_len = 0;
-            }
-
-            if current_len > 0 {
-                let _ = write!(current, " ");
-                current_len += 1;
-            }
-
-            let _ = write!(current, "{}", word);
-            current_len += word.len();
-            has_words = true;
-        }
-
-        if has_words && current_len > 0 {
-            current.draw(strip).unwrap();
-            y += mantra_font.line_height;
-        }
-
-        y
-    }
-
-    fn draw_panchang_line(
-        &self,
-        strip: &mut StripBuffer,
-        y: u16,
-        label: &str,
-        value: &str,
-        font: &'static BitmapFont,
-    ) {
-        let x = LARGE_MARGIN;
-        let mut line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, PANCHANG_VALUE_W, font.line_height), font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(line, "{}: {}", label, value);
-        line.draw(strip).unwrap();
     }
 
     fn draw_calendar(&self, strip: &mut StripBuffer) {
@@ -4514,50 +4963,48 @@ impl HomeApp {
             self.time_cache.freshness(self.time_uptime_secs).as_str()
         };
         self.draw_screen_header(strip, "Calendar", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + CALENDAR_GRID_TOP_GAP;
+        let y = crossink_internal::BODY_TOP;
 
         if !self.time_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading cached Date & Time...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(strip, y, "Reading the saved date", "One moment.");
             return;
         }
-
         let Some(today) = self.time_cache.display_date(self.time_uptime_secs) else {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Sync Date & Time first",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                "Calendar works offline after one successful sync",
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(
+                strip,
+                y,
+                "Set the date first",
+                "Sync Date & Time once; Calendar then works offline.",
+            );
             return;
         };
+
+        let y = self.draw_month_grid(strip, y, today, 52);
+        if self.calendar_month_offset != 0 {
+            crossink_internal::draw_note_box(strip, y + 8, &["Select returns to this month"]);
+        }
+    }
+
+    /// Month grid from the design: month title, weekday initials over a heavy
+    /// rule, borderless day cells, today filled dark. Returns the next y.
+    fn draw_month_grid(
+        &self,
+        strip: &mut StripBuffer,
+        mut y: u16,
+        today: time_status::CalendarDate,
+        cell_h: u16,
+    ) -> u16 {
+        let title_font = fonts::ui_list_section_font_fixed();
+        let day_font = fonts::ui_body_font_fixed();
+        let meta_font = fonts::chrome_font();
+        let x = crossink_internal::BODY_X;
+        let w = crossink_internal::BODY_W;
 
         let (year, month) = Self::calendar_month_from_offset(today, self.calendar_month_offset);
         let mut month_title =
             BitmapDynLabel::<40>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::Center);
+                .alignment(Alignment::CenterLeft)
+                .semibold();
         let _ = write!(
             month_title,
             "{} {}",
@@ -4567,95 +5014,61 @@ impl HomeApp {
         month_title.draw(strip).unwrap();
         y += title_font.line_height + 10;
 
-        let cell_w = (w.saturating_sub(CALENDAR_CELL_GAP * (CALENDAR_COLS as u16 - 1)))
-            / CALENDAR_COLS as u16;
-        let weekday_h = meta_font.line_height + 4;
-
+        let cell_w = w / CALENDAR_COLS as u16;
         for (idx, label) in CALENDAR_WEEKDAY_LABELS.iter().enumerate() {
-            let cell_x = x + (idx as u16).saturating_mul(cell_w + CALENDAR_CELL_GAP);
+            let cell_x = x + (idx as u16) * cell_w;
             BitmapLabel::new(
                 Region::new(cell_x, y, cell_w, meta_font.line_height),
                 label,
                 meta_font,
             )
             .alignment(Alignment::Center)
+            .semibold()
             .draw(strip)
             .unwrap();
         }
-        y += weekday_h;
+        y += meta_font.line_height + 4;
+        Region::new(x, y, w, 2)
+            .to_rect()
+            .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+            .draw(strip)
+            .unwrap();
+        y += 8;
 
         let first_weekday = time_status::calendar_weekday_for_date(year, month, 1);
         let days_in_month = time_status::calendar_days_in_month(year, month);
-        let cell_h = 36;
-
         for row in 0..CALENDAR_ROWS {
             for col in 0..CALENDAR_COLS {
-                let cell_x = x + (col as u16).saturating_mul(cell_w + CALENDAR_CELL_GAP);
-                let cell_y = y + (row as u16).saturating_mul(cell_h + CALENDAR_CELL_GAP);
-                let region = Region::new(cell_x, cell_y, cell_w, cell_h);
                 let day = (row * CALENDAR_COLS + col) as i16 + 1 - i16::from(first_weekday);
-
                 if day < 1 || day > i16::from(days_in_month) {
                     continue;
                 }
-
                 let day = day as u8;
+                let region = Region::new(
+                    x + (col as u16) * cell_w + 3,
+                    y + (row as u16) * cell_h + 2,
+                    cell_w.saturating_sub(6),
+                    cell_h.saturating_sub(4),
+                );
                 let is_today = year == today.year && month == today.month && day == today.day;
-                self.draw_calendar_day(strip, region, day, is_today, meta_font);
+                if is_today {
+                    region
+                        .to_rect()
+                        .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+                        .draw(strip)
+                        .unwrap();
+                }
+                let mut label = BitmapDynLabel::<4>::new(region, day_font)
+                    .alignment(Alignment::Center)
+                    .inverted(is_today);
+                if is_today {
+                    label = label.semibold();
+                }
+                let _ = write!(label, "{}", day);
+                label.draw(strip).unwrap();
             }
         }
-
-        let footer_y = y + (CALENDAR_ROWS as u16).saturating_mul(cell_h + CALENDAR_CELL_GAP) + 8;
-        let footer = if self.calendar_month_offset == 0 {
-            "Prev/Next month"
-        } else {
-            "Select today / Prev / Next"
-        };
-        BitmapLabel::new(
-            Region::new(x, footer_y, w, meta_font.line_height),
-            footer,
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-    }
-
-    fn draw_calendar_day(
-        &self,
-        strip: &mut StripBuffer,
-        region: Region,
-        day: u8,
-        is_today: bool,
-        font: &'static BitmapFont,
-    ) {
-        let fill = if is_today {
-            BinaryColor::On
-        } else {
-            BinaryColor::Off
-        };
-
-        region
-            .to_rect()
-            .into_styled(PrimitiveStyle::with_fill(fill))
-            .draw(strip)
-            .unwrap();
-
-        region
-            .to_rect()
-            .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1))
-            .draw(strip)
-            .unwrap();
-
-        let mut label = BitmapDynLabel::<4>::new(
-            Region::new(region.x, region.y + 9, region.w, font.line_height),
-            font,
-        )
-        .alignment(Alignment::Center)
-        .inverted(is_today);
-
-        let _ = write!(label, "{}", day);
-        label.draw(strip).unwrap();
+        y + (CALENDAR_ROWS as u16) * cell_h
     }
 
     fn calendar_month_from_offset(today: time_status::CalendarDate, offset: i16) -> (i32, u8) {
@@ -4754,122 +5167,99 @@ impl HomeApp {
         line3: &str,
         footer: &str,
     ) {
+        use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight;
         self.draw_screen_header(strip, title, status);
+        let bottom = crossink_internal::BODY_BOTTOM;
+        let mut y = crossink_internal::BODY_TOP;
 
-        let heading_font = fonts::ui_list_section_font_fixed();
-        let text_font = fonts::ui_list_font_fixed();
-        let x = crossink_internal::CONTENT_X;
-        let w = crossink_internal::CONTENT_W;
-        let mut y = self.lua_app_content_top();
-        let bottom_y = self.lua_app_content_bottom();
-
-        self.draw_wrapped_lua_line(
-            strip,
-            subtitle,
-            heading_font,
-            x,
-            w,
-            &mut y,
-            bottom_y,
-            8,
-            true,
-        );
-
-        for line in [line1, line2, line3] {
-            self.draw_wrapped_lua_line(strip, line, text_font, x, w, &mut y, bottom_y, 7, false);
+        if !subtitle.trim().is_empty() {
+            y = crossink_internal::draw_wrapped(
+                strip,
+                y,
+                bottom,
+                subtitle,
+                fonts::ui_list_section_font_fixed(),
+                BitmapTextWeight::SemiBold,
+            );
+            y += 6;
         }
-
-        if !footer.starts_with("Loaded from") && !footer.starts_with("Source:") {
-            self.draw_wrapped_lua_line(strip, footer, text_font, x, w, &mut y, bottom_y, 7, false);
+        for line in [line1, line2, line3] {
+            if line.trim().is_empty() {
+                continue;
+            }
+            y = crossink_internal::draw_wrapped(
+                strip,
+                y,
+                bottom,
+                line,
+                fonts::ui_body_font_fixed(),
+                BitmapTextWeight::Regular,
+            );
+            y += 6;
+        }
+        if !footer.is_empty()
+            && !footer.starts_with("Loaded from")
+            && !footer.starts_with("Source:")
+        {
+            crossink_internal::draw_note_box(strip, y + 8, &[footer]);
         }
     }
 
     fn draw_daily_mantra(&self, strip: &mut StripBuffer) {
+        use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight;
         let status = if !self.time_status_loaded {
             "Loading"
         } else {
             self.time_cache.freshness(self.time_uptime_secs).as_str()
         };
         self.draw_screen_header(strip, "Daily Mantra", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = CONTENT_TOP + 52;
+        let bottom = crossink_internal::BODY_BOTTOM;
+        let mut y = crossink_internal::BODY_TOP;
 
         if !self.time_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading Date & Time...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(strip, y, "Reading the saved date", "One moment.");
             return;
         }
 
-        if let Some(weekday) = self.time_cache.display_weekday_index(self.time_uptime_secs) {
-            let idx = weekday as usize;
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                DAILY_MANTRA_TITLES[idx],
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                DAILY_MANTRA_DEDICATIONS[idx],
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                DAILY_MANTRA_ENGLISH[idx],
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            let mut date_line =
-                BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                    .alignment(Alignment::CenterLeft);
-            let _ = write!(date_line, "Date: ");
-            let _ = self
-                .time_cache
-                .write_date_value(self.time_uptime_secs, &mut date_line);
-            date_line.draw(strip).unwrap();
-        } else {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Date unavailable",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                "Sync Date & Time to select today's mantra",
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-        }
+        let Some(weekday) = self.time_cache.display_weekday_index(self.time_uptime_secs) else {
+            crossink_internal::draw_empty_state(
+                strip,
+                y,
+                "Set the date first",
+                "Sync Date & Time to pick today's mantra.",
+            );
+            return;
+        };
+        let idx = weekday as usize;
+        y = crossink_internal::draw_section_label(strip, y, "TODAY'S MANTRA");
+        y = crossink_internal::draw_wrapped(
+            strip,
+            y + 4,
+            bottom,
+            DAILY_MANTRA_TITLES[idx],
+            fonts::ui_list_section_font_fixed(),
+            BitmapTextWeight::SemiBold,
+        );
+        y = crossink_internal::draw_wrapped(
+            strip,
+            y + 4,
+            bottom,
+            DAILY_MANTRA_ENGLISH[idx],
+            fonts::ui_body_font_fixed(),
+            BitmapTextWeight::Regular,
+        );
+        y += crossink_internal::BLOCK_GAP;
+        y = crossink_internal::draw_info_row(
+            strip,
+            y,
+            "Dedicated to",
+            DAILY_MANTRA_DEDICATIONS[idx],
+        );
+        let mut date = String::new();
+        let _ = self
+            .time_cache
+            .write_date_value(self.time_uptime_secs, &mut date);
+        crossink_internal::draw_info_row(strip, y, "Date", date.as_str());
     }
 
     fn draw_lua_daily_mantra(&self, strip: &mut StripBuffer) {
@@ -4905,157 +5295,52 @@ impl HomeApp {
     }
 
     fn draw_lua_calendar(&self, strip: &mut StripBuffer) {
+        use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight;
         let status = if !self.time_status_loaded {
             "Loading"
         } else {
             self.time_cache.freshness(self.time_uptime_secs).as_str()
         };
         self.draw_screen_header(strip, "Calendar", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = CONTENT_TOP + 44;
-        let bottom_y = SCREEN_H.saturating_sub(BUTTON_BAR_H + 14);
+        let bottom = crossink_internal::BODY_BOTTOM;
+        let y = crossink_internal::BODY_TOP;
 
         if !self.time_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading cached Date & Time...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(strip, y, "Reading the saved date", "One moment.");
             return;
         }
-
         let Some(today) = self.time_cache.display_date(self.time_uptime_secs) else {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Sync Date & Time first",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                "Calendar works offline after one successful sync",
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(
+                strip,
+                y,
+                "Set the date first",
+                "Sync Date & Time once; Calendar then works offline.",
+            );
             return;
         };
 
-        let (year, month) = Self::calendar_month_from_offset(today, self.calendar_month_offset);
-        let mut month_title =
-            BitmapDynLabel::<40>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::Center);
-        let _ = write!(
-            month_title,
-            "{} {}",
-            time_status::calendar_month_name(month),
-            year
-        );
-        month_title.draw(strip).unwrap();
-        y += title_font.line_height + 7;
-
-        let cell_w = (w.saturating_sub(CALENDAR_CELL_GAP * (CALENDAR_COLS as u16 - 1)))
-            / CALENDAR_COLS as u16;
-        let weekday_h = meta_font.line_height + 2;
-
-        for (idx, label) in CALENDAR_WEEKDAY_LABELS.iter().enumerate() {
-            let cell_x = x + (idx as u16).saturating_mul(cell_w + CALENDAR_CELL_GAP);
-            BitmapLabel::new(
-                Region::new(cell_x, y, cell_w, meta_font.line_height),
-                label,
-                meta_font,
-            )
-            .alignment(Alignment::Center)
-            .draw(strip)
-            .unwrap();
-        }
-        y += weekday_h;
-
-        let first_weekday = time_status::calendar_weekday_for_date(year, month, 1);
-        let days_in_month = time_status::calendar_days_in_month(year, month);
-        let cell_h = 24u16;
-
-        for row in 0..CALENDAR_ROWS {
-            for col in 0..CALENDAR_COLS {
-                let cell_x = x + (col as u16).saturating_mul(cell_w + CALENDAR_CELL_GAP);
-                let cell_y = y + (row as u16).saturating_mul(cell_h + CALENDAR_CELL_GAP);
-                let region = Region::new(cell_x, cell_y, cell_w, cell_h);
-                let day = (row * CALENDAR_COLS + col) as i16 + 1 - i16::from(first_weekday);
-
-                if day < 1 || day > i16::from(days_in_month) {
-                    continue;
-                }
-
-                let day = day as u8;
-                let is_today = year == today.year && month == today.month && day == today.day;
-                let fill = if is_today {
-                    BinaryColor::On
-                } else {
-                    BinaryColor::Off
-                };
-                region
-                    .to_rect()
-                    .into_styled(PrimitiveStyle::with_fill(fill))
-                    .draw(strip)
-                    .unwrap();
-                region
-                    .to_rect()
-                    .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1))
-                    .draw(strip)
-                    .unwrap();
-
-                let mut label = BitmapDynLabel::<4>::new(
-                    Region::new(region.x, region.y + 4, region.w, meta_font.line_height),
-                    meta_font,
-                )
-                .alignment(Alignment::Center)
-                .inverted(is_today);
-                let _ = write!(label, "{}", day);
-                label.draw(strip).unwrap();
-            }
-        }
-
-        y += (CALENDAR_ROWS as u16).saturating_mul(cell_h + CALENDAR_CELL_GAP) + 8;
-
-        if y + title_font.line_height <= bottom_y {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Events",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + 6;
-        }
-
-        for line in [
+        let mut y = self.draw_month_grid(strip, y, today, 40) + crossink_internal::BLOCK_GAP;
+        let events: Vec<&str> = [
             self.lua_calendar_screen.line1(),
             self.lua_calendar_screen.line2(),
             self.lua_calendar_screen.line3(),
-        ] {
-            if line.is_empty()
-                || line.starts_with("Back exits safely")
-                || y + meta_font.line_height > bottom_y
-            {
-                continue;
-            }
-            BitmapLabel::new(Region::new(x, y, w, meta_font.line_height), line, meta_font)
-                .alignment(Alignment::CenterLeft)
-                .draw(strip)
-                .unwrap();
-            y += meta_font.line_height + 6;
+        ]
+        .into_iter()
+        .filter(|l| !l.is_empty() && !l.starts_with("Back exits safely"))
+        .collect();
+        if events.is_empty() || y + 2 * fonts::chrome_font().line_height > bottom {
+            return;
+        }
+        y = crossink_internal::draw_section_label(strip, y, "EVENTS");
+        for line in events {
+            y = crossink_internal::draw_wrapped(
+                strip,
+                y + 2,
+                bottom,
+                line,
+                fonts::chrome_font(),
+                BitmapTextWeight::Regular,
+            );
         }
     }
 
@@ -5068,250 +5353,111 @@ impl HomeApp {
             "Setup"
         };
         self.draw_screen_header(strip, "Wi-Fi Networks", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 24;
+        let mut y = crossink_internal::BODY_TOP;
 
         if !self.network_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading _x4/SETTINGS.TXT...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(strip, y, "Reading saved networks", "One moment.");
             return;
         }
 
         if self.is_wifi_text_editing() {
-            let field_name = "Password";
-            let mut edit_title =
-                BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                    .alignment(Alignment::CenterLeft);
+            let mut field = String::new();
             let _ = write!(
-                edit_title,
-                "Edit {} · {} keyboard",
-                field_name,
+                field,
+                "PASSWORD · {} KEYBOARD",
                 text_keyboard::layout_name(self.wifi_keyboard_layout())
             );
-            edit_title.draw(strip).unwrap();
-            y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            let mut value_line =
-                BitmapDynLabel::<128>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                    .alignment(Alignment::CenterLeft);
+            y = crossink_internal::draw_section_label(strip, y, field.as_str());
+            let mut masked = String::new();
             if self.network_pass_len == 0 {
-                let _ = write!(value_line, "Password: not set");
+                masked.push_str("Not set");
             } else {
-                let shown = self.network_pass_len.min(28);
-                let _ = write!(value_line, "Password: ");
+                let shown = self.network_pass_len.min(24);
                 for _ in 0..shown {
-                    let _ = write!(value_line, "*");
+                    masked.push('*');
                 }
-                if self.network_pass_len > shown {
-                    let _ = write!(value_line, "...");
-                }
-                let _ = write!(value_line, " ({} chars)", self.network_pass_len);
+                let _ = write!(masked, "  ({} characters)", self.network_pass_len);
             }
-            value_line.draw(strip).unwrap();
-            y += meta_font.line_height + 8;
+            y = crossink_internal::draw_info_row(strip, y, "Password", masked.as_str());
+            y += 10;
 
             let keyboard_h = text_keyboard::TEXT_KEYBOARD_LARGE_HEIGHT;
             text_keyboard::draw(
                 strip,
-                Region::new(x, y, w, keyboard_h),
+                Region::new(
+                    crossink_internal::BODY_X,
+                    y,
+                    crossink_internal::BODY_W,
+                    keyboard_h,
+                ),
                 self.wifi_keyboard_layout(),
                 self.wifi_editor_char_idx,
-                title_font,
-                meta_font,
+                self.card_title_font(),
+                self.card_meta_font(),
             );
-            y += keyboard_h + NETWORK_STATUS_LINE_GAP;
-
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                "Vol up/down rows · Left/Right keys · OK select",
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                "Hold OK delete · done/back returns · Save persists",
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            let mut msg_line =
-                BitmapDynLabel::<96>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                    .alignment(Alignment::CenterLeft);
-            let _ = write!(msg_line, "{}", self.wifi_editor_message);
-            msg_line.draw(strip).unwrap();
+            y += keyboard_h + 12;
+            crossink_internal::draw_note_box(
+                strip,
+                y,
+                &[
+                    self.wifi_editor_message,
+                    "Volume keys change row, Left/Right move, OK types.",
+                    "Hold OK to delete. Back returns; Save keeps it.",
+                ],
+            );
             return;
         }
 
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
-            "Scan SSID, enter password, choose default, then Save.",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let profile_prefix = if self.wifi_editor_field == 0 {
-            ">"
-        } else {
-            " "
-        };
-        let default_mark = if self.network_profile_slot == self.network_default_slot {
-            "*"
-        } else {
-            " "
-        };
-        let mut profile_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            profile_line,
-            "{} Profile {} {}",
-            profile_prefix,
-            default_mark,
-            self.current_wifi_profile_name()
-        );
-        profile_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let scan_prefix = if self.wifi_editor_field == 1 {
-            ">"
-        } else {
-            " "
-        };
-        let mut scan_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(scan_line, "{} Scan SSIDs", scan_prefix);
-        scan_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let scanned = if self.network_scan_count > 0 {
-            Self::ellipsize_ascii(self.wifi_scan_selected_str(), 28)
+        let is_default = self.network_profile_slot == self.network_default_slot;
+        let field = self.wifi_editor_field;
+        let mut profile = String::from(self.current_wifi_profile_name());
+        if is_default {
+            profile.push_str(" (default)");
+        }
+        let mut network = if self.network_scan_count > 0 {
+            Self::ellipsize_ascii(self.wifi_scan_selected_str(), 22)
         } else if self.network_ssid_len > 0 {
-            Self::ellipsize_ascii(self.network_ssid_str(), 28)
+            Self::ellipsize_ascii(self.network_ssid_str(), 22)
         } else {
-            String::from("scan first")
+            String::from("Scan first")
         };
-        let ssid_prefix = if self.wifi_editor_field == 2 {
-            ">"
-        } else {
-            " "
-        };
-        let mut ssid_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
         if self.network_scan_count > 0 {
             let _ = write!(
-                ssid_line,
-                "{} SSID       {} ({}/{})",
-                ssid_prefix,
-                scanned.as_str(),
+                network,
+                " {}/{}",
                 self.network_scan_selected + 1,
                 self.network_scan_count
             );
-        } else {
-            let _ = write!(ssid_line, "{} SSID       {}", ssid_prefix, scanned.as_str());
         }
-        ssid_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let pass_prefix = if self.wifi_editor_field == 3 {
-            ">"
-        } else {
-            " "
-        };
-        let mut pass_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
+        let mut password = String::new();
         if self.network_pass_len == 0 {
-            let _ = write!(pass_line, "{} Password   not set", pass_prefix);
+            password.push_str("Not set");
         } else {
-            let _ = write!(
-                pass_line,
-                "{} Password   saved ({} chars)",
-                pass_prefix, self.network_pass_len
-            );
+            let _ = write!(password, "Saved ({})", self.network_pass_len);
         }
-        pass_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
 
-        let default_prefix = if self.wifi_editor_field == 4 {
-            ">"
-        } else {
-            " "
-        };
-        let mut default_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            default_line,
-            "{} Set as default   {}",
-            default_prefix,
-            if self.network_profile_slot == self.network_default_slot {
-                "yes"
-            } else {
-                "no"
-            }
+        y = crossink_internal::draw_action_row(strip, y, "Profile", profile.as_str(), field == 0);
+        y = crossink_internal::draw_action_row(strip, y, "Scan for networks", "", field == 1);
+        y = crossink_internal::draw_action_row(strip, y, "Network", network.as_str(), field == 2);
+        y = crossink_internal::draw_action_row(strip, y, "Password", password.as_str(), field == 3);
+        y = crossink_internal::draw_action_row(
+            strip,
+            y,
+            "Use as default",
+            if is_default { "Yes" } else { "No" },
+            field == 4,
         );
-        default_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let save_prefix = if self.wifi_editor_field == 5 {
-            ">"
-        } else {
-            " "
-        };
-        let mut save_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(save_line, "{} Save to SETTINGS.TXT", save_prefix);
-        save_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP + 4;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
-            "Select scans/applies/edits · Left/Right cycles SSIDs",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
-            "Larger keyboard is used for password entry",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut msg_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(msg_line, "{}", self.wifi_editor_message);
-        msg_line.draw(strip).unwrap();
+        y = crossink_internal::draw_action_row(strip, y, "Save", "", field == 5);
+        y += crossink_internal::BLOCK_GAP;
+        crossink_internal::draw_note_box(
+            strip,
+            y,
+            &[
+                self.wifi_editor_message,
+                "Scan, pick a network, enter its password, then Save.",
+                "Left/Right switch networks. Wi-Fi turns off when you leave.",
+            ],
+        );
     }
 
     fn draw_network_status(&self, strip: &mut StripBuffer) {
@@ -5321,130 +5467,82 @@ impl HomeApp {
             "Loading"
         };
         self.draw_screen_header(strip, "Network Status", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 28;
+        let mut y = crossink_internal::BODY_TOP;
 
         if !self.network_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading local network settings...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(
+                strip,
+                y,
+                "Reading network settings",
+                "One moment.",
+            );
             return;
         }
 
-        let mut wifi =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            wifi,
-            "Wi-Fi: {}",
-            if self.network_wifi_configured {
-                "Configured"
-            } else {
-                "Not configured"
-            }
-        );
-        wifi.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let ssid = if self.network_wifi_configured {
-            Self::ellipsize_ascii(self.network_ssid_str(), 28)
-        } else {
-            String::from("-")
-        };
-        let mut ssid_line =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            ssid_line,
-            "Default: {} · SSID: {}",
+        let mut default_net = String::from(
             self.network_wifi
                 .profile_name(self.network_default_slot as usize),
-            ssid.as_str()
         );
-        ssid_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut settings_line =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            settings_line,
-            "Settings: {}",
-            if self.network_settings_found {
-                "_x4/SETTINGS.TXT"
-            } else {
-                "not found"
-            }
-        );
-        settings_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
-            "Radio: idle until Wi-Fi Transfer",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
-            "IP: shown when transfer starts",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut time_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(time_line, "Time Sync: ");
+        if self.network_wifi_configured {
+            default_net.push_str(" · ");
+            default_net.push_str(Self::ellipsize_ascii(self.network_ssid_str(), 20).as_str());
+        }
+        let mut sync = String::new();
         let _ = self
             .time_cache
-            .write_sync_summary(self.time_uptime_secs, &mut time_line);
-        time_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
+            .write_sync_summary(self.time_uptime_secs, &mut sync);
+        let mut battery = String::new();
+        let _ = time_status::battery_label(self.network_battery_mv, &mut battery);
+        let _ = write!(battery, " ({} mV)", self.network_battery_mv);
+        let mut uptime = String::new();
+        let mins = self.network_uptime_secs / 60;
+        if mins >= 60 {
+            let _ = write!(uptime, "{} h {} min", mins / 60, mins % 60);
+        } else {
+            let _ = write!(uptime, "{} min", mins);
+        }
 
-        let mut sd_line =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            sd_line,
-            "SD Card: {}",
-            if self.network_sd_ok { "OK" } else { "Missing" }
+        y = crossink_internal::draw_section_label(strip, y, "WI-FI");
+        y = crossink_internal::draw_info_row(
+            strip,
+            y,
+            "Status",
+            if self.network_wifi_configured {
+                "Set up"
+            } else {
+                "Not set up"
+            },
         );
-        sd_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut power_line =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(power_line, "Battery: {} mV", self.network_battery_mv);
-        power_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut uptime_line =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            uptime_line,
-            "Uptime: {}s    Select refresh",
-            self.network_uptime_secs
+        y = crossink_internal::draw_info_row(strip, y, "Default", default_net.as_str());
+        y = crossink_internal::draw_info_row(strip, y, "Radio", "Off until needed");
+        y = crossink_internal::draw_info_row(strip, y, "IP address", "Shown in Transfer");
+        y += crossink_internal::BLOCK_GAP;
+        y = crossink_internal::draw_section_label(strip, y, "DEVICE");
+        y = crossink_internal::draw_info_row(strip, y, "Time sync", sync.as_str());
+        y = crossink_internal::draw_info_row(
+            strip,
+            y,
+            "SD card",
+            if self.network_sd_ok {
+                "OK"
+            } else {
+                "Not found"
+            },
         );
-        uptime_line.draw(strip).unwrap();
+        y = crossink_internal::draw_info_row(
+            strip,
+            y,
+            "Settings file",
+            if self.network_settings_found {
+                "Found"
+            } else {
+                "Not found"
+            },
+        );
+        y = crossink_internal::draw_info_row(strip, y, "Battery", battery.as_str());
+        y = crossink_internal::draw_info_row(strip, y, "Running for", uptime.as_str());
+        y += crossink_internal::BLOCK_GAP;
+        crossink_internal::draw_note_box(strip, y, &["Select refreshes this page"]);
     }
 
     fn draw_date_time(&self, strip: &mut StripBuffer) {
@@ -5454,108 +5552,86 @@ impl HomeApp {
             self.time_cache.freshness(self.time_uptime_secs).as_str()
         };
         self.draw_screen_header(strip, "Date & Time", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 28;
+        let mut y = crossink_internal::BODY_TOP;
 
         if !self.time_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading cached time...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(strip, y, "Reading the saved time", "One moment.");
             return;
         }
 
-        let mut time_line =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(time_line, "Time: ");
-        let _ = self
-            .time_cache
-            .write_time_value(self.time_uptime_secs, &mut time_line);
-        time_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut date_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(date_line, "Date: ");
-        let _ = self
-            .time_cache
-            .write_date_value(self.time_uptime_secs, &mut date_line);
-        date_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut tz_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(tz_line, "Timezone: {}", time_status::TIMEZONE_ID);
-        tz_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut sync_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(sync_line, "Sync: ");
-        let _ = self
-            .time_cache
-            .write_sync_summary(self.time_uptime_secs, &mut sync_line);
-        sync_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut clock_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = self
-            .time_cache
-            .write_clock_detail(self.time_uptime_secs, &mut clock_line);
-        clock_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut last_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(last_line, "Last sync: ");
-        let _ = self.time_cache.write_last_sync(&mut last_line);
-        last_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut result_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(result_line, "Last result: ");
-        if self.time_cache.last_sync_unix.is_none() && self.time_cache.last_sync_error.is_empty() {
-            let _ = write!(result_line, "Never");
-        } else if self.time_cache.last_sync_ok {
-            let _ = write!(result_line, "OK");
-        } else if self.time_cache.last_sync_error.is_empty() {
-            let _ = write!(result_line, "Failed");
-        } else {
-            let _ = write!(result_line, "{}", self.time_cache.last_sync_error.as_str());
-        }
-        result_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let prompt = match self.time_cache.freshness(self.time_uptime_secs) {
-            time_status::ClockFreshness::Live => "Select safely resyncs    Back returns",
-            time_status::ClockFreshness::Cached => "Cached; Select safely retries",
-            time_status::ClockFreshness::Unsynced => "Select syncs now    Back returns",
-        };
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
-            prompt,
-            meta_font,
+        // Large time with the date under it, as on the design's clock card.
+        let big = fonts::ui_heading_font_fixed();
+        let mut time_label = BitmapDynLabel::<32>::new(
+            Region::new(
+                crossink_internal::BODY_X + crossink_internal::ROW_TEXT_PAD_X,
+                y,
+                crossink_internal::BODY_W,
+                big.line_height,
+            ),
+            big,
         )
         .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        .semibold();
+        let _ = self
+            .time_cache
+            .write_time_value(self.time_uptime_secs, &mut time_label);
+        time_label.draw(strip).unwrap();
+        y += big.line_height + 2;
+        let body = fonts::ui_body_font_fixed();
+        let mut date_label = BitmapDynLabel::<64>::new(
+            Region::new(
+                crossink_internal::BODY_X + crossink_internal::ROW_TEXT_PAD_X,
+                y,
+                crossink_internal::BODY_W,
+                body.line_height,
+            ),
+            body,
+        )
+        .alignment(Alignment::CenterLeft);
+        let _ = self
+            .time_cache
+            .write_date_value(self.time_uptime_secs, &mut date_label);
+        date_label.draw(strip).unwrap();
+        y += body.line_height + crossink_internal::BLOCK_GAP;
+
+        let mut sync = String::new();
+        let _ = self
+            .time_cache
+            .write_sync_summary(self.time_uptime_secs, &mut sync);
+        let mut clock = String::new();
+        let _ = self
+            .time_cache
+            .write_clock_detail(self.time_uptime_secs, &mut clock);
+        let mut last = String::new();
+        let _ = self.time_cache.write_last_sync(&mut last);
+        let result = if self.time_cache.last_sync_unix.is_none()
+            && self.time_cache.last_sync_error.is_empty()
+        {
+            "Never"
+        } else if self.time_cache.last_sync_ok {
+            "OK"
+        } else if self.time_cache.last_sync_error.is_empty() {
+            "Failed"
+        } else {
+            self.time_cache.last_sync_error.as_str()
+        };
+
+        y = crossink_internal::draw_section_label(strip, y, "SYNC");
+        y = crossink_internal::draw_info_row(strip, y, "Time zone", time_status::TIMEZONE_ID);
+        y = crossink_internal::draw_info_row(strip, y, "Status", sync.as_str());
+        if !clock.is_empty() {
+            y = crossink_internal::draw_info_row(strip, y, "Clock", clock.as_str());
+        }
+        y = crossink_internal::draw_info_row(strip, y, "Last sync", last.as_str());
+        y = crossink_internal::draw_info_row(strip, y, "Last result", result);
+        y += crossink_internal::BLOCK_GAP;
+
+        let prompt = match self.time_cache.freshness(self.time_uptime_secs) {
+            time_status::ClockFreshness::Live => "Select syncs again. Wi-Fi is used briefly.",
+            time_status::ClockFreshness::Cached => "Saved time. Select syncs over Wi-Fi.",
+            time_status::ClockFreshness::Unsynced => "Select syncs now over Wi-Fi.",
+        };
+        crossink_internal::draw_note_box(strip, y, &[prompt]);
     }
 
     fn draw_lua_grid_cell(
@@ -5587,7 +5663,6 @@ impl HomeApp {
     fn draw_sudoku_game(&self, strip: &mut StripBuffer) {
         self.draw_screen_header(strip, "Sudoku", self.lua_game_screen.source.label());
         let cell_font = fonts::chrome_font();
-        let meta_font = self.card_meta_font();
         let cell_w: u16 = 46;
         let cell_h: u16 = 46;
         let grid_w = cell_w * 9;
@@ -5636,19 +5711,7 @@ impl HomeApp {
                 .unwrap();
         }
 
-        BitmapLabel::new(
-            Region::new(
-                LARGE_MARGIN,
-                SCREEN_H.saturating_sub(BUTTON_BAR_H + meta_font.line_height + 18),
-                FULL_CONTENT_W,
-                meta_font.line_height,
-            ),
-            "Arrows move. OK changes cell.",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        crossink_internal::draw_hint_line(strip, "Arrows move. OK changes cell.");
     }
 
     fn draw_mines_game(&self, strip: &mut StripBuffer) {
@@ -5659,7 +5722,6 @@ impl HomeApp {
         };
         self.draw_screen_header(strip, "Minesweeper", status);
         let cell_font = fonts::chrome_font();
-        let meta_font = self.card_meta_font();
         let cell_w: u16 = 50;
         let cell_h: u16 = 50;
         let grid_w = cell_w * 8;
@@ -5696,19 +5758,7 @@ impl HomeApp {
         } else {
             "Arrows move. OK reveals."
         };
-        BitmapLabel::new(
-            Region::new(
-                LARGE_MARGIN,
-                SCREEN_H.saturating_sub(BUTTON_BAR_H + meta_font.line_height + 18),
-                FULL_CONTENT_W,
-                meta_font.line_height,
-            ),
-            footer,
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        crossink_internal::draw_hint_line(strip, footer);
     }
 
     fn draw_memory_game(&self, strip: &mut StripBuffer) {
@@ -5759,19 +5809,7 @@ impl HomeApp {
         let _ = write!(matched, "Matched: {}/16", self.memory_game.matched_count());
         matched.draw(strip).unwrap();
 
-        BitmapLabel::new(
-            Region::new(
-                LARGE_MARGIN,
-                SCREEN_H.saturating_sub(BUTTON_BAR_H + meta_font.line_height + 18),
-                FULL_CONTENT_W,
-                meta_font.line_height,
-            ),
-            "Arrows move. OK flips.",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        crossink_internal::draw_hint_line(strip, "Arrows move. OK flips.");
     }
 
     fn draw_freecell_game(&self, strip: &mut StripBuffer) {
@@ -6001,19 +6039,7 @@ impl HomeApp {
         );
         line.draw(strip).unwrap();
 
-        BitmapLabel::new(
-            Region::new(
-                LARGE_MARGIN,
-                SCREEN_H.saturating_sub(BUTTON_BAR_H + meta_font.line_height + 18),
-                FULL_CONTENT_W,
-                meta_font.line_height,
-            ),
-            "Arrows choose token. OK rolls.",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        crossink_internal::draw_hint_line(strip, "Arrows choose token. OK rolls.");
     }
 
     fn draw_snakes_game(&self, strip: &mut StripBuffer) {
@@ -6074,19 +6100,7 @@ impl HomeApp {
         );
         line.draw(strip).unwrap();
 
-        BitmapLabel::new(
-            Region::new(
-                LARGE_MARGIN,
-                SCREEN_H.saturating_sub(BUTTON_BAR_H + meta_font.line_height + 18),
-                FULL_CONTENT_W,
-                meta_font.line_height,
-            ),
-            "OK rolls. L ladder, S snake, P player.",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        crossink_internal::draw_hint_line(strip, "OK rolls. L ladder, S snake, P player.");
     }
     fn draw_dictionary_keyboard_grid(
         &self,
@@ -6142,9 +6156,9 @@ impl HomeApp {
 
     fn draw_dictionary_tool(&self, strip: &mut StripBuffer) {
         let source = if self.dictionary.loaded_from_sd() {
-            "SD Lua"
+            "SD pack"
         } else {
-            "Fallback"
+            "Built-in"
         };
         self.draw_screen_header(strip, "Dictionary", source);
 
@@ -6158,7 +6172,8 @@ impl HomeApp {
 
         let mut word =
             BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
+                .alignment(Alignment::CenterLeft)
+                .semibold();
         let _ = write!(word, "{}", entry.word());
         word.draw(strip).unwrap();
         y += title_font.line_height + 2;
@@ -6174,7 +6189,13 @@ impl HomeApp {
             self.dictionary.search_label()
         );
         meta.draw(strip).unwrap();
-        y += small_font.line_height + 8;
+        y += small_font.line_height + 6;
+        Region::new(x, y, w, 2)
+            .to_rect()
+            .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+            .draw(strip)
+            .unwrap();
+        y += 10;
 
         for line in [
             entry.definition_line1(),
@@ -6212,9 +6233,9 @@ impl HomeApp {
         {
             raw_status
         } else if self.dictionary.loaded_from_sd() {
-            "Ready - SD dictionary pack"
+            "Ready · dictionary from the SD card"
         } else {
-            "Ready - built-in fallback"
+            "Ready · small built-in word list"
         };
 
         let status_y = SCREEN_H.saturating_sub(BUTTON_BAR_H + small_font.line_height + 14);
@@ -6244,82 +6265,37 @@ impl HomeApp {
     }
 
     fn draw_unit_converter_tool(&self, strip: &mut StripBuffer) {
-        self.draw_screen_header(strip, "Unit Converter", "SD Lua");
-
-        let text_font = self.ui_fonts.body;
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
+        self.draw_screen_header(strip, "Unit Converter", "");
         let selected = self.unit_converter.selected_index();
         let conversion = self.unit_converter.conversion();
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 18;
-        let gap = text_font.line_height + 8;
+        let mut y = crossink_internal::BODY_TOP;
 
-        let mut title =
-            BitmapDynLabel::<128>::new(Region::new(x, y, w, text_font.line_height), text_font)
-                .alignment(Alignment::CenterLeft);
+        let mut heading = String::new();
         let _ = write!(
-            title,
-            "{}: {} -> {}",
+            heading,
+            "{} · {} to {}",
             conversion.name, conversion.input_label, conversion.output_label
         );
-        title.draw(strip).unwrap();
-        y += gap;
+        y = crossink_internal::draw_section_label(strip, y, heading.as_str());
+        let mut input = String::new();
+        let _ = write!(input, "{}", self.unit_converter.input_value());
+        let mut output = String::new();
+        let _ = write!(output, "{}", self.unit_converter.output_value());
+        y = crossink_internal::draw_info_row(strip, y, conversion.input_label, input.as_str());
+        y = crossink_internal::draw_info_row(strip, y, conversion.output_label, output.as_str());
+        y += crossink_internal::BLOCK_GAP;
 
-        let mut input =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, text_font.line_height), text_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(input, "Input:  {}", self.unit_converter.input_value());
-        input.draw(strip).unwrap();
-        y += gap;
-
-        let mut result =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, text_font.line_height), text_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(result, "Result: {}", self.unit_converter.output_value());
-        result.draw(strip).unwrap();
-        y += gap + 6;
-
+        y = crossink_internal::draw_section_label(strip, y, "CONVERSIONS");
         for idx in 0..UnitConverterState::conversion_count() {
-            let row_step = text_font.line_height.saturating_add(4);
-            let row_y = y.saturating_add((idx as u16).saturating_mul(row_step));
-            let mut row = BitmapDynLabel::<96>::new(
-                Region::new(x, row_y, w, text_font.line_height),
-                text_font,
-            )
-            .alignment(Alignment::CenterLeft);
-            let marker = if idx == selected { ">" } else { " " };
-            let _ = write!(
-                row,
-                "{} {}",
-                marker,
-                unit_converter::UNIT_CONVERSIONS[idx].name
+            y = crossink_internal::draw_action_row(
+                strip,
+                y,
+                unit_converter::UNIT_CONVERSIONS[idx].name,
+                "",
+                idx == selected,
             );
-            row.draw(strip).unwrap();
         }
-
-        let footer_y = SCREEN_H.saturating_sub(BUTTON_BAR_H + text_font.line_height * 2 + 10);
-        BitmapLabel::new(
-            Region::new(x, footer_y, w, text_font.line_height),
-            "Up/Down conversion. Left/Right/OK amount.",
-            text_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-
-        BitmapLabel::new(
-            Region::new(
-                x,
-                footer_y + text_font.line_height + 4,
-                w,
-                text_font.line_height,
-            ),
-            unit_converter::LUA_UNIT_CONVERTER_PLAYABLE_APP_MARKER,
-            text_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        crossink_internal::draw_hint_line(strip, "Up/Down: conversion. Left/Right or OK: amount.");
     }
 
     fn draw_lua_flashcards(&self, strip: &mut StripBuffer) {
@@ -6405,70 +6381,16 @@ impl HomeApp {
             _ => {}
         }
 
-        self.draw_screen_header(
+        self.draw_lua_app_text_screen(
             strip,
             self.lua_game_screen.title(),
             self.lua_game_screen.source.label(),
-        );
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 28;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, title_font.line_height),
             self.lua_game_screen.line1(),
-            title_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += title_font.line_height + 12;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
             self.lua_game_screen.line2(),
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + 10;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
             self.lua_game_screen.line3(),
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + 16;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
+            "",
             self.lua_game_screen.footer(),
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-
-        BitmapLabel::new(
-            Region::new(
-                x,
-                SCREEN_H.saturating_sub(BUTTON_BAR_H + 20),
-                w,
-                meta_font.line_height,
-            ),
-            game_stub_script::LUA_GAMES_CATALOG_STUB_PACK_MARKER,
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        );
     }
 
     fn draw_system_info_row(
@@ -6478,75 +6400,32 @@ impl HomeApp {
         label: &str,
         value: &str,
     ) -> u16 {
-        let label_font = self.card_title_font();
-        let value_font = self.card_meta_font();
-        let row_h = label_font
-            .line_height
-            .max(value_font.line_height)
-            .saturating_add(12);
-        let label_w = 158;
-        let value_x = LARGE_MARGIN.saturating_add(label_w).saturating_add(8);
-        let value_w = FULL_CONTENT_W.saturating_sub(label_w).saturating_sub(8);
-
-        BitmapLabel::new(
-            Region::new(
-                LARGE_MARGIN,
-                y.saturating_add(5),
-                label_w,
-                label_font.line_height,
-            ),
-            label,
-            label_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-
-        BitmapLabel::new(
-            Region::new(
-                value_x,
-                y.saturating_add(5),
-                value_w,
-                value_font.line_height,
-            ),
-            value,
-            value_font,
-        )
-        .alignment(Alignment::CenterRight)
-        .draw(strip)
-        .unwrap();
-
-        y.saturating_add(row_h)
+        crossink_internal::draw_info_row(strip, y, label, value)
     }
 
     fn draw_system_info_note(&self, strip: &mut StripBuffer, y: u16, note: &str) -> u16 {
-        let font = self.card_meta_font();
-        BitmapLabel::new(
-            Region::new(LARGE_MARGIN, y, FULL_CONTENT_W, font.line_height),
-            note,
-            font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y.saturating_add(font.line_height).saturating_add(8)
+        crossink_internal::draw_note_box(strip, y, &[note])
     }
 
     fn draw_sleep_image_info(&self, strip: &mut StripBuffer) {
-        self.draw_screen_header(strip, "Sleep Image", "System");
-        let mut y = BM_TITLE_Y
-            .saturating_add(self.ui_fonts.heading.line_height)
-            .saturating_add(24);
-
-        y = self.draw_system_info_row(strip, y, "Mode", "Settings controlled");
-        y = self.draw_system_info_row(strip, y, "Daily path", "/sleep/daily/*.bmp");
-        y = self.draw_system_info_row(strip, y, "Cache", "Prefetch supported");
-        y = self.draw_system_info_row(strip, y, "Refresh", "Footer-safe chrome");
-        y = self.draw_system_info_row(strip, y, "Power", "Release guard active");
-        let _ = self.draw_system_info_note(
+        self.draw_screen_header(strip, "Sleep Images", "");
+        let mut y = crossink_internal::draw_section_label(
             strip,
-            y.saturating_add(6),
-            "Use Settings > Display to change sleep image mode.",
+            crossink_internal::BODY_TOP,
+            "WHEN THE DEVICE SLEEPS",
+        );
+        y = self.draw_system_info_row(strip, y, "Shows", "A random image");
+        y = self.draw_system_info_row(strip, y, "Folder", "/VAACHAK/SLEEP");
+        y = self.draw_system_info_row(strip, y, "File names", "SLEEP, SLEEP00 to SLEEP32");
+        y = self.draw_system_info_row(strip, y, "Format", "800 x 480, 1-bit BMP");
+        y += crossink_internal::BLOCK_GAP;
+        crossink_internal::draw_note_box(
+            strip,
+            y,
+            &[
+                "Add your own images",
+                "Send BMP files with Wi-Fi Transfer to /VAACHAK/SLEEP.",
+            ],
         );
     }
 
@@ -6554,68 +6433,68 @@ impl HomeApp {
         let status = if self.network_status_loaded {
             "Ready"
         } else {
-            "Refresh"
+            "Loading"
         };
         self.draw_screen_header(strip, "Device Info", status);
-        let mut y = BM_TITLE_Y
-            .saturating_add(self.ui_fonts.heading.line_height)
-            .saturating_add(24);
-
-        y = self.draw_system_info_row(strip, y, "Device", "Xteink X4");
-        y = self.draw_system_info_row(strip, y, "MCU", "ESP32-C3");
-        y = self.draw_system_info_row(strip, y, "Display", "800x480 SSD1677");
-        y = self.draw_system_info_row(strip, y, "UI Font", "Inter e-ink tuned");
-        y = self.draw_system_info_row(strip, y, "Home", "Biscuit launcher");
-        y = self.draw_system_info_row(strip, y, "Internal UI", "CrossInk style");
-        y = self.draw_system_info_row(strip, y, "Reader", "Footer-safe page");
-
-        let sd_status = if self.network_status_loaded {
-            if self.network_sd_ok { "OK" } else { "Missing" }
+        let (device, chip) = if cfg!(feature = "board-sticky") {
+            ("reTerminal Sticky", "ESP32-S3")
         } else {
-            "Select refresh"
+            ("Xteink X4", "ESP32-C3")
         };
-        y = self.draw_system_info_row(strip, y, "SD Card", sd_status);
 
-        let mut power_value = alloc::string::String::new();
-        if self.network_status_loaded {
-            let _ = write!(power_value, "{} mV", self.network_battery_mv);
+        let mut y =
+            crossink_internal::draw_section_label(strip, crossink_internal::BODY_TOP, "DEVICE");
+        y = self.draw_system_info_row(strip, y, "Model", device);
+        y = self.draw_system_info_row(strip, y, "Chip", chip);
+        y = self.draw_system_info_row(strip, y, "Display", "800 x 480 e-ink");
+        y = self.draw_system_info_row(strip, y, "Firmware", env!("CARGO_PKG_VERSION"));
+        y = self.draw_system_info_row(strip, y, "Interface font", "Atkinson Hyperlegible Next");
+        y += crossink_internal::BLOCK_GAP;
+
+        y = crossink_internal::draw_section_label(strip, y, "STORAGE AND POWER");
+        let sd_status = if !self.network_status_loaded {
+            "Checking"
+        } else if self.network_sd_ok {
+            "OK"
         } else {
-            let _ = write!(power_value, "Select refresh");
+            "Not found"
+        };
+        y = self.draw_system_info_row(strip, y, "SD card", sd_status);
+        let mut power = String::new();
+        if self.network_status_loaded {
+            let _ = time_status::battery_label(self.network_battery_mv, &mut power);
+            let _ = write!(power, " ({} mV)", self.network_battery_mv);
+        } else {
+            power.push_str("Checking");
         }
-        y = self.draw_system_info_row(strip, y, "Battery", power_value.as_str());
-
-        let _ = self.draw_system_info_note(
-            strip,
-            y.saturating_add(6),
-            SYSTEM_ABOUT_DIAGNOSTICS_CROSSINK_POLISH_MARKER,
-        );
+        y = self.draw_system_info_row(strip, y, "Battery", power.as_str());
+        y += crossink_internal::BLOCK_GAP;
+        let _ = self.draw_system_info_note(strip, y, "Select refreshes this page");
     }
     fn draw_placeholder(&self, strip: &mut StripBuffer) {
-        self.draw_screen_header(strip, self.placeholder_title, "Soon");
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 32;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, title_font.line_height),
-            self.placeholder_detail,
-            title_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-
-        BitmapLabel::new(
-            Region::new(x, y + title_font.line_height + 16, w, meta_font.line_height),
-            "Back returns to category",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        self.draw_screen_header(strip, self.placeholder_title, "");
+        let mut lines = self
+            .placeholder_detail
+            .split('\n')
+            .filter(|l| !l.is_empty());
+        let first = lines.next().unwrap_or("Coming soon");
+        let mut y =
+            crossink_internal::draw_empty_state(strip, crossink_internal::BODY_TOP, first, "");
+        for line in lines {
+            y = crossink_internal::draw_wrapped(
+                strip,
+                y + 4,
+                crossink_internal::BODY_BOTTOM,
+                line,
+                fonts::ui_body_font_fixed(),
+                crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight::Regular,
+            );
+        }
+        crossink_internal::draw_note_box(
+            strip,
+            y + crossink_internal::BLOCK_GAP,
+            &["Press Back to return"],
+        );
     }
 
     fn draw_bookmarks(&self, strip: &mut StripBuffer) {
@@ -6641,11 +6520,12 @@ impl HomeApp {
 
         if self.reader_tab == 0 {
             if let Some(record) = &self.recent_record {
+                let detail = crate::vaachak_x4::x4_apps::apps::files::recent_detail(record);
                 crossink_internal::draw_reader_compact_item(
                     strip,
                     crossink_internal::reader_list_row_region(0),
                     record.ui_title(),
-                    record.format.as_str(),
+                    &detail,
                     !self.reader_focus_tabs,
                 );
             } else {
@@ -6694,17 +6574,12 @@ impl HomeApp {
             if i < visible {
                 let idx = self.bm_scroll + i;
                 let entry = &self.bm_entries[idx];
-                let label = if grouped_title.is_some() {
-                    Self::bm_detail_label(entry)
-                } else {
-                    Self::bm_mixed_book_label(entry)
-                };
-
+                let detail = crate::vaachak_x4::x4_apps::apps::files::bookmark_detail(entry);
                 crossink_internal::draw_reader_compact_item(
                     strip,
                     region,
-                    &label,
-                    "Mark",
+                    crate::vaachak_x4::x4_apps::apps::files::bookmark_title(entry),
+                    &detail,
                     idx == self.bm_selected && !self.reader_focus_tabs,
                 );
             }

@@ -1,7 +1,8 @@
 //! Sleep-screen interfaces for Vaachak X4.
+//!
+//! The reference build keeps sleep behavior neutral and folder-based: every
+//! sleep screen is selected from valid BMP files in `/VAACHAK/SLEEP`.
+//! Legacy `/sleep.bmp`, daily-image, text-fallback, and no-redraw modes are
+//! intentionally ignored by the first release firmware.
 
-pub mod daily_mantra_asset_status;
-pub mod daily_mantra_provider;
-pub mod daily_mantra_sleep_runtime;
-pub mod sleep_screen;
 pub mod sleep_screen_mode;

@@ -1,20 +1,18 @@
 //! Shared app catalog for native X4 apps.
 //!
-//! The catalog is intentionally static and allocation-free. It gives the Home
-//! screen and future app list a single source of truth for the number of apps
-//! installed on the device.
+//! Vaachak keeps the built-in catalog deliberately small: reader firmware,
+//! storage/network utilities, and optional SD-loaded Lua apps. Spiritual,
+//! calendar-specific, or personal sample apps are not compiled in.
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SystemAppId {
     Reader,
-    DailyMantra,
 }
 
 impl SystemAppId {
     pub const fn stable_key(self) -> &'static str {
         match self {
             Self::Reader => "reader",
-            Self::DailyMantra => "daily-mantra",
         }
     }
 }
@@ -22,7 +20,6 @@ impl SystemAppId {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SystemAppKind {
     Reading,
-    SleepScreen,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -36,7 +33,7 @@ pub struct SystemAppDescriptor {
 
 impl SystemAppDescriptor {
     pub const fn is_sleep_provider(self) -> bool {
-        matches!(self.kind, SystemAppKind::SleepScreen)
+        false
     }
 }
 
@@ -48,15 +45,7 @@ pub const READER_APP: SystemAppDescriptor = SystemAppDescriptor {
     enabled: true,
 };
 
-pub const DAILY_MANTRA_APP: SystemAppDescriptor = SystemAppDescriptor {
-    id: SystemAppId::DailyMantra,
-    name: "Daily Mantra",
-    summary: "Prepare daily mantra sleep screen",
-    kind: SystemAppKind::SleepScreen,
-    enabled: true,
-};
-
-pub const SYSTEM_APP_CATALOG: [SystemAppDescriptor; 2] = [READER_APP, DAILY_MANTRA_APP];
+pub const SYSTEM_APP_CATALOG: [SystemAppDescriptor; 1] = [READER_APP];
 
 pub const fn system_app_count() -> usize {
     SYSTEM_APP_CATALOG.len()
@@ -77,14 +66,12 @@ pub const fn enabled_system_app_count() -> usize {
 pub const fn app_by_id(id: SystemAppId) -> SystemAppDescriptor {
     match id {
         SystemAppId::Reader => READER_APP,
-        SystemAppId::DailyMantra => DAILY_MANTRA_APP,
     }
 }
 
 pub const fn app_by_index(index: usize) -> Option<SystemAppDescriptor> {
     match index {
         0 => Some(READER_APP),
-        1 => Some(DAILY_MANTRA_APP),
         _ => None,
     }
 }
@@ -93,7 +80,6 @@ pub fn app_count_label() -> &'static str {
     match enabled_system_app_count() {
         0 => "0 apps",
         1 => "1 app",
-        2 => "2 apps",
         _ => "apps",
     }
 }
@@ -103,14 +89,14 @@ mod tests {
     use super::{SystemAppId, app_by_index, app_count_label, enabled_system_app_count};
 
     #[test]
-    fn catalog_contains_reader_and_daily_mantra() {
-        assert_eq!(enabled_system_app_count(), 2);
+    fn catalog_contains_reader_only() {
+        assert_eq!(enabled_system_app_count(), 1);
         assert_eq!(app_by_index(0).unwrap().id, SystemAppId::Reader);
-        assert_eq!(app_by_index(1).unwrap().id, SystemAppId::DailyMantra);
+        assert!(app_by_index(1).is_none());
     }
 
     #[test]
     fn home_count_label_matches_enabled_apps() {
-        assert_eq!(app_count_label(), "2 apps");
+        assert_eq!(app_count_label(), "1 app");
     }
 }

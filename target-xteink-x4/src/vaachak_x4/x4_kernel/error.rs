@@ -1,4 +1,4 @@
-// unified error type for Vaachak OS X4
+// unified error type for Vaachak X4
 //
 // single Copy type carrying ErrorKind (what) and a &'static str
 // source tag (where); smol-epub boundary converts via From impls

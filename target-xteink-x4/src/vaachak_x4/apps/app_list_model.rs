@@ -69,20 +69,16 @@ mod tests {
         let mut state = AppListState::new();
         assert_eq!(state.selected_app().unwrap().id, SystemAppId::Reader);
         state.move_next();
-        assert_eq!(state.selected_app().unwrap().id, SystemAppId::DailyMantra);
-        state.move_next();
         assert_eq!(state.selected_app().unwrap().id, SystemAppId::Reader);
         state.move_previous();
-        assert_eq!(state.selected_app().unwrap().id, SystemAppId::DailyMantra);
+        assert_eq!(state.selected_app().unwrap().id, SystemAppId::Reader);
     }
 
     #[test]
     fn app_list_rows_expose_titles_and_selection() {
         let first = app_list_row(0, 0).unwrap();
-        let second = app_list_row(1, 0).unwrap();
         assert_eq!(first.title, "Reader");
-        assert_eq!(second.title, "Daily Mantra");
+        assert!(app_list_row(1, 0).is_none());
         assert!(first.selected);
-        assert!(!second.selected);
     }
 }
