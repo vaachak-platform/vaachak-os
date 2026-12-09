@@ -2,8 +2,9 @@
 //!
 //! This renderer is intentionally separate from the Biscuit-inspired Home
 //! dashboard.  It provides the shared visual language for internal pages:
-//! header, optional tab strip, large Inter rows, right-aligned values,
-//! selected value pills, and X4 soft-key footer alignment.
+//! header with a heavy inset rule, boxed tabs, list rows whose selected row
+//! is filled dark, label/value info rows, section labels, note boxes and
+//! empty states. See docs/UI_DESIGN.md for the design system.
 
 #![allow(dead_code)]
 
@@ -27,6 +28,8 @@ pub const HEADER_H: u16 = 58;
 pub const HEADER_TITLE_X: u16 = 24;
 pub const HEADER_STATUS_W: u16 = crate::vaachak_x4::ui::ui_metrics::HEADER_STATUS_W;
 pub const HEADER_RULE_Y: u16 = HEADER_Y + HEADER_H - 1;
+/// Left/right inset of the header rule (matches Home's margin).
+pub const HEADER_RULE_X: u16 = 16;
 
 pub const TAB_Y: u16 = HEADER_Y + HEADER_H;
 pub const TAB_H: u16 = 34;
@@ -207,7 +210,13 @@ pub fn draw_header(strip: &mut StripBuffer, title: &str, status: &str) {
             .unwrap();
     }
 
-    let rule = Region::new(0, HEADER_RULE_Y, SCREEN_W, 1);
+    // Heavy rule inset from the edges, as on Home.
+    let rule = Region::new(
+        HEADER_RULE_X,
+        HEADER_RULE_Y - 1,
+        SCREEN_W - HEADER_RULE_X * 2,
+        2,
+    );
     if rule.intersects(strip.logical_window()) {
         rule.to_rect()
             .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
@@ -288,28 +297,43 @@ pub fn draw_row(
     let selected = tone == CrossInkRowTone::Selected;
     let section = tone == CrossInkRowTone::Section;
     let label_font = if section {
-        fonts::ui_list_section_font_fixed()
+        fonts::chrome_font()
     } else {
         fonts::ui_list_font_fixed()
     };
     let value_font = fonts::ui_list_font_fixed();
 
     if row.intersects(strip.logical_window()) {
-        row.to_rect()
-            .into_styled(PrimitiveStyle::with_fill(BinaryColor::Off))
-            .draw(strip)
-            .unwrap();
+        fill(strip, row, BinaryColor::Off);
+        if selected {
+            // Design: the focused row is filled dark.
+            fill(strip, row, BinaryColor::On);
+        } else if !section {
+            hairline(strip, row);
+        }
     }
 
+    let pad = ROW_TEXT_PAD_X;
     let label_region = Region::new(
-        row.x,
+        row.x + pad,
         row.y,
-        row.w.saturating_sub(VALUE_W + VALUE_PAD),
+        row.w
+            .saturating_sub(pad * 2)
+            .saturating_sub(if value.is_empty() {
+                0
+            } else {
+                VALUE_W + VALUE_PAD
+            }),
         row.h,
     );
     BitmapLabel::new(label_region, label, label_font)
-        .alignment(Alignment::CenterLeft)
-        .weight(if section {
+        .alignment(if section {
+            Alignment::BottomLeft
+        } else {
+            Alignment::CenterLeft
+        })
+        .inverted(selected)
+        .weight(if section || selected {
             BitmapTextWeight::SemiBold
         } else {
             BitmapTextWeight::Medium
@@ -321,21 +345,27 @@ pub fn draw_row(
         return;
     }
 
-    let value_region = Region::new(row.x + row.w.saturating_sub(VALUE_W), row.y, VALUE_W, row.h);
+    let value_region = Region::new(
+        row.x + row.w.saturating_sub(VALUE_W + pad),
+        row.y,
+        VALUE_W,
+        row.h,
+    );
 
     if selected {
+        // Value in an outlined pill on the dark row.
         let pill = Region::new(
             value_region.x + value_region.w.saturating_sub(SELECTED_VALUE_PILL_W),
-            value_region.y + 5,
+            value_region.y + 6,
             SELECTED_VALUE_PILL_W,
-            value_region.h.saturating_sub(10),
+            value_region.h.saturating_sub(12),
         );
         pill.to_rect()
-            .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+            .into_styled(PrimitiveStyle::with_stroke(BinaryColor::Off, 2))
             .draw(strip)
             .unwrap();
         BitmapLabel::new(pill, value, value_font)
-            .alignment(Alignment::CenterRight)
+            .alignment(Alignment::Center)
             .inverted(true)
             .weight(BitmapTextWeight::SemiBold)
             .draw(strip)
@@ -347,6 +377,28 @@ pub fn draw_row(
             .draw(strip)
             .unwrap();
     }
+}
+
+/// Horizontal text inset inside list rows, so text clears the dark fill.
+pub const ROW_TEXT_PAD_X: u16 = 10;
+
+fn fill(strip: &mut StripBuffer, region: Region, color: BinaryColor) {
+    if region.w == 0 || region.h == 0 || !region.intersects(strip.logical_window()) {
+        return;
+    }
+    region
+        .to_rect()
+        .into_styled(PrimitiveStyle::with_fill(color))
+        .draw(strip)
+        .unwrap();
+}
+
+fn hairline(strip: &mut StripBuffer, row: Region) {
+    fill(
+        strip,
+        Region::new(row.x, row.y + row.h.saturating_sub(1), row.w, 1),
+        BinaryColor::On,
+    );
 }
 
 pub fn clear_row(strip: &mut StripBuffer, row: Region) {
@@ -376,12 +428,16 @@ pub fn draw_list_item(
             .unwrap();
     }
 
+    if !selected {
+        hairline(strip, row);
+    }
+    let pad = ROW_TEXT_PAD_X;
     let title_w = if detail.is_empty() {
-        row.w
+        row.w.saturating_sub(pad * 2)
     } else {
-        row.w.saturating_sub(VALUE_W + VALUE_PAD)
+        row.w.saturating_sub(VALUE_W + VALUE_PAD + pad * 2)
     };
-    let title_region = Region::new(row.x, row.y, title_w, row.h);
+    let title_region = Region::new(row.x + pad, row.y, title_w, row.h);
     BitmapLabel::new(title_region, title, fonts::ui_list_font_fixed())
         .alignment(Alignment::CenterLeft)
         .inverted(selected)
@@ -394,8 +450,12 @@ pub fn draw_list_item(
         .unwrap();
 
     if !detail.is_empty() {
-        let detail_region =
-            Region::new(row.x + row.w.saturating_sub(VALUE_W), row.y, VALUE_W, row.h);
+        let detail_region = Region::new(
+            row.x + row.w.saturating_sub(VALUE_W + pad),
+            row.y,
+            VALUE_W,
+            row.h,
+        );
         BitmapLabel::new(detail_region, detail, fonts::ui_list_font_fixed())
             .alignment(Alignment::CenterRight)
             .inverted(selected)
@@ -530,40 +590,206 @@ pub fn draw_navigation_row(
 }
 
 pub fn draw_status_message(strip: &mut StripBuffer, line1: &str, line2: &str, with_tabs: bool) {
-    let top = list_top(with_tabs);
-    draw_row(
-        strip,
-        list_row_region_from(top, 0),
-        line1,
-        "",
-        CrossInkRowTone::Normal,
-    );
-    if !line2.is_empty() {
-        draw_row(
-            strip,
-            list_row_region_from(top, 1),
-            line2,
-            "",
-            CrossInkRowTone::Normal,
-        );
-    }
+    draw_empty_state(strip, list_top(with_tabs), line1, line2);
 }
 
 pub fn draw_reader_status_message(strip: &mut StripBuffer, line1: &str, line2: &str) {
+    draw_empty_state(strip, READER_LIST_TOP_WITH_TABS, line1, line2);
+}
+
+// ---------------------------------------------------------------------------
+// Page body building blocks. Every internal page lays its body out from
+// BODY_TOP down with these, so detail screens look like Settings and Library.
+// ---------------------------------------------------------------------------
+
+/// First y of a page body under the header (no tabs).
+pub const BODY_TOP: u16 = LIST_TOP_NO_TABS;
+pub const BODY_X: u16 = CONTENT_X;
+pub const BODY_W: u16 = CONTENT_W;
+/// Last usable y of a page body, clear of the button footer.
+pub const BODY_BOTTOM: u16 = CONTENT_BOTTOM;
+/// Gap between body blocks (after a group of info rows, before a section).
+pub const BLOCK_GAP: u16 = 14;
+
+/// Height of a label/value info row.
+pub fn info_row_h() -> u16 {
+    fonts::ui_body_font_fixed().line_height + 16
+}
+
+/// Small semibold section label ("TODAY", "CONNECTION"). Returns the next y.
+pub fn draw_section_label(strip: &mut StripBuffer, y: u16, text: &str) -> u16 {
+    let font = fonts::chrome_font();
+    BitmapLabel::new(Region::new(BODY_X, y, BODY_W, font.line_height), text, font)
+        .alignment(Alignment::CenterLeft)
+        .weight(BitmapTextWeight::SemiBold)
+        .draw(strip)
+        .unwrap();
+    y + font.line_height + 4
+}
+
+/// Read-only label/value row with a hairline underneath. The label is
+/// regular, the value semibold and right-aligned; a long value ends in "...".
+/// Returns the next y.
+pub fn draw_info_row(strip: &mut StripBuffer, y: u16, label: &str, value: &str) -> u16 {
+    let font = fonts::ui_body_font_fixed();
+    let h = info_row_h();
+    let row = Region::new(BODY_X, y, BODY_W, h);
+    fill(strip, row, BinaryColor::Off);
+    hairline(strip, row);
+
+    let pad = ROW_TEXT_PAD_X;
+    let label_w = font.measure_str(label).min(BODY_W / 2);
+    BitmapLabel::new(Region::new(BODY_X + pad, y, label_w + 2, h), label, font)
+        .alignment(Alignment::CenterLeft)
+        .weight(BitmapTextWeight::Regular)
+        .draw(strip)
+        .unwrap();
+
+    let value_x = BODY_X + pad + label_w + 16;
+    let value_w = (BODY_X + BODY_W).saturating_sub(value_x + pad);
+    BitmapLabel::new(Region::new(value_x, y, value_w, h), value, font)
+        .alignment(Alignment::CenterRight)
+        .weight(BitmapTextWeight::SemiBold)
+        .draw(strip)
+        .unwrap();
+    y + h
+}
+
+/// Selectable action row (label left, value right). Selected rows are
+/// filled dark like Settings. Returns the next y.
+pub fn draw_action_row(
+    strip: &mut StripBuffer,
+    y: u16,
+    label: &str,
+    value: &str,
+    selected: bool,
+) -> u16 {
+    let row = Region::new(BODY_X, y, BODY_W, ROW_H);
     draw_row(
         strip,
-        reader_list_row_region_from(READER_LIST_TOP_WITH_TABS, 0),
-        line1,
-        "",
-        CrossInkRowTone::Normal,
+        row,
+        label,
+        value,
+        if selected {
+            CrossInkRowTone::Selected
+        } else {
+            CrossInkRowTone::Normal
+        },
     );
-    if !line2.is_empty() {
-        draw_row(
-            strip,
-            reader_list_row_region_from(READER_LIST_TOP_WITH_TABS, 1),
-            line2,
-            "",
-            CrossInkRowTone::Normal,
-        );
+    y + ROW_STRIDE
+}
+
+/// Outlined note box (2px). The first line is semibold. Returns the next y.
+pub fn draw_note_box(strip: &mut StripBuffer, y: u16, lines: &[&str]) -> u16 {
+    let font = fonts::chrome_font();
+    let lines_n = lines.iter().filter(|l| !l.is_empty()).count() as u16;
+    if lines_n == 0 {
+        return y;
     }
+    let h = font.line_height * lines_n + 20;
+    let note = Region::new(BODY_X, y, BODY_W, h);
+    fill(strip, note, BinaryColor::Off);
+    note.to_rect()
+        .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 2))
+        .draw(strip)
+        .unwrap();
+    let mut ly = y + 10;
+    for (i, line) in lines.iter().filter(|l| !l.is_empty()).enumerate() {
+        BitmapLabel::new(
+            Region::new(BODY_X + 12, ly, BODY_W.saturating_sub(24), font.line_height),
+            line,
+            font,
+        )
+        .alignment(Alignment::CenterLeft)
+        .weight(if i == 0 {
+            BitmapTextWeight::SemiBold
+        } else {
+            BitmapTextWeight::Regular
+        })
+        .draw(strip)
+        .unwrap();
+        ly += font.line_height;
+    }
+    y + h
+}
+
+/// Empty or waiting state: a semibold line and a plain hint under it.
+/// Returns the next y.
+pub fn draw_empty_state(strip: &mut StripBuffer, y: u16, title: &str, hint: &str) -> u16 {
+    let title_font = fonts::ui_list_section_font_fixed();
+    let hint_font = fonts::chrome_font();
+    let mut y = y + 8;
+    BitmapLabel::new(
+        Region::new(BODY_X + ROW_TEXT_PAD_X, y, BODY_W, title_font.line_height),
+        title,
+        title_font,
+    )
+    .alignment(Alignment::CenterLeft)
+    .weight(BitmapTextWeight::SemiBold)
+    .draw(strip)
+    .unwrap();
+    y += title_font.line_height + 6;
+    if !hint.is_empty() {
+        BitmapLabel::new(
+            Region::new(BODY_X + ROW_TEXT_PAD_X, y, BODY_W, hint_font.line_height),
+            hint,
+            hint_font,
+        )
+        .alignment(Alignment::CenterLeft)
+        .weight(BitmapTextWeight::Regular)
+        .draw(strip)
+        .unwrap();
+        y += hint_font.line_height;
+    }
+    y
+}
+
+/// Word-wraps `text` to the body width. Returns the next y; stops at `bottom`.
+pub fn draw_wrapped(
+    strip: &mut StripBuffer,
+    y: u16,
+    bottom: u16,
+    text: &str,
+    font: &'static crate::vaachak_x4::x4_apps::fonts::bitmap::BitmapFont,
+    weight: BitmapTextWeight,
+) -> u16 {
+    let x = BODY_X + ROW_TEXT_PAD_X;
+    let w = BODY_W.saturating_sub(ROW_TEXT_PAD_X * 2);
+    let mut y = y;
+    let mut line = alloc::string::String::new();
+    let mut flush =
+        |line: &mut alloc::string::String, y: &mut u16, strip: &mut StripBuffer| -> bool {
+            if line.is_empty() {
+                return true;
+            }
+            if *y + font.line_height > bottom {
+                return false;
+            }
+            BitmapLabel::new(Region::new(x, *y, w, font.line_height), line.as_str(), font)
+                .alignment(Alignment::CenterLeft)
+                .weight(weight)
+                .draw(strip)
+                .unwrap();
+            *y += font.line_height + 4;
+            line.clear();
+            true
+        };
+    for word in text.split_whitespace() {
+        let candidate = if line.is_empty() {
+            font.measure_str(word)
+        } else {
+            font.measure_str(line.as_str())
+                .saturating_add(font.advance(' ') as u16)
+                .saturating_add(font.measure_str(word))
+        };
+        if !line.is_empty() && candidate > w && !flush(&mut line, &mut y, strip) {
+            return y;
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(word);
+    }
+    flush(&mut line, &mut y, strip);
+    y
 }

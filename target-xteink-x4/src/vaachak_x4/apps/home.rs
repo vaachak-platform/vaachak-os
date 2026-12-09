@@ -4849,156 +4849,48 @@ impl HomeApp {
             self.time_cache.freshness(self.time_uptime_secs).as_str()
         };
         self.draw_screen_header(strip, "Panchang", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = CONTENT_TOP + 52;
-        let bottom_y = SCREEN_H.saturating_sub(BUTTON_BAR_H + 14);
+        let mut y = crossink_internal::BODY_TOP;
+        let bottom = crossink_internal::BODY_BOTTOM;
 
         if !self.time_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading cached Date & Time...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(strip, y, "Reading the saved date", "One moment.");
             return;
         }
 
         let Some(panchang) = self.time_cache.display_panchang_lite(self.time_uptime_secs) else {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Sync Date & Time first",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + PANCHANG_LINE_GAP;
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                "Panchang works offline after one successful sync",
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(
+                strip,
+                y,
+                "Set the date first",
+                "Sync Date & Time once; Panchang then works offline.",
+            );
             return;
         };
 
-        self.draw_panchang_line(strip, y, "Weekday", panchang.weekday, meta_font);
-        y += meta_font.line_height + PANCHANG_LINE_GAP;
-        self.draw_panchang_line(strip, y, "Tithi", panchang.tithi, meta_font);
-        y += meta_font.line_height + PANCHANG_LINE_GAP;
-        self.draw_panchang_line(strip, y, "Paksha", panchang.paksha, meta_font);
-        y += meta_font.line_height + PANCHANG_LINE_GAP;
-        self.draw_panchang_line(strip, y, "Month", panchang.month, meta_font);
-        y += meta_font.line_height + PANCHANG_MANTRA_BLOCK_GAP;
+        y = crossink_internal::draw_section_label(strip, y, "TODAY");
+        y = crossink_internal::draw_info_row(strip, y, "Weekday", panchang.weekday);
+        y = crossink_internal::draw_info_row(strip, y, "Tithi", panchang.tithi);
+        y = crossink_internal::draw_info_row(strip, y, "Paksha", panchang.paksha);
+        y = crossink_internal::draw_info_row(strip, y, "Month", panchang.month);
+        y += crossink_internal::BLOCK_GAP;
 
-        if y + title_font.line_height + meta_font.line_height <= bottom_y {
-            y = self.draw_panchang_mantra_block(
+        let mantra = self.panchang_mantra_status();
+        if !mantra.is_empty() && y + 3 * fonts::chrome_font().line_height < bottom {
+            y = crossink_internal::draw_section_label(strip, y, "DAY MANTRA");
+            y = crossink_internal::draw_wrapped(
                 strip,
-                y,
-                self.panchang_mantra_status(),
-                title_font,
-                meta_font,
+                y + 4,
+                bottom,
+                mantra,
+                fonts::ui_list_font_fixed(),
+                crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight::SemiBold,
             );
-            y += PANCHANG_MANTRA_BLOCK_GAP;
+            y += crossink_internal::BLOCK_GAP;
         }
 
-        if y + meta_font.line_height <= bottom_y && !panchang.note.is_empty() {
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                panchang.note,
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+        if !panchang.note.is_empty() && y + 2 * fonts::chrome_font().line_height + 20 < bottom {
+            crossink_internal::draw_note_box(strip, y, &["Note", panchang.note]);
         }
-    }
-
-    fn draw_panchang_mantra_block(
-        &self,
-        strip: &mut StripBuffer,
-        mut y: u16,
-        mantra: &str,
-        mantra_font: &'static BitmapFont,
-        label_font: &'static BitmapFont,
-    ) -> u16 {
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, label_font.line_height),
-            "Day Mantra",
-            label_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-
-        y += label_font.line_height + 6;
-
-        let mut current =
-            BitmapDynLabel::<112>::new(Region::new(x, y, w, mantra_font.line_height), mantra_font)
-                .alignment(Alignment::CenterLeft);
-
-        let mut current_len = 0usize;
-        let mut has_words = false;
-
-        for word in mantra.split_whitespace() {
-            let extra = if current_len == 0 { 0 } else { 1 };
-
-            if current_len > 0 && current_len + word.len() + extra > 48 {
-                current.draw(strip).unwrap();
-                y += mantra_font.line_height + 4;
-
-                current = BitmapDynLabel::<112>::new(
-                    Region::new(x, y, w, mantra_font.line_height),
-                    mantra_font,
-                )
-                .alignment(Alignment::CenterLeft);
-
-                current_len = 0;
-            }
-
-            if current_len > 0 {
-                let _ = write!(current, " ");
-                current_len += 1;
-            }
-
-            let _ = write!(current, "{}", word);
-            current_len += word.len();
-            has_words = true;
-        }
-
-        if has_words && current_len > 0 {
-            current.draw(strip).unwrap();
-            y += mantra_font.line_height;
-        }
-
-        y
-    }
-
-    fn draw_panchang_line(
-        &self,
-        strip: &mut StripBuffer,
-        y: u16,
-        label: &str,
-        value: &str,
-        font: &'static BitmapFont,
-    ) {
-        let x = LARGE_MARGIN;
-        let mut line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, PANCHANG_VALUE_W, font.line_height), font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(line, "{}: {}", label, value);
-        line.draw(strip).unwrap();
     }
 
     fn draw_calendar(&self, strip: &mut StripBuffer) {
@@ -5008,50 +4900,48 @@ impl HomeApp {
             self.time_cache.freshness(self.time_uptime_secs).as_str()
         };
         self.draw_screen_header(strip, "Calendar", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + CALENDAR_GRID_TOP_GAP;
+        let y = crossink_internal::BODY_TOP;
 
         if !self.time_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading cached Date & Time...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(strip, y, "Reading the saved date", "One moment.");
             return;
         }
-
         let Some(today) = self.time_cache.display_date(self.time_uptime_secs) else {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Sync Date & Time first",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                "Calendar works offline after one successful sync",
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(
+                strip,
+                y,
+                "Set the date first",
+                "Sync Date & Time once; Calendar then works offline.",
+            );
             return;
         };
+
+        let y = self.draw_month_grid(strip, y, today, 52);
+        if self.calendar_month_offset != 0 {
+            crossink_internal::draw_note_box(strip, y + 8, &["Select returns to this month"]);
+        }
+    }
+
+    /// Month grid from the design: month title, weekday initials over a heavy
+    /// rule, borderless day cells, today filled dark. Returns the next y.
+    fn draw_month_grid(
+        &self,
+        strip: &mut StripBuffer,
+        mut y: u16,
+        today: time_status::CalendarDate,
+        cell_h: u16,
+    ) -> u16 {
+        let title_font = fonts::ui_list_section_font_fixed();
+        let day_font = fonts::ui_body_font_fixed();
+        let meta_font = fonts::chrome_font();
+        let x = crossink_internal::BODY_X;
+        let w = crossink_internal::BODY_W;
 
         let (year, month) = Self::calendar_month_from_offset(today, self.calendar_month_offset);
         let mut month_title =
             BitmapDynLabel::<40>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::Center);
+                .alignment(Alignment::CenterLeft)
+                .semibold();
         let _ = write!(
             month_title,
             "{} {}",
@@ -5061,95 +4951,61 @@ impl HomeApp {
         month_title.draw(strip).unwrap();
         y += title_font.line_height + 10;
 
-        let cell_w = (w.saturating_sub(CALENDAR_CELL_GAP * (CALENDAR_COLS as u16 - 1)))
-            / CALENDAR_COLS as u16;
-        let weekday_h = meta_font.line_height + 4;
-
+        let cell_w = w / CALENDAR_COLS as u16;
         for (idx, label) in CALENDAR_WEEKDAY_LABELS.iter().enumerate() {
-            let cell_x = x + (idx as u16).saturating_mul(cell_w + CALENDAR_CELL_GAP);
+            let cell_x = x + (idx as u16) * cell_w;
             BitmapLabel::new(
                 Region::new(cell_x, y, cell_w, meta_font.line_height),
                 label,
                 meta_font,
             )
             .alignment(Alignment::Center)
+            .semibold()
             .draw(strip)
             .unwrap();
         }
-        y += weekday_h;
+        y += meta_font.line_height + 4;
+        Region::new(x, y, w, 2)
+            .to_rect()
+            .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+            .draw(strip)
+            .unwrap();
+        y += 8;
 
         let first_weekday = time_status::calendar_weekday_for_date(year, month, 1);
         let days_in_month = time_status::calendar_days_in_month(year, month);
-        let cell_h = 36;
-
         for row in 0..CALENDAR_ROWS {
             for col in 0..CALENDAR_COLS {
-                let cell_x = x + (col as u16).saturating_mul(cell_w + CALENDAR_CELL_GAP);
-                let cell_y = y + (row as u16).saturating_mul(cell_h + CALENDAR_CELL_GAP);
-                let region = Region::new(cell_x, cell_y, cell_w, cell_h);
                 let day = (row * CALENDAR_COLS + col) as i16 + 1 - i16::from(first_weekday);
-
                 if day < 1 || day > i16::from(days_in_month) {
                     continue;
                 }
-
                 let day = day as u8;
+                let region = Region::new(
+                    x + (col as u16) * cell_w + 3,
+                    y + (row as u16) * cell_h + 2,
+                    cell_w.saturating_sub(6),
+                    cell_h.saturating_sub(4),
+                );
                 let is_today = year == today.year && month == today.month && day == today.day;
-                self.draw_calendar_day(strip, region, day, is_today, meta_font);
+                if is_today {
+                    region
+                        .to_rect()
+                        .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+                        .draw(strip)
+                        .unwrap();
+                }
+                let mut label = BitmapDynLabel::<4>::new(region, day_font)
+                    .alignment(Alignment::Center)
+                    .inverted(is_today);
+                if is_today {
+                    label = label.semibold();
+                }
+                let _ = write!(label, "{}", day);
+                label.draw(strip).unwrap();
             }
         }
-
-        let footer_y = y + (CALENDAR_ROWS as u16).saturating_mul(cell_h + CALENDAR_CELL_GAP) + 8;
-        let footer = if self.calendar_month_offset == 0 {
-            "Prev/Next month"
-        } else {
-            "Select today / Prev / Next"
-        };
-        BitmapLabel::new(
-            Region::new(x, footer_y, w, meta_font.line_height),
-            footer,
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-    }
-
-    fn draw_calendar_day(
-        &self,
-        strip: &mut StripBuffer,
-        region: Region,
-        day: u8,
-        is_today: bool,
-        font: &'static BitmapFont,
-    ) {
-        let fill = if is_today {
-            BinaryColor::On
-        } else {
-            BinaryColor::Off
-        };
-
-        region
-            .to_rect()
-            .into_styled(PrimitiveStyle::with_fill(fill))
-            .draw(strip)
-            .unwrap();
-
-        region
-            .to_rect()
-            .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1))
-            .draw(strip)
-            .unwrap();
-
-        let mut label = BitmapDynLabel::<4>::new(
-            Region::new(region.x, region.y + 9, region.w, font.line_height),
-            font,
-        )
-        .alignment(Alignment::Center)
-        .inverted(is_today);
-
-        let _ = write!(label, "{}", day);
-        label.draw(strip).unwrap();
+        y + (CALENDAR_ROWS as u16) * cell_h
     }
 
     fn calendar_month_from_offset(today: time_status::CalendarDate, offset: i16) -> (i32, u8) {
@@ -5248,122 +5104,99 @@ impl HomeApp {
         line3: &str,
         footer: &str,
     ) {
+        use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight;
         self.draw_screen_header(strip, title, status);
+        let bottom = crossink_internal::BODY_BOTTOM;
+        let mut y = crossink_internal::BODY_TOP;
 
-        let heading_font = fonts::ui_list_section_font_fixed();
-        let text_font = fonts::ui_list_font_fixed();
-        let x = crossink_internal::CONTENT_X;
-        let w = crossink_internal::CONTENT_W;
-        let mut y = self.lua_app_content_top();
-        let bottom_y = self.lua_app_content_bottom();
-
-        self.draw_wrapped_lua_line(
-            strip,
-            subtitle,
-            heading_font,
-            x,
-            w,
-            &mut y,
-            bottom_y,
-            8,
-            true,
-        );
-
-        for line in [line1, line2, line3] {
-            self.draw_wrapped_lua_line(strip, line, text_font, x, w, &mut y, bottom_y, 7, false);
+        if !subtitle.trim().is_empty() {
+            y = crossink_internal::draw_wrapped(
+                strip,
+                y,
+                bottom,
+                subtitle,
+                fonts::ui_list_section_font_fixed(),
+                BitmapTextWeight::SemiBold,
+            );
+            y += 6;
         }
-
-        if !footer.starts_with("Loaded from") && !footer.starts_with("Source:") {
-            self.draw_wrapped_lua_line(strip, footer, text_font, x, w, &mut y, bottom_y, 7, false);
+        for line in [line1, line2, line3] {
+            if line.trim().is_empty() {
+                continue;
+            }
+            y = crossink_internal::draw_wrapped(
+                strip,
+                y,
+                bottom,
+                line,
+                fonts::ui_body_font_fixed(),
+                BitmapTextWeight::Regular,
+            );
+            y += 6;
+        }
+        if !footer.is_empty()
+            && !footer.starts_with("Loaded from")
+            && !footer.starts_with("Source:")
+        {
+            crossink_internal::draw_note_box(strip, y + 8, &[footer]);
         }
     }
 
     fn draw_daily_mantra(&self, strip: &mut StripBuffer) {
+        use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight;
         let status = if !self.time_status_loaded {
             "Loading"
         } else {
             self.time_cache.freshness(self.time_uptime_secs).as_str()
         };
         self.draw_screen_header(strip, "Daily Mantra", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = CONTENT_TOP + 52;
+        let bottom = crossink_internal::BODY_BOTTOM;
+        let mut y = crossink_internal::BODY_TOP;
 
         if !self.time_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading Date & Time...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(strip, y, "Reading the saved date", "One moment.");
             return;
         }
 
-        if let Some(weekday) = self.time_cache.display_weekday_index(self.time_uptime_secs) {
-            let idx = weekday as usize;
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                DAILY_MANTRA_TITLES[idx],
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                DAILY_MANTRA_DEDICATIONS[idx],
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                DAILY_MANTRA_ENGLISH[idx],
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            let mut date_line =
-                BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                    .alignment(Alignment::CenterLeft);
-            let _ = write!(date_line, "Date: ");
-            let _ = self
-                .time_cache
-                .write_date_value(self.time_uptime_secs, &mut date_line);
-            date_line.draw(strip).unwrap();
-        } else {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Date unavailable",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                "Sync Date & Time to select today's mantra",
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-        }
+        let Some(weekday) = self.time_cache.display_weekday_index(self.time_uptime_secs) else {
+            crossink_internal::draw_empty_state(
+                strip,
+                y,
+                "Set the date first",
+                "Sync Date & Time to pick today's mantra.",
+            );
+            return;
+        };
+        let idx = weekday as usize;
+        y = crossink_internal::draw_section_label(strip, y, "TODAY'S MANTRA");
+        y = crossink_internal::draw_wrapped(
+            strip,
+            y + 4,
+            bottom,
+            DAILY_MANTRA_TITLES[idx],
+            fonts::ui_list_section_font_fixed(),
+            BitmapTextWeight::SemiBold,
+        );
+        y = crossink_internal::draw_wrapped(
+            strip,
+            y + 4,
+            bottom,
+            DAILY_MANTRA_ENGLISH[idx],
+            fonts::ui_body_font_fixed(),
+            BitmapTextWeight::Regular,
+        );
+        y += crossink_internal::BLOCK_GAP;
+        y = crossink_internal::draw_info_row(
+            strip,
+            y,
+            "Dedicated to",
+            DAILY_MANTRA_DEDICATIONS[idx],
+        );
+        let mut date = String::new();
+        let _ = self
+            .time_cache
+            .write_date_value(self.time_uptime_secs, &mut date);
+        crossink_internal::draw_info_row(strip, y, "Date", date.as_str());
     }
 
     fn draw_lua_daily_mantra(&self, strip: &mut StripBuffer) {
@@ -5399,157 +5232,52 @@ impl HomeApp {
     }
 
     fn draw_lua_calendar(&self, strip: &mut StripBuffer) {
+        use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight;
         let status = if !self.time_status_loaded {
             "Loading"
         } else {
             self.time_cache.freshness(self.time_uptime_secs).as_str()
         };
         self.draw_screen_header(strip, "Calendar", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = CONTENT_TOP + 44;
-        let bottom_y = SCREEN_H.saturating_sub(BUTTON_BAR_H + 14);
+        let bottom = crossink_internal::BODY_BOTTOM;
+        let y = crossink_internal::BODY_TOP;
 
         if !self.time_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading cached Date & Time...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(strip, y, "Reading the saved date", "One moment.");
             return;
         }
-
         let Some(today) = self.time_cache.display_date(self.time_uptime_secs) else {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Sync Date & Time first",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                "Calendar works offline after one successful sync",
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(
+                strip,
+                y,
+                "Set the date first",
+                "Sync Date & Time once; Calendar then works offline.",
+            );
             return;
         };
 
-        let (year, month) = Self::calendar_month_from_offset(today, self.calendar_month_offset);
-        let mut month_title =
-            BitmapDynLabel::<40>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::Center);
-        let _ = write!(
-            month_title,
-            "{} {}",
-            time_status::calendar_month_name(month),
-            year
-        );
-        month_title.draw(strip).unwrap();
-        y += title_font.line_height + 7;
-
-        let cell_w = (w.saturating_sub(CALENDAR_CELL_GAP * (CALENDAR_COLS as u16 - 1)))
-            / CALENDAR_COLS as u16;
-        let weekday_h = meta_font.line_height + 2;
-
-        for (idx, label) in CALENDAR_WEEKDAY_LABELS.iter().enumerate() {
-            let cell_x = x + (idx as u16).saturating_mul(cell_w + CALENDAR_CELL_GAP);
-            BitmapLabel::new(
-                Region::new(cell_x, y, cell_w, meta_font.line_height),
-                label,
-                meta_font,
-            )
-            .alignment(Alignment::Center)
-            .draw(strip)
-            .unwrap();
-        }
-        y += weekday_h;
-
-        let first_weekday = time_status::calendar_weekday_for_date(year, month, 1);
-        let days_in_month = time_status::calendar_days_in_month(year, month);
-        let cell_h = 24u16;
-
-        for row in 0..CALENDAR_ROWS {
-            for col in 0..CALENDAR_COLS {
-                let cell_x = x + (col as u16).saturating_mul(cell_w + CALENDAR_CELL_GAP);
-                let cell_y = y + (row as u16).saturating_mul(cell_h + CALENDAR_CELL_GAP);
-                let region = Region::new(cell_x, cell_y, cell_w, cell_h);
-                let day = (row * CALENDAR_COLS + col) as i16 + 1 - i16::from(first_weekday);
-
-                if day < 1 || day > i16::from(days_in_month) {
-                    continue;
-                }
-
-                let day = day as u8;
-                let is_today = year == today.year && month == today.month && day == today.day;
-                let fill = if is_today {
-                    BinaryColor::On
-                } else {
-                    BinaryColor::Off
-                };
-                region
-                    .to_rect()
-                    .into_styled(PrimitiveStyle::with_fill(fill))
-                    .draw(strip)
-                    .unwrap();
-                region
-                    .to_rect()
-                    .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1))
-                    .draw(strip)
-                    .unwrap();
-
-                let mut label = BitmapDynLabel::<4>::new(
-                    Region::new(region.x, region.y + 4, region.w, meta_font.line_height),
-                    meta_font,
-                )
-                .alignment(Alignment::Center)
-                .inverted(is_today);
-                let _ = write!(label, "{}", day);
-                label.draw(strip).unwrap();
-            }
-        }
-
-        y += (CALENDAR_ROWS as u16).saturating_mul(cell_h + CALENDAR_CELL_GAP) + 8;
-
-        if y + title_font.line_height <= bottom_y {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Events",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += title_font.line_height + 6;
-        }
-
-        for line in [
+        let mut y = self.draw_month_grid(strip, y, today, 40) + crossink_internal::BLOCK_GAP;
+        let events: Vec<&str> = [
             self.lua_calendar_screen.line1(),
             self.lua_calendar_screen.line2(),
             self.lua_calendar_screen.line3(),
-        ] {
-            if line.is_empty()
-                || line.starts_with("Back exits safely")
-                || y + meta_font.line_height > bottom_y
-            {
-                continue;
-            }
-            BitmapLabel::new(Region::new(x, y, w, meta_font.line_height), line, meta_font)
-                .alignment(Alignment::CenterLeft)
-                .draw(strip)
-                .unwrap();
-            y += meta_font.line_height + 6;
+        ]
+        .into_iter()
+        .filter(|l| !l.is_empty() && !l.starts_with("Back exits safely"))
+        .collect();
+        if events.is_empty() || y + 2 * fonts::chrome_font().line_height > bottom {
+            return;
+        }
+        y = crossink_internal::draw_section_label(strip, y, "EVENTS");
+        for line in events {
+            y = crossink_internal::draw_wrapped(
+                strip,
+                y + 2,
+                bottom,
+                line,
+                fonts::chrome_font(),
+                BitmapTextWeight::Regular,
+            );
         }
     }
 
@@ -5562,250 +5290,111 @@ impl HomeApp {
             "Setup"
         };
         self.draw_screen_header(strip, "Wi-Fi Networks", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 24;
+        let mut y = crossink_internal::BODY_TOP;
 
         if !self.network_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading _x4/SETTINGS.TXT...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(strip, y, "Reading saved networks", "One moment.");
             return;
         }
 
         if self.is_wifi_text_editing() {
-            let field_name = "Password";
-            let mut edit_title =
-                BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                    .alignment(Alignment::CenterLeft);
+            let mut field = String::new();
             let _ = write!(
-                edit_title,
-                "Edit {} · {} keyboard",
-                field_name,
+                field,
+                "PASSWORD · {} KEYBOARD",
                 text_keyboard::layout_name(self.wifi_keyboard_layout())
             );
-            edit_title.draw(strip).unwrap();
-            y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            let mut value_line =
-                BitmapDynLabel::<128>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                    .alignment(Alignment::CenterLeft);
+            y = crossink_internal::draw_section_label(strip, y, field.as_str());
+            let mut masked = String::new();
             if self.network_pass_len == 0 {
-                let _ = write!(value_line, "Password: not set");
+                masked.push_str("Not set");
             } else {
-                let shown = self.network_pass_len.min(28);
-                let _ = write!(value_line, "Password: ");
+                let shown = self.network_pass_len.min(24);
                 for _ in 0..shown {
-                    let _ = write!(value_line, "*");
+                    masked.push('*');
                 }
-                if self.network_pass_len > shown {
-                    let _ = write!(value_line, "...");
-                }
-                let _ = write!(value_line, " ({} chars)", self.network_pass_len);
+                let _ = write!(masked, "  ({} characters)", self.network_pass_len);
             }
-            value_line.draw(strip).unwrap();
-            y += meta_font.line_height + 8;
+            y = crossink_internal::draw_info_row(strip, y, "Password", masked.as_str());
+            y += 10;
 
             let keyboard_h = text_keyboard::TEXT_KEYBOARD_LARGE_HEIGHT;
             text_keyboard::draw(
                 strip,
-                Region::new(x, y, w, keyboard_h),
+                Region::new(
+                    crossink_internal::BODY_X,
+                    y,
+                    crossink_internal::BODY_W,
+                    keyboard_h,
+                ),
                 self.wifi_keyboard_layout(),
                 self.wifi_editor_char_idx,
-                title_font,
-                meta_font,
+                self.card_title_font(),
+                self.card_meta_font(),
             );
-            y += keyboard_h + NETWORK_STATUS_LINE_GAP;
-
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                "Vol up/down rows · Left/Right keys · OK select",
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            BitmapLabel::new(
-                Region::new(x, y, w, meta_font.line_height),
-                "Hold OK delete · done/back returns · Save persists",
-                meta_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
-            y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-            let mut msg_line =
-                BitmapDynLabel::<96>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                    .alignment(Alignment::CenterLeft);
-            let _ = write!(msg_line, "{}", self.wifi_editor_message);
-            msg_line.draw(strip).unwrap();
+            y += keyboard_h + 12;
+            crossink_internal::draw_note_box(
+                strip,
+                y,
+                &[
+                    self.wifi_editor_message,
+                    "Volume keys change row, Left/Right move, OK types.",
+                    "Hold OK to delete. Back returns; Save keeps it.",
+                ],
+            );
             return;
         }
 
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
-            "Scan SSID, enter password, choose default, then Save.",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let profile_prefix = if self.wifi_editor_field == 0 {
-            ">"
-        } else {
-            " "
-        };
-        let default_mark = if self.network_profile_slot == self.network_default_slot {
-            "*"
-        } else {
-            " "
-        };
-        let mut profile_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            profile_line,
-            "{} Profile {} {}",
-            profile_prefix,
-            default_mark,
-            self.current_wifi_profile_name()
-        );
-        profile_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let scan_prefix = if self.wifi_editor_field == 1 {
-            ">"
-        } else {
-            " "
-        };
-        let mut scan_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(scan_line, "{} Scan SSIDs", scan_prefix);
-        scan_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let scanned = if self.network_scan_count > 0 {
-            Self::ellipsize_ascii(self.wifi_scan_selected_str(), 28)
+        let is_default = self.network_profile_slot == self.network_default_slot;
+        let field = self.wifi_editor_field;
+        let mut profile = String::from(self.current_wifi_profile_name());
+        if is_default {
+            profile.push_str(" (default)");
+        }
+        let mut network = if self.network_scan_count > 0 {
+            Self::ellipsize_ascii(self.wifi_scan_selected_str(), 22)
         } else if self.network_ssid_len > 0 {
-            Self::ellipsize_ascii(self.network_ssid_str(), 28)
+            Self::ellipsize_ascii(self.network_ssid_str(), 22)
         } else {
-            String::from("scan first")
+            String::from("Scan first")
         };
-        let ssid_prefix = if self.wifi_editor_field == 2 {
-            ">"
-        } else {
-            " "
-        };
-        let mut ssid_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
         if self.network_scan_count > 0 {
             let _ = write!(
-                ssid_line,
-                "{} SSID       {} ({}/{})",
-                ssid_prefix,
-                scanned.as_str(),
+                network,
+                " {}/{}",
                 self.network_scan_selected + 1,
                 self.network_scan_count
             );
-        } else {
-            let _ = write!(ssid_line, "{} SSID       {}", ssid_prefix, scanned.as_str());
         }
-        ssid_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let pass_prefix = if self.wifi_editor_field == 3 {
-            ">"
-        } else {
-            " "
-        };
-        let mut pass_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
+        let mut password = String::new();
         if self.network_pass_len == 0 {
-            let _ = write!(pass_line, "{} Password   not set", pass_prefix);
+            password.push_str("Not set");
         } else {
-            let _ = write!(
-                pass_line,
-                "{} Password   saved ({} chars)",
-                pass_prefix, self.network_pass_len
-            );
+            let _ = write!(password, "Saved ({})", self.network_pass_len);
         }
-        pass_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
 
-        let default_prefix = if self.wifi_editor_field == 4 {
-            ">"
-        } else {
-            " "
-        };
-        let mut default_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            default_line,
-            "{} Set as default   {}",
-            default_prefix,
-            if self.network_profile_slot == self.network_default_slot {
-                "yes"
-            } else {
-                "no"
-            }
+        y = crossink_internal::draw_action_row(strip, y, "Profile", profile.as_str(), field == 0);
+        y = crossink_internal::draw_action_row(strip, y, "Scan for networks", "", field == 1);
+        y = crossink_internal::draw_action_row(strip, y, "Network", network.as_str(), field == 2);
+        y = crossink_internal::draw_action_row(strip, y, "Password", password.as_str(), field == 3);
+        y = crossink_internal::draw_action_row(
+            strip,
+            y,
+            "Use as default",
+            if is_default { "Yes" } else { "No" },
+            field == 4,
         );
-        default_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let save_prefix = if self.wifi_editor_field == 5 {
-            ">"
-        } else {
-            " "
-        };
-        let mut save_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(save_line, "{} Save to SETTINGS.TXT", save_prefix);
-        save_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP + 4;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
-            "Select scans/applies/edits · Left/Right cycles SSIDs",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
-            "Larger keyboard is used for password entry",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut msg_line =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(msg_line, "{}", self.wifi_editor_message);
-        msg_line.draw(strip).unwrap();
+        y = crossink_internal::draw_action_row(strip, y, "Save", "", field == 5);
+        y += crossink_internal::BLOCK_GAP;
+        crossink_internal::draw_note_box(
+            strip,
+            y,
+            &[
+                self.wifi_editor_message,
+                "Scan, pick a network, enter its password, then Save.",
+                "Left/Right switch networks. Wi-Fi turns off when you leave.",
+            ],
+        );
     }
 
     fn draw_network_status(&self, strip: &mut StripBuffer) {
@@ -5815,130 +5404,82 @@ impl HomeApp {
             "Loading"
         };
         self.draw_screen_header(strip, "Network Status", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 28;
+        let mut y = crossink_internal::BODY_TOP;
 
         if !self.network_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading local network settings...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(
+                strip,
+                y,
+                "Reading network settings",
+                "One moment.",
+            );
             return;
         }
 
-        let mut wifi =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            wifi,
-            "Wi-Fi: {}",
-            if self.network_wifi_configured {
-                "Configured"
-            } else {
-                "Not configured"
-            }
-        );
-        wifi.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let ssid = if self.network_wifi_configured {
-            Self::ellipsize_ascii(self.network_ssid_str(), 28)
-        } else {
-            String::from("-")
-        };
-        let mut ssid_line =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            ssid_line,
-            "Default: {} · SSID: {}",
+        let mut default_net = String::from(
             self.network_wifi
                 .profile_name(self.network_default_slot as usize),
-            ssid.as_str()
         );
-        ssid_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut settings_line =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            settings_line,
-            "Settings: {}",
-            if self.network_settings_found {
-                "_x4/SETTINGS.TXT"
-            } else {
-                "not found"
-            }
-        );
-        settings_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
-            "Radio: idle until Wi-Fi Transfer",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
-            "IP: shown when transfer starts",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut time_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(time_line, "Time Sync: ");
+        if self.network_wifi_configured {
+            default_net.push_str(" · ");
+            default_net.push_str(Self::ellipsize_ascii(self.network_ssid_str(), 20).as_str());
+        }
+        let mut sync = String::new();
         let _ = self
             .time_cache
-            .write_sync_summary(self.time_uptime_secs, &mut time_line);
-        time_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
+            .write_sync_summary(self.time_uptime_secs, &mut sync);
+        let mut battery = String::new();
+        let _ = time_status::battery_label(self.network_battery_mv, &mut battery);
+        let _ = write!(battery, " ({} mV)", self.network_battery_mv);
+        let mut uptime = String::new();
+        let mins = self.network_uptime_secs / 60;
+        if mins >= 60 {
+            let _ = write!(uptime, "{} h {} min", mins / 60, mins % 60);
+        } else {
+            let _ = write!(uptime, "{} min", mins);
+        }
 
-        let mut sd_line =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            sd_line,
-            "SD Card: {}",
-            if self.network_sd_ok { "OK" } else { "Missing" }
+        y = crossink_internal::draw_section_label(strip, y, "WI-FI");
+        y = crossink_internal::draw_info_row(
+            strip,
+            y,
+            "Status",
+            if self.network_wifi_configured {
+                "Set up"
+            } else {
+                "Not set up"
+            },
         );
-        sd_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut power_line =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(power_line, "Battery: {} mV", self.network_battery_mv);
-        power_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut uptime_line =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(
-            uptime_line,
-            "Uptime: {}s    Select refresh",
-            self.network_uptime_secs
+        y = crossink_internal::draw_info_row(strip, y, "Default", default_net.as_str());
+        y = crossink_internal::draw_info_row(strip, y, "Radio", "Off until needed");
+        y = crossink_internal::draw_info_row(strip, y, "IP address", "Shown in Transfer");
+        y += crossink_internal::BLOCK_GAP;
+        y = crossink_internal::draw_section_label(strip, y, "DEVICE");
+        y = crossink_internal::draw_info_row(strip, y, "Time sync", sync.as_str());
+        y = crossink_internal::draw_info_row(
+            strip,
+            y,
+            "SD card",
+            if self.network_sd_ok {
+                "OK"
+            } else {
+                "Not found"
+            },
         );
-        uptime_line.draw(strip).unwrap();
+        y = crossink_internal::draw_info_row(
+            strip,
+            y,
+            "Settings file",
+            if self.network_settings_found {
+                "Found"
+            } else {
+                "Not found"
+            },
+        );
+        y = crossink_internal::draw_info_row(strip, y, "Battery", battery.as_str());
+        y = crossink_internal::draw_info_row(strip, y, "Running for", uptime.as_str());
+        y += crossink_internal::BLOCK_GAP;
+        crossink_internal::draw_note_box(strip, y, &["Select refreshes this page"]);
     }
 
     fn draw_date_time(&self, strip: &mut StripBuffer) {
@@ -5948,108 +5489,86 @@ impl HomeApp {
             self.time_cache.freshness(self.time_uptime_secs).as_str()
         };
         self.draw_screen_header(strip, "Date & Time", status);
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 28;
+        let mut y = crossink_internal::BODY_TOP;
 
         if !self.time_status_loaded {
-            BitmapLabel::new(
-                Region::new(x, y, w, title_font.line_height),
-                "Reading cached time...",
-                title_font,
-            )
-            .alignment(Alignment::CenterLeft)
-            .draw(strip)
-            .unwrap();
+            crossink_internal::draw_empty_state(strip, y, "Reading the saved time", "One moment.");
             return;
         }
 
-        let mut time_line =
-            BitmapDynLabel::<64>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(time_line, "Time: ");
-        let _ = self
-            .time_cache
-            .write_time_value(self.time_uptime_secs, &mut time_line);
-        time_line.draw(strip).unwrap();
-        y += title_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut date_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(date_line, "Date: ");
-        let _ = self
-            .time_cache
-            .write_date_value(self.time_uptime_secs, &mut date_line);
-        date_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut tz_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(tz_line, "Timezone: {}", time_status::TIMEZONE_ID);
-        tz_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut sync_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(sync_line, "Sync: ");
-        let _ = self
-            .time_cache
-            .write_sync_summary(self.time_uptime_secs, &mut sync_line);
-        sync_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut clock_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = self
-            .time_cache
-            .write_clock_detail(self.time_uptime_secs, &mut clock_line);
-        clock_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut last_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(last_line, "Last sync: ");
-        let _ = self.time_cache.write_last_sync(&mut last_line);
-        last_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let mut result_line =
-            BitmapDynLabel::<80>::new(Region::new(x, y, w, meta_font.line_height), meta_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(result_line, "Last result: ");
-        if self.time_cache.last_sync_unix.is_none() && self.time_cache.last_sync_error.is_empty() {
-            let _ = write!(result_line, "Never");
-        } else if self.time_cache.last_sync_ok {
-            let _ = write!(result_line, "OK");
-        } else if self.time_cache.last_sync_error.is_empty() {
-            let _ = write!(result_line, "Failed");
-        } else {
-            let _ = write!(result_line, "{}", self.time_cache.last_sync_error.as_str());
-        }
-        result_line.draw(strip).unwrap();
-        y += meta_font.line_height + NETWORK_STATUS_LINE_GAP;
-
-        let prompt = match self.time_cache.freshness(self.time_uptime_secs) {
-            time_status::ClockFreshness::Live => "Select safely resyncs    Back returns",
-            time_status::ClockFreshness::Cached => "Cached; Select safely retries",
-            time_status::ClockFreshness::Unsynced => "Select syncs now    Back returns",
-        };
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
-            prompt,
-            meta_font,
+        // Large time with the date under it, as on the design's clock card.
+        let big = fonts::ui_heading_font_fixed();
+        let mut time_label = BitmapDynLabel::<32>::new(
+            Region::new(
+                crossink_internal::BODY_X + crossink_internal::ROW_TEXT_PAD_X,
+                y,
+                crossink_internal::BODY_W,
+                big.line_height,
+            ),
+            big,
         )
         .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        .semibold();
+        let _ = self
+            .time_cache
+            .write_time_value(self.time_uptime_secs, &mut time_label);
+        time_label.draw(strip).unwrap();
+        y += big.line_height + 2;
+        let body = fonts::ui_body_font_fixed();
+        let mut date_label = BitmapDynLabel::<64>::new(
+            Region::new(
+                crossink_internal::BODY_X + crossink_internal::ROW_TEXT_PAD_X,
+                y,
+                crossink_internal::BODY_W,
+                body.line_height,
+            ),
+            body,
+        )
+        .alignment(Alignment::CenterLeft);
+        let _ = self
+            .time_cache
+            .write_date_value(self.time_uptime_secs, &mut date_label);
+        date_label.draw(strip).unwrap();
+        y += body.line_height + crossink_internal::BLOCK_GAP;
+
+        let mut sync = String::new();
+        let _ = self
+            .time_cache
+            .write_sync_summary(self.time_uptime_secs, &mut sync);
+        let mut clock = String::new();
+        let _ = self
+            .time_cache
+            .write_clock_detail(self.time_uptime_secs, &mut clock);
+        let mut last = String::new();
+        let _ = self.time_cache.write_last_sync(&mut last);
+        let result = if self.time_cache.last_sync_unix.is_none()
+            && self.time_cache.last_sync_error.is_empty()
+        {
+            "Never"
+        } else if self.time_cache.last_sync_ok {
+            "OK"
+        } else if self.time_cache.last_sync_error.is_empty() {
+            "Failed"
+        } else {
+            self.time_cache.last_sync_error.as_str()
+        };
+
+        y = crossink_internal::draw_section_label(strip, y, "SYNC");
+        y = crossink_internal::draw_info_row(strip, y, "Time zone", time_status::TIMEZONE_ID);
+        y = crossink_internal::draw_info_row(strip, y, "Status", sync.as_str());
+        if !clock.is_empty() {
+            y = crossink_internal::draw_info_row(strip, y, "Clock", clock.as_str());
+        }
+        y = crossink_internal::draw_info_row(strip, y, "Last sync", last.as_str());
+        y = crossink_internal::draw_info_row(strip, y, "Last result", result);
+        y += crossink_internal::BLOCK_GAP;
+
+        let prompt = match self.time_cache.freshness(self.time_uptime_secs) {
+            time_status::ClockFreshness::Live => "Select syncs again. Wi-Fi is used briefly.",
+            time_status::ClockFreshness::Cached => "Saved time. Select syncs over Wi-Fi.",
+            time_status::ClockFreshness::Unsynced => "Select syncs now over Wi-Fi.",
+        };
+        crossink_internal::draw_note_box(strip, y, &[prompt]);
     }
 
     fn draw_lua_grid_cell(
