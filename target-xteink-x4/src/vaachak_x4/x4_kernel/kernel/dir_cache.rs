@@ -109,6 +109,7 @@ impl DirCache {
 
         let count = list_root_files(sd, &mut self.entries)?;
         self.count = count;
+        self.load_added_order(sd);
         sort_entries(&mut self.entries, self.count);
         self.load_host_title_map(sd);
         self.load_titles(sd);
@@ -117,6 +118,32 @@ impl DirCache {
         }
         self.valid = true;
         Ok(())
+    }
+
+    /// Books the X4 added itself (Get books, Wi-Fi Transfer) rank above
+    /// every dated file, the latest first.
+    fn load_added_order(&mut self, sd: &SdStorage) {
+        use crate::vaachak_x4::library::order;
+        let mut buf = [0u8; 4096];
+        let n = match read_file_start_in_dir(sd, X4_DIR, order::ADDED_FILE, &mut buf) {
+            Ok((_, n)) => n,
+            Err(_) => return,
+        };
+        for (line_no, line) in buf[..n].split(|&b| b == b'\n').enumerate() {
+            let name = trim_ascii_title_part(line);
+            if name.is_empty() {
+                continue;
+            }
+            for i in 0..self.count {
+                if self.entries[i]
+                    .name_str()
+                    .as_bytes()
+                    .eq_ignore_ascii_case(name)
+                {
+                    self.entries[i].added = order::added_rank(line_no);
+                }
+            }
+        }
     }
 
     fn load_host_title_map(&mut self, sd: &SdStorage) {
@@ -296,10 +323,15 @@ fn sort_entries(entries: &mut [DirEntry], count: usize) {
     }
 }
 
-// directories before files, then case-insensitive name order
+// directories before files, then the most recently added first (so new
+// downloads and uploads are at the top of Library), then case-insensitive
+// name order for files with the same or no date
 fn entry_gt(a: &DirEntry, b: &DirEntry) -> bool {
     if a.is_dir != b.is_dir {
         return !a.is_dir;
+    }
+    if a.added != b.added {
+        return a.added < b.added;
     }
     let an = a.name_str().as_bytes();
     let bn = b.name_str().as_bytes();

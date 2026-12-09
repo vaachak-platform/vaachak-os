@@ -803,6 +803,22 @@ pub fn remember_sync(unix: u64, uptime_secs: u32) {
     RAM_SYNC_UNIX.store(unix.min(u64::from(u32::MAX)) as u32, Ordering::Relaxed);
 }
 
+/// Local date and time from this boot's sync, for dating files written to
+/// the card: (year, month 1-12, day 1-31, hour, minute, second). None until
+/// the clock has been set since power-on.
+pub fn ram_local_time(uptime_secs: u32) -> Option<(i32, u8, u8, u8, u8, u8)> {
+    use core::sync::atomic::Ordering;
+    let base = u64::from(RAM_SYNC_UNIX.load(Ordering::Relaxed));
+    if base == 0 {
+        return None;
+    }
+    let at = RAM_SYNC_UPTIME.load(Ordering::Relaxed);
+    let unix = base.saturating_add(u64::from(uptime_secs.saturating_sub(at)));
+    let t = local_datetime(unix);
+    let second = (unix % 60) as u8;
+    Some((t.year, t.month, t.day, t.hour, t.minute, second))
+}
+
 /// Prefer this boot's in-memory sync over an older (or missing) TIME.TXT.
 pub fn apply_ram_sync(cache: &mut TimeCache) {
     use core::sync::atomic::Ordering;

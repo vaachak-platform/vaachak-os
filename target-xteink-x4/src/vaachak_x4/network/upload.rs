@@ -294,8 +294,8 @@ pub async fn run_upload_mode(
     let ip_len = stack_fmt(&mut ip_buf, |w| {
         let _ = write!(
             w,
-            "({}.{}.{}.{})",
-            ip_octets[0], ip_octets[1], ip_octets[2], ip_octets[3]
+            "{}{}.{}.{}.{}",
+            IP_LINE_PREFIX, ip_octets[0], ip_octets[1], ip_octets[2], ip_octets[3]
         );
     });
     let ip_str = core::str::from_utf8(&ip_buf[..ip_len]).unwrap_or("???");
@@ -305,7 +305,7 @@ pub async fn run_upload_mode(
 
     info!(
         "upload: serving at http://x4.local/  ({})",
-        core::str::from_utf8(&ip_buf[1..ip_len.saturating_sub(1)]).unwrap_or("?")
+        ip_str.trim_start_matches(IP_LINE_PREFIX)
     );
 
     render_screen(
@@ -541,6 +541,18 @@ where
         return ServerEvent::Nothing;
     }
 
+    if is_get && path == b"/catalogs" {
+        handle_catalogs_get(&mut socket, sd).await;
+        close_socket(&mut socket).await;
+        return ServerEvent::Nothing;
+    }
+
+    if is_post && path == b"/catalogs" {
+        handle_catalogs_save(&mut socket, sd, headers, initial_body).await;
+        close_socket(&mut socket).await;
+        return ServerEvent::Nothing;
+    }
+
     if is_get && path == b"/v2/stat" {
         handle_v2_stat(&mut socket, sd, target).await;
         close_socket(&mut socket).await;
@@ -602,6 +614,12 @@ where
 
         match handle_upload(&mut socket, sd, target_dir, boundary, initial_body).await {
             Ok((name_buf, name_len)) => {
+                if target_dir.is_none_or(|d| d.trim_matches('/').is_empty()) {
+                    // A book in the card root: list it first in Library.
+                    if let Ok(name) = core::str::from_utf8(&name_buf[..name_len as usize]) {
+                        let _ = storage::note_added(sd, name);
+                    }
+                }
                 let _ = socket.write_all(HTTP_200_TEXT).await;
                 let _ = socket.write_all(b"OK").await;
                 let _ = socket.flush().await;
@@ -624,6 +642,63 @@ where
     let _ = socket.flush().await;
     close_socket(&mut socket).await;
     ServerEvent::Nothing
+}
+
+/// Catalogs tab: the Get books > My catalogs list, passwords masked.
+async fn handle_catalogs_get(socket: &mut TcpSocket<'_>, sd: &SdStorage) {
+    use crate::vaachak_x4::catalog::sources;
+    let list = crate::vaachak_x4::catalog::mode::load_user_catalogs(sd);
+    let json = sources::catalogs_json(&list);
+    let _ = socket.write_all(HTTP_200_JSON).await;
+    let _ = socket.write_all(json.as_bytes()).await;
+    let _ = socket.flush().await;
+}
+
+/// Catalogs tab: save the edited list to /VAACHAK/CATALOGS.TXT. Passwords
+/// left as "(saved)" keep the stored ones.
+async fn handle_catalogs_save(
+    socket: &mut TcpSocket<'_>,
+    sd: &SdStorage,
+    headers: &[u8],
+    initial_body: &[u8],
+) {
+    use crate::vaachak_x4::catalog::sources;
+    if extract_content_length(headers).unwrap_or(0) > sources::USER_CATALOGS_MAX_BYTES {
+        send_error_response(
+            socket,
+            "The catalog list is too long. Remove some catalogs.",
+        )
+        .await;
+        return;
+    }
+    let mut body = alloc::vec![0u8; sources::USER_CATALOGS_MAX_BYTES];
+    let n = read_small_body(socket, headers, initial_body, &mut body).await;
+    let Ok(text) = core::str::from_utf8(&body[..n]) else {
+        send_error_response(socket, "The catalog list was not readable text. Try again.").await;
+        return;
+    };
+    let mut edited = match sources::parse_catalog_form(text) {
+        Ok(list) => list,
+        Err(msg) => {
+            send_error_response(socket, &msg).await;
+            return;
+        }
+    };
+    let stored = crate::vaachak_x4::catalog::mode::load_user_catalogs(sd);
+    sources::merge_saved_passwords(&mut edited, &stored);
+    let file = sources::format_user_catalogs(&edited);
+    if storage::write_in_x4(sd, sources::USER_CATALOGS_FILE, file.as_bytes()).is_err() {
+        send_error_response(
+            socket,
+            "The SD card could not be written. Check that it is inserted and has free space.",
+        )
+        .await;
+        return;
+    }
+    info!("upload: saved {} catalogs", edited.len());
+    let _ = socket.write_all(HTTP_200_TEXT).await;
+    let _ = socket.write_all(b"OK").await;
+    let _ = socket.flush().await;
 }
 
 async fn handle_v2_stat(socket: &mut TcpSocket<'_>, sd: &SdStorage, target: &[u8]) {
@@ -2343,6 +2418,9 @@ async fn drain_until_back() {
     }
 }
 
+/// Marks the line with the numeric address in `render_screen`.
+const IP_LINE_PREFIX: &str = "ip:";
+
 async fn render_screen(
     epd: &mut Epd,
     strip: &mut StripBuffer,
@@ -2363,6 +2441,34 @@ async fn render_screen(
             if first {
                 y = crossink_internal::draw_empty_state(s, y, line, "");
                 first = false;
+                continue;
+            }
+            if let Some(ip) = line.strip_prefix(IP_LINE_PREFIX) {
+                // The address as numbers, for computers that can't find
+                // x4.local: as large as the name above, without a second box.
+                let small = Region::new(
+                    crossink_internal::BODY_X,
+                    y,
+                    crossink_internal::BODY_W,
+                    body.line_height,
+                );
+                BitmapLabel::new(small, "or", body)
+                    .alignment(Alignment::Center)
+                    .draw(s)
+                    .unwrap();
+                let big = fonts::ui_heading_font_fixed();
+                let row = Region::new(
+                    crossink_internal::BODY_X,
+                    small.y + small.h + 4,
+                    crossink_internal::BODY_W,
+                    big.line_height + 8,
+                );
+                BitmapLabel::new(row, ip, big)
+                    .alignment(Alignment::Center)
+                    .semibold()
+                    .draw(s)
+                    .unwrap();
+                y = row.y + row.h + 12;
                 continue;
             }
             if line.starts_with("http://") {

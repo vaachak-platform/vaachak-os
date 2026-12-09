@@ -3528,10 +3528,15 @@ impl HomeApp {
 
             // Get books
             (1, 4) => Transition::Push(AppId::Upload),
+            (1, idx @ 1..=3) => {
+                crate::vaachak_x4::catalog::mode::SELECTED_SOURCE
+                    .store((idx - 1) as u8, core::sync::atomic::Ordering::Relaxed);
+                Transition::Push(AppId::Catalog)
+            }
             (1, _) => {
                 self.open_placeholder(
                     Self::category_item_title(1, self.selected),
-                    "Catalog downloads are coming in\nthe next update.\n\nFor now, use Wi-Fi Transfer to\nsend books from a computer.",
+                    "BookOrbit is coming in a later\nupdate.\n\nFor now, use the free catalogs or\nWi-Fi Transfer to get books.",
                     ReturnTarget::CategoryItems,
                     ctx,
                 );
@@ -4639,7 +4644,7 @@ impl HomeApp {
             (1, 0) => "BookOrbit",
             (1, 1) => "Project Gutenberg",
             (1, 2) => "Standard Ebooks",
-            (1, 3) => "ManyBooks",
+            (1, 3) => "My catalogs",
             (1, 4) => "Wi-Fi Transfer",
             (2, 0) => "Calendar",
             (2, 1) => "Panchang",
@@ -4672,8 +4677,8 @@ impl HomeApp {
             (0, 2) => "Places you saved in books",
             (1, 0) => "Home library, syncs reading progress",
             (1, 1) => "Public-domain classics",
-            (1, 2) => "Carefully typeset public-domain books",
-            (1, 3) => "Free classics and indie titles",
+            (1, 2) => "Newest carefully typeset classics",
+            (1, 3) => "OPDS catalogs listed on the SD card",
             (1, 4) => "Send files from a browser on your computer",
             (2, 0) => "Month view and SD events",
             (2, 1) => "Tithi, paksha and the day's mantra",
