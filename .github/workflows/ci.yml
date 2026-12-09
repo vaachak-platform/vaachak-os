@@ -59,12 +59,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # esp-rs/xtensa-toolchain@v1 downloads an install script that no
+      # longer exists upstream (404), so install the toolchain with espup.
       - name: Install Xtensa Rust toolchain
-        uses: esp-rs/xtensa-toolchain@v1
-        with:
-          default: false
-          buildtargets: esp32s3
-          ldproxy: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/espup" \
+            https://github.com/esp-rs/espup/releases/latest/download/espup-x86_64-unknown-linux-gnu
+          chmod +x "$RUNNER_TEMP/espup"
+          "$RUNNER_TEMP/espup" install --targets esp32s3 --std=false \
+            --export-file "$RUNNER_TEMP/export-esp.sh"
+          source "$RUNNER_TEMP/export-esp.sh"
+          echo "PATH=$PATH" >> "$GITHUB_ENV"
+          [ -n "${LIBCLANG_PATH:-}" ] && echo "LIBCLANG_PATH=$LIBCLANG_PATH" >> "$GITHUB_ENV" || true
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
