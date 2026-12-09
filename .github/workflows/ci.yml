@@ -61,6 +61,8 @@ jobs:
 
       # esp-rs/xtensa-toolchain@v1 downloads an install script that no
       # longer exists upstream (404), so install the toolchain with espup.
+      # Pinned to the toolchain contemporary with esp-hal 1.0: the newest
+      # one (GCC esp-16) fails to link esp-hal 1.0 with an l32r relocation error.
       - name: Install Xtensa Rust toolchain
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -69,6 +71,7 @@ jobs:
             https://github.com/esp-rs/espup/releases/latest/download/espup-x86_64-unknown-linux-gnu
           chmod +x "$RUNNER_TEMP/espup"
           "$RUNNER_TEMP/espup" install --targets esp32s3 \
+            --toolchain-version 1.90.0.0 \
             --export-file "$RUNNER_TEMP/export-esp.sh"
           source "$RUNNER_TEMP/export-esp.sh"
           echo "PATH=$PATH" >> "$GITHUB_ENV"
