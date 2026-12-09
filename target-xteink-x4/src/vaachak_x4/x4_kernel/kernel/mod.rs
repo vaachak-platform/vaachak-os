@@ -14,9 +14,11 @@ pub mod dir_cache;
 pub mod handle;
 pub mod rtc_session;
 pub mod scheduler;
+pub mod screenshot;
 pub mod sleep_bitmap;
 pub mod tasks;
 pub mod timing;
+pub mod usb_commands;
 pub mod wake;
 pub mod work_queue;
 
@@ -50,6 +52,18 @@ pub struct Kernel {
     // true when RED RAM is out of sync with BW after a skipped
     // phase3_sync (rapid navigation); next partial uses inv_red
     pub(crate) red_stale: bool,
+
+    // Power is held back until release so Power + Down can take a
+    // screenshot without first opening the quick menu
+    pub(crate) power_pending: bool,
+    pub(crate) power_chord_used: bool,
+    // next SHOTnnnn number to try (0 = not looked up yet)
+    pub(crate) next_shot: u16,
+    // "Screenshot saved" note on screen: where, and when to clear it
+    pub(crate) shot_note: Option<(
+        crate::vaachak_x4::x4_kernel::ui::Region,
+        embassy_time::Instant,
+    )>,
 }
 
 impl Kernel {
@@ -75,6 +89,10 @@ impl Kernel {
             cached_battery_mv: battery_mv,
             partial_refreshes: 0,
             red_stale: false,
+            power_pending: false,
+            power_chord_used: false,
+            next_shot: 0,
+            shot_note: None,
         }
     }
 

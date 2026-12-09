@@ -16,6 +16,9 @@ pub enum Event {
     Release(Button),
     LongPress(Button),
     Repeat(Button),
+    // a second button pressed while Power is held (Power + Down takes a
+    // screenshot); the kernel consumes it, apps never see it
+    PowerChord(Button),
 }
 
 struct EventQueue {
@@ -59,6 +62,9 @@ pub struct InputDriver {
     long_press_fired: bool,
     last_repeat: Instant,
     hold_consumed: bool,
+    chord_candidate: Option<Button>,
+    chord_since: Instant,
+    chord_fired: bool,
     queue: EventQueue,
 }
 
@@ -74,6 +80,9 @@ impl InputDriver {
             long_press_fired: false,
             last_repeat: now,
             hold_consumed: false,
+            chord_candidate: None,
+            chord_since: now,
+            chord_fired: false,
             queue: EventQueue::new(),
         }
     }
@@ -110,6 +119,8 @@ impl InputDriver {
             };
 
         if debounced != self.stable {
+            self.chord_candidate = None;
+            self.chord_fired = false;
             if let Some(old) = self.stable {
                 self.queue.push(Event::Release(old));
                 self.hold_consumed = false;
@@ -122,6 +133,13 @@ impl InputDriver {
             }
             self.stable = debounced;
             return self.queue.pop();
+        }
+
+        if self.stable == Some(Button::Power)
+            && !self.chord_fired
+            && let Some(ev) = self.poll_power_chord(now)
+        {
+            return Some(ev);
         }
 
         if let Some(btn) = self.stable
@@ -145,6 +163,25 @@ impl InputDriver {
         }
 
         None
+    }
+
+    // second button while Power is held; fires once per Power hold and
+    // stops the hold from turning into LongPress (sleep)
+    fn poll_power_chord(&mut self, now: Instant) -> Option<Event> {
+        let other = board::read_power_chord(&mut self.hw);
+        if other != self.chord_candidate {
+            self.chord_candidate = other;
+            self.chord_since = now;
+            return None;
+        }
+        let btn = other?;
+        if now - self.chord_since < Duration::from_millis(board::INPUT_DEBOUNCE_MS) {
+            return None;
+        }
+        self.chord_fired = true;
+        self.hold_consumed = true;
+        log::info!("input: PowerChord({:?})", btn);
+        Some(Event::PowerChord(btn))
     }
 
     fn read_raw(&mut self) -> Option<Button> {

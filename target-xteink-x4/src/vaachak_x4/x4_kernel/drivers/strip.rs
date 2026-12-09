@@ -133,6 +133,24 @@ impl StripBuffer {
         (STRIP_BUF_SIZE / rb) as u16
     }
 
+    // read back one pixel in logical coords; true = black. Pixels outside
+    // the current window read as white. Used by the screenshot writer,
+    // which draws the screen one window at a time and copies it out.
+    pub fn logical_pixel_is_black(&self, lx: u16, ly: u16) -> bool {
+        let (px, py) = self.to_physical(lx, ly);
+        if px < self.win_x || px >= self.win_x + self.win_w {
+            return false;
+        }
+        if py < self.win_y || py >= self.win_y + self.win_h {
+            return false;
+        }
+        let local_x = (px - self.win_x) as usize;
+        let local_y = (py - self.win_y) as usize;
+        let idx = (local_x / 8) + (local_y * self.row_bytes as usize);
+        let bit = 7 - (local_x % 8);
+        self.buf[idx] & (1 << bit) == 0
+    }
+
     fn to_physical(&self, lx: u16, ly: u16) -> (u16, u16) {
         match self.rotation {
             Rotation::Deg0 => (lx, ly),

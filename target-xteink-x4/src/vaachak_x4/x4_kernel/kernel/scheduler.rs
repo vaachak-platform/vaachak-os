@@ -19,6 +19,7 @@ use embassy_time::{Duration, Ticker, with_timeout};
 use log::info;
 
 use super::app::{AppLayer, Redraw, Transition};
+use super::screenshot::{self, ShotTarget};
 use crate::vaachak_x4::x4_kernel::board::button::Button;
 use crate::vaachak_x4::x4_kernel::drivers::battery;
 use crate::vaachak_x4::x4_kernel::drivers::input::Event;
@@ -37,7 +38,62 @@ fn is_power_event(ev: Event) -> bool {
     )
 }
 
+// what the Power hold-back makes of one input event
+enum PowerGate {
+    // dispatch as usual
+    Pass,
+    // drop it (Power press held back, or released after a chord)
+    Swallow,
+    // Power released without a chord: dispatch the held-back tap now
+    Tap,
+    // another button pressed while Power is held
+    Chord(Button),
+}
+
 impl super::Kernel {
+    // Power opens the quick menu on press, which would put the menu into
+    // every Power + Down screenshot. So Power is held back until release
+    // and replayed as a tap then, unless a chord used it.
+    fn gate_power(&mut self, ev: Event) -> PowerGate {
+        match ev {
+            Event::Press(Button::Power) => {
+                self.power_pending = true;
+                self.power_chord_used = false;
+                PowerGate::Swallow
+            }
+            Event::PowerChord(b) => {
+                if self.power_pending {
+                    self.power_chord_used = true;
+                }
+                PowerGate::Chord(b)
+            }
+            Event::Release(Button::Power) => {
+                let tap = self.power_pending && !self.power_chord_used;
+                self.power_pending = false;
+                self.power_chord_used = false;
+                if tap {
+                    PowerGate::Tap
+                } else {
+                    PowerGate::Swallow
+                }
+            }
+            Event::LongPress(Button::Power) => {
+                self.power_pending = false;
+                self.power_chord_used = false;
+                PowerGate::Pass
+            }
+            Event::Repeat(Button::Power) => PowerGate::Swallow,
+            _ => PowerGate::Pass,
+        }
+    }
+
+    fn on_power_chord(&mut self, b: Button) {
+        if b == Button::VolDown {
+            info!("input: Power + Down, screenshot requested");
+            screenshot::request(ShotTarget::Sd);
+        }
+    }
+
     // render boot console to EPD; call before boot() to show
     // hardware init progress in the built-in mono font
     pub async fn show_boot_console(&mut self, console: &super::BootConsole) {
@@ -104,6 +160,11 @@ impl super::Kernel {
                 self.handle_special_mode(app_mgr).await;
                 continue;
             }
+
+            if let Some(target) = screenshot::SCREENSHOT_REQUEST.try_take() {
+                self.take_screenshot(app_mgr, target).await;
+            }
+            self.clear_shot_note_when_due(app_mgr);
 
             // async point 1: wait for input or tick
             let hw_event = match select(tasks::INPUT_EVENTS.receive(), work_ticker.next()).await {
@@ -200,6 +261,12 @@ impl super::Kernel {
 
         app_mgr.apply_transition(Transition::Pop, &mut self.handle());
         app_mgr.request_full_redraw();
+
+        // the special mode read input itself; start the next Power press
+        // clean and drop any screenshot asked for while it ran
+        self.power_pending = false;
+        self.power_chord_used = false;
+        screenshot::SCREENSHOT_REQUEST.reset();
     }
 
     // returns true if caller should call enter_sleep
@@ -211,11 +278,30 @@ impl super::Kernel {
     fn handle_input<A: AppLayer>(&mut self, hw_event: Event, app_mgr: &mut A) -> bool {
         let _ = tasks::IDLE_SLEEP_DUE.try_take();
 
+        match self.gate_power(hw_event) {
+            PowerGate::Pass => {}
+            PowerGate::Swallow => return false,
+            PowerGate::Chord(b) => {
+                self.on_power_chord(b);
+                return false;
+            }
+            PowerGate::Tap => {
+                self.dispatch_input(Event::Press(Button::Power), app_mgr);
+                self.dispatch_input(Event::Release(Button::Power), app_mgr);
+                return false;
+            }
+        }
+
         if hw_event == Event::LongPress(Button::Power) {
             info!("handle_input: LongPress(Power) detected, triggering sleep");
             return true;
         }
 
+        self.dispatch_input(hw_event, app_mgr);
+        false
+    }
+
+    fn dispatch_input<A: AppLayer>(&mut self, hw_event: Event, app_mgr: &mut A) {
         let suppressed_before = app_mgr.suppress_deferred_input();
         let transition = app_mgr.dispatch_event(hw_event, &mut *self.bm_cache);
         let power = is_power_event(hw_event);
@@ -232,8 +318,6 @@ impl super::Kernel {
                 tasks::request_hold_reset();
             }
         }
-
-        false
     }
 
     // shared housekeeping body: battery, sd probe, bookmark flush, stats
@@ -482,25 +566,40 @@ impl super::Kernel {
             if let Some(hw_event) = ev {
                 let _ = tasks::IDLE_SLEEP_DUE.try_take();
 
-                // power long-press triggers sleep after EPD finishes
-                if hw_event == Event::LongPress(Button::Power) {
-                    info!("busy_wait: LongPress(Power) during waveform, will sleep after");
-                    sleep_requested = true;
-                    continue;
-                }
+                let events: [Option<Event>; 2] = match self.gate_power(hw_event) {
+                    PowerGate::Pass => [Some(hw_event), None],
+                    PowerGate::Swallow => [None, None],
+                    PowerGate::Chord(b) => {
+                        self.on_power_chord(b);
+                        [None, None]
+                    }
+                    PowerGate::Tap => [
+                        Some(Event::Press(Button::Power)),
+                        Some(Event::Release(Button::Power)),
+                    ],
+                };
 
-                let suppressed_before = app_mgr.suppress_deferred_input();
-                if !suppressed_before {
-                    let t = app_mgr.dispatch_event(hw_event, &mut *self.bm_cache);
-                    let power = is_power_event(hw_event);
+                for hw_event in events.into_iter().flatten() {
+                    // power long-press triggers sleep after EPD finishes
+                    if hw_event == Event::LongPress(Button::Power) {
+                        info!("busy_wait: LongPress(Power) during waveform, will sleep after");
+                        sleep_requested = true;
+                        continue;
+                    }
 
-                    if t != Transition::None && deferred.is_none() {
-                        deferred = Some(t);
-                        if !power {
+                    let suppressed_before = app_mgr.suppress_deferred_input();
+                    if !suppressed_before {
+                        let t = app_mgr.dispatch_event(hw_event, &mut *self.bm_cache);
+                        let power = is_power_event(hw_event);
+
+                        if t != Transition::None && deferred.is_none() {
+                            deferred = Some(t);
+                            if !power {
+                                tasks::request_hold_reset();
+                            }
+                        } else if app_mgr.suppress_deferred_input() != suppressed_before && !power {
                             tasks::request_hold_reset();
                         }
-                    } else if app_mgr.suppress_deferred_input() != suppressed_before && !power {
-                        tasks::request_hold_reset();
                     }
                 }
             }
@@ -740,6 +839,218 @@ impl super::Kernel {
                 let _ = pin.set_high();
             }
         });
+    }
+
+    // redraw the current screen into a BMP on the card or over USB
+    async fn take_screenshot<A: AppLayer>(&mut self, app_mgr: &mut A, target: ShotTarget) {
+        use crate::vaachak_x4::x4_kernel::drivers::storage;
+        use embassy_time::Instant;
+        use screenshot::{SHOTS_DIR, SHOTS_PARENT_DIR};
+
+        let started = Instant::now();
+        let rotation = self.epd.rotation();
+        let panel = self.epd.panel_rotation();
+        let (width, height) = screenshot::logical_size(rotation);
+        let epd = &self.epd;
+        let transform = |x, y, w, h| epd.transform_region(x, y, w, h);
+        let draw = |s: &mut StripBuffer| app_mgr.draw(s);
+
+        match target {
+            ShotTarget::Usb => {
+                let mut out = screenshot::UsbShotWriter::new();
+                esp_println::println!(
+                    "SHOT-BEGIN {} {} {}",
+                    width,
+                    height,
+                    screenshot::bmp_file_len(width, height)
+                );
+                let _ = screenshot::capture::<_, _, _, ()>(
+                    self.strip,
+                    rotation,
+                    panel,
+                    transform,
+                    &draw,
+                    &mut |data| {
+                        out.write(data);
+                        Ok(())
+                    },
+                );
+                out.finish();
+                esp_println::println!("SHOT-END {} {}", out.total, out.sum);
+                esp_println::println!(
+                    "cmd: shot usb {}x{} in {} ms",
+                    width,
+                    height,
+                    started.elapsed().as_millis()
+                );
+            }
+            ShotTarget::Sd => {
+                if !self.sd_ok {
+                    esp_println::println!("cmd: shot error no SD card");
+                    self.show_shot_note(app_mgr, "No SD card for the screenshot")
+                        .await;
+                    return;
+                }
+                let _ = storage::ensure_dir_in_dir(&self.sd, SHOTS_PARENT_DIR, SHOTS_DIR);
+                let Some((n, name)) = screenshot::next_free_name(&self.sd, self.next_shot) else {
+                    esp_println::println!("cmd: shot error SHOTS folder is full");
+                    self.show_shot_note(app_mgr, "Screenshots folder is full")
+                        .await;
+                    return;
+                };
+                let name_str = core::str::from_utf8(&name).unwrap_or("SHOT0000.BMP");
+                let sd = &self.sd;
+                let mut first = true;
+                let result = screenshot::capture(
+                    self.strip,
+                    rotation,
+                    panel,
+                    transform,
+                    &draw,
+                    &mut |data| {
+                        let r = if first {
+                            storage::write_file_in_subdir(
+                                sd,
+                                SHOTS_PARENT_DIR,
+                                SHOTS_DIR,
+                                name_str,
+                                data,
+                            )
+                        } else {
+                            storage::append_file_in_subdir(
+                                sd,
+                                SHOTS_PARENT_DIR,
+                                SHOTS_DIR,
+                                name_str,
+                                data,
+                            )
+                        };
+                        first = false;
+                        r
+                    },
+                );
+
+                match result {
+                    Ok(()) => {
+                        self.next_shot = n + 1;
+                        esp_println::println!(
+                            "cmd: shot saved /{}/{}/{} in {} ms",
+                            SHOTS_PARENT_DIR,
+                            SHOTS_DIR,
+                            name_str,
+                            started.elapsed().as_millis()
+                        );
+                        let mut note = *b"Screenshot saved: SHOT0000";
+                        note[18..26].copy_from_slice(&name[..8]);
+                        let note = core::str::from_utf8(&note).unwrap_or("Screenshot saved");
+                        self.show_shot_note(app_mgr, note).await;
+                    }
+                    Err(e) => {
+                        esp_println::println!("cmd: shot error write failed {:?}", e);
+                        let _ = storage::delete_file_in_subdir(
+                            &self.sd,
+                            SHOTS_PARENT_DIR,
+                            SHOTS_DIR,
+                            name_str,
+                        );
+                        self.show_shot_note(app_mgr, "Screenshot could not be saved")
+                            .await;
+                    }
+                }
+            }
+        }
+    }
+
+    // short boxed note near the bottom of the screen, drawn over the
+    // current app with one partial refresh; the run loop clears it
+    async fn show_shot_note<A: AppLayer>(&mut self, app_mgr: &mut A, text: &str) {
+        use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapLabel;
+        use crate::vaachak_x4::x4_kernel::ui::{Alignment, Region};
+        use embassy_time::{Instant, Timer};
+        use embedded_graphics_core::draw_target::DrawTarget;
+        use embedded_graphics_core::pixelcolor::BinaryColor;
+
+        const NOTE_SHOW_MS: u64 = 2500;
+
+        let (width, height) = screenshot::logical_size(self.epd.rotation());
+        let font = crate::vaachak_x4::x4_apps::fonts::chrome_font();
+        let box_w = 360u16.min(width - 16);
+        let box_h = font.line_height + 28;
+        let region = Region::new(
+            (width - box_w) / 2,
+            height.saturating_sub(box_h + 96),
+            box_w,
+            box_h,
+        )
+        .align8();
+
+        let draw = |s: &mut StripBuffer| {
+            app_mgr.draw(s);
+            let outer = region.to_rect();
+            let inner = Region::new(region.x + 3, region.y + 3, region.w - 6, region.h - 6);
+            let _ = s.fill_solid(&outer, BinaryColor::On);
+            let _ = s.fill_solid(&inner.to_rect(), BinaryColor::Off);
+            let _ = BitmapLabel::new(
+                Region::new(
+                    region.x,
+                    region.y + (region.h - font.line_height) / 2,
+                    region.w,
+                    font.line_height,
+                ),
+                text,
+                font,
+            )
+            .alignment(Alignment::Center)
+            .draw(s);
+        };
+
+        let rs = if self.red_stale {
+            self.epd.partial_phase1_bw_inv_red(
+                self.strip,
+                region.x,
+                region.y,
+                region.w,
+                region.h,
+                &mut self.delay,
+                &draw,
+            )
+        } else {
+            self.epd.partial_phase1_bw(
+                self.strip,
+                region.x,
+                region.y,
+                region.w,
+                region.h,
+                &mut self.delay,
+                &draw,
+            )
+        };
+
+        let Some(rs) = rs else {
+            return;
+        };
+        self.epd.partial_start_du(&rs);
+        while self.epd.is_busy() {
+            Timer::after(embassy_time::Duration::from_millis(timing::TICK_MS)).await;
+        }
+        self.epd.partial_phase3_sync(self.strip, &rs, &draw);
+        self.red_stale = false;
+        self.partial_refreshes += 1;
+        self.epd.power_off_async().await;
+
+        self.shot_note = Some((
+            region,
+            Instant::now() + embassy_time::Duration::from_millis(NOTE_SHOW_MS),
+        ));
+    }
+
+    fn clear_shot_note_when_due<A: AppLayer>(&mut self, app_mgr: &mut A) {
+        if let Some((region, due)) = self.shot_note
+            && embassy_time::Instant::now() >= due
+        {
+            self.shot_note = None;
+            app_mgr.ctx_mut().mark_dirty(region);
+        }
     }
 
     pub fn log_stats(&self) {

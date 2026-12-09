@@ -238,6 +238,20 @@ async fn main(spawner: embassy_executor::Spawner) -> ! {
         .spawn(work_queue::worker_task())
         .expect("spawn worker_task");
 
+    // USB serial commands (key presses, screenshots) for scripted docs.
+    // Read-only use of the USB Serial/JTAG FIFO; esp-println keeps writing
+    // the log to the same port.
+    {
+        use crate::vaachak_x4::x4_kernel::kernel::usb_commands;
+        // SAFETY: nothing else in the firmware takes USB_DEVICE; esp-println
+        // writes its registers directly and never reads the receive FIFO
+        let usb = unsafe { esp_hal::peripherals::USB_DEVICE::steal() };
+        let (rx, _tx) = esp_hal::usb_serial_jtag::UsbSerialJtag::new(usb).split();
+        spawner
+            .spawn(usb_commands::usb_command_task(rx))
+            .expect("spawn usb_command_task");
+    }
+
     info!("kernel ready.");
     kernel.run(&mut app_layer).await
 }

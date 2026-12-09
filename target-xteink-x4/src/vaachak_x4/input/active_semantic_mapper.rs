@@ -103,6 +103,9 @@ impl VaachakActiveInputSemanticMapper {
             ImportedInputEvent::Repeat(button) => {
                 ImportedActionEvent::Repeat(Self::map_button(swap, button))
             }
+            ImportedInputEvent::PowerChord(button) => {
+                ImportedActionEvent::Release(Self::map_button(swap, button))
+            }
         }
     }
 

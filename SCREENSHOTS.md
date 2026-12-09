@@ -2,6 +2,8 @@
 
 This document provides screenshot references for Vaachak X4 firmware. The images show the main UI categories, reader workflows, host-prepared Hindi and Gujarati EPUB rendering, apps, network setup, system settings, and sleep-image behavior on the Xteink X4 device.
 
+To take new ones from the device itself, hold Power and press Down on the X4, or script a tour of the screens over USB with `tools/x4_screenshot.py`. See [Take screenshots](USERGUIDE.md#take-screenshots).
+
 Use these screenshots in the README, user guide, GitHub release page, or project website. The images are stored in `screenshots/` and are optimized for GitHub display.
 
 
