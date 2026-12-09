@@ -2307,6 +2307,10 @@ impl App<AppId> for HomeApp {
                     }
                 }
             }
+            crate::vaachak_x4::x4_apps::apps::files::append_last_read_positions(
+                k,
+                &mut self.bm_entries,
+            );
             for entry in self.bm_entries.iter_mut() {
                 entry.display_title = k.book_title(&entry.source_path, &entry.display_title);
             }

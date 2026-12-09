@@ -589,6 +589,20 @@ impl BookmarkIndexRecord {
         out
     }
 
+    /// A "Last read" entry built from the reader's saved position for a
+    /// book (BKMK.BIN). Older firmware listed these as bookmarks, so they
+    /// stay in the Bookmarks list alongside places saved by hand.
+    pub fn last_read(path: &str, chapter: u16, byte_offset: u32) -> Self {
+        Self {
+            book_id: BookId::from_path(path),
+            source_path: path.to_string(),
+            display_title: String::new(),
+            chapter,
+            byte_offset,
+            label: String::from(LAST_READ_LABEL),
+        }
+    }
+
     pub fn jump_message(&self) -> String {
         let mut line = String::new();
         push_field(&mut line, BOOKMARK_JUMP_PREFIX);
@@ -598,6 +612,8 @@ impl BookmarkIndexRecord {
         line
     }
 }
+
+pub const LAST_READ_LABEL: &str = "Last read";
 
 pub fn decode_bookmarks_index(payload: &str) -> Vec<BookmarkIndexRecord> {
     payload

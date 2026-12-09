@@ -294,6 +294,7 @@ impl FilesApp {
                 }
             }
         }
+        append_last_read_positions(k, &mut self.bookmark_entries);
         for entry in self.bookmark_entries.iter_mut() {
             entry.display_title = k.book_title(&entry.source_path, &entry.display_title);
         }
@@ -1067,6 +1068,39 @@ fn entry_kind_label(entry: &DirEntry) -> &'static str {
         return "Folder";
     }
     reader_state::book_type_label(entry.name_str())
+}
+
+/// Adds the reader's saved position for each recent book (BKMK.BIN, newest
+/// first) to a bookmark list, skipping books that already have a hand-made
+/// bookmark there. Home and the Library Bookmarks tab both use this.
+pub fn append_last_read_positions(
+    k: &mut KernelHandle<'_>,
+    entries: &mut Vec<reader_state::BookmarkIndexRecord>,
+) {
+    use crate::vaachak_x4::x4_kernel::kernel::bookmarks::{BmListEntry, SLOTS};
+    let mut list = [BmListEntry::EMPTY; SLOTS];
+    let n = k.bookmark_cache().load_all(&mut list);
+    for item in &list[..n] {
+        let name = item.filename_str();
+        if name.is_empty() || name == "?" {
+            continue;
+        }
+        let already = entries.iter().any(|e| {
+            let base = e.source_path.rsplit('/').next().unwrap_or("");
+            base.eq_ignore_ascii_case(name) || e.source_path.eq_ignore_ascii_case(name)
+        });
+        if already {
+            continue;
+        }
+        let Some(slot) = k.bookmark_cache().find(name.as_bytes()) else {
+            continue;
+        };
+        entries.push(reader_state::BookmarkIndexRecord::last_read(
+            name,
+            slot.chapter,
+            slot.byte_offset,
+        ));
+    }
 }
 
 fn entry_title(entry: &DirEntry) -> String {
