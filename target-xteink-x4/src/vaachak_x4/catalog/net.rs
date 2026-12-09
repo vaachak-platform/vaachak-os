@@ -34,6 +34,8 @@ const MAX_REDIRECTS: u8 = 6;
 const DNS_TIMEOUT_SECS: u64 = 10;
 const CONNECT_TIMEOUT_SECS: u64 = 15;
 const IO_TIMEOUT_SECS: u64 = 30;
+/// The whole TLS handshake, including the key exchange maths.
+const TLS_TIMEOUT_SECS: u64 = 25;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NetError {
@@ -251,9 +253,30 @@ async fn get_once(
                 TlsConnection::new(socket, tls_rx, tls_tx);
             let provider =
                 UnsecureProvider::new::<Aes128GcmSha256>(HwRng(esp_hal::rng::Rng::new()));
-            if let Err(e) = tls.open(TlsContext::new(&config, provider)).await {
-                info!("catalog: TLS handshake failed: {:?}", e);
-                return Err(NetError::Secure);
+            info!(
+                "catalog: TLS handshake with {}, stack hwm {}K",
+                parts.host,
+                crate::vaachak_x4::x4_kernel::ui::stack_high_water_mark() / 1024
+            );
+            match select(
+                tls.open(TlsContext::new(&config, provider)),
+                Timer::after(Duration::from_secs(TLS_TIMEOUT_SECS)),
+            )
+            .await
+            {
+                Either::First(Ok(())) => info!(
+                    "catalog: TLS ready, stack hwm {}K, heap {}",
+                    crate::vaachak_x4::x4_kernel::ui::stack_high_water_mark() / 1024,
+                    esp_alloc::HEAP.stats()
+                ),
+                Either::First(Err(e)) => {
+                    info!("catalog: TLS handshake failed: {:?}", e);
+                    return Err(NetError::Secure);
+                }
+                Either::Second(_) => {
+                    info!("catalog: TLS handshake timed out");
+                    return Err(NetError::Timeout);
+                }
             }
             let result = exchange(&mut tls, request.as_bytes(), head, on_head, on_body).await;
             if let Ok(mut socket) = tls.close().await.map_err(|(s, _)| s) {
