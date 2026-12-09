@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="tricolor">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flashcards for the X4 · Vaachak</title>
+<meta name="description" content="Make, import and study flashcards, then export them as topics for the Flashcards app on the Xteink X4 running Vaachak OS. Imports Anki decks. Hindi and Gujarati cards export as images. Everything stays in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../assets/tools.css">
+<link rel="stylesheet" href="flashcards.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="../" aria-label="Vaachak home"><span class="dev" lang="hi">वाचक</span><span>Vaachak</span></a>
+  <nav aria-label="Primary">
+    <a href="../#tools">Tools</a>
+    <a href="../convert/">EPUB converter</a>
+    <a href="./" aria-current="page">Flashcards</a>
+    <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+  </nav>
+</header>
+
+<main id="main">
+<section class="tool-hero">
+  <p class="eyebrow">Device Vaachak · Xteink X4</p>
+  <h1>Flashcards for the X4</h1>
+  <p class="lede">Make a deck, bring one in from Anki, or start from a sample. Study it here, then export it as a topic for the Flashcards app on the X4. Hindi and Gujarati cards are drawn as pictures, so they look right on the device.</p>
+  <p class="privacy">Decks are saved in this browser only. Nothing is uploaded.</p>
+</section>
+
+<div class="cols fc-cols">
+<div>
+  <section class="panel" aria-labelledby="h-decks">
+    <h2 id="h-decks">Your decks</h2>
+    <div class="deck-list" id="deck-list" role="list"></div>
+    <div class="btn-row">
+      <button type="button" class="btn small" id="new-deck">New deck</button>
+      <label class="sr-only" for="sample">Add a sample deck</label>
+      <select id="sample" class="inline-select"><option value="">Add a sample deck…</option></select>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-deck">
+    <div class="deck-head">
+      <h2 id="h-deck">Deck</h2>
+      <button type="button" class="btn small danger" id="delete-deck">Delete deck</button>
+    </div>
+    <div class="grid-fields wide">
+      <div class="span2"><label class="field" for="deck-title">Name</label><input type="text" id="deck-title" maxlength="80"></div>
+      <div><label class="field" for="deck-folder">X4 folder</label><input type="text" class="mono" id="deck-folder" maxlength="8" spellcheck="false" autocomplete="off"></div>
+      <div><label class="field" for="deck-mode">Card style on the X4</label>
+        <select id="deck-mode"><option value="auto">Automatic</option><option value="text">Text</option><option value="image">Image</option></select></div>
+    </div>
+    <p class="hint" id="mode-note"></p>
+    <label class="field" for="deck-desc">Description</label>
+    <input type="text" id="deck-desc" maxlength="200">
+
+    <div class="cards-head">
+      <p class="hint" id="card-count"></p>
+      <div class="btn-row tight">
+        <button type="button" class="btn small" id="dedupe">Remove duplicates</button>
+        <button type="button" class="btn small danger" id="clear">Clear cards</button>
+      </div>
+    </div>
+    <ol class="card-list" id="card-list"></ol>
+    <div class="btn-row">
+      <button type="button" class="btn small primary" id="add-card">Add card</button>
+      <button type="button" class="btn small" id="add-five">Add 5</button>
+    </div>
+    <p class="hint">Tab moves between fields. Enter in the last hint adds a card.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-import">
+    <h2 id="h-import">Import</h2>
+    <p class="sub">Anki decks (<code>.apkg</code>, <code>.colpkg</code>), TSV, CSV, TXT, JSON, or an X4 <code>CARDS.TXT</code>. Images and audio are left out.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="import-file" accept=".apkg,.colpkg,.tsv,.csv,.txt,.json">
+      <span><strong>Drop a file here</strong></span>
+      <span>or click to browse</span>
+    </label>
+    <label class="field" for="paste">Or paste cards, one per line: front, tab or <code>;</code> or <code>|</code>, back, then an optional hint</label>
+    <textarea id="paste" rows="5" spellcheck="false" placeholder="What is 7 × 8?&#9;56&#9;Think 7 × 7 + 7"></textarea>
+    <div class="btn-row">
+      <button type="button" class="btn small primary" id="paste-btn">Add pasted cards</button>
+      <label class="check inline"><input type="checkbox" id="import-new" checked> <span>Put imports in a new deck</span></label>
+    </div>
+    <p class="status" id="import-status" role="status"></p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-ai">
+    <h2 id="h-ai">Make cards with any AI chat</h2>
+    <p class="sub">Describe what to study. Copy the prompt into the AI chat you use, then paste its reply in Import above. This page never calls an AI service itself.</p>
+    <div class="grid-fields wide">
+      <div class="span2"><label class="field" for="ai-topic">Topic</label><input type="text" id="ai-topic" placeholder="Fractions for grade 6, or Gujarati kitchen words"></div>
+      <div><label class="field" for="ai-count">Cards</label><select id="ai-count"><option>10</option><option selected>20</option><option>30</option><option>50</option></select></div>
+      <div><label class="field" for="ai-lang">Card language</label><select id="ai-lang"><option>English</option><option>Hindi</option><option>Gujarati</option><option value="Hindi front, English back">Hindi → English</option><option value="Gujarati front, English back">Gujarati → English</option></select></div>
+    </div>
+    <label class="field" for="ai-prompt">Prompt</label>
+    <textarea id="ai-prompt" rows="6" readonly></textarea>
+    <div class="btn-row"><button type="button" class="btn small" id="ai-copy">Copy prompt</button><span class="hint" id="ai-copied"></span></div>
+  </section>
+</div>
+
+<div class="sticky-col">
+  <section class="panel" aria-labelledby="h-study">
+    <h2 id="h-study">Study</h2>
+    <p class="hint" id="study-label"></p>
+    <button type="button" class="x4" id="x4" aria-label="Flip card">
+      <canvas id="card-canvas" width="480" height="800"></canvas>
+    </button>
+    <div class="btn-row center">
+      <button type="button" class="btn small" id="prev" aria-label="Previous card">Previous</button>
+      <button type="button" class="btn small primary" id="flip">Flip</button>
+      <button type="button" class="btn small" id="next" aria-label="Next card">Next</button>
+    </div>
+    <div class="btn-row center">
+      <button type="button" class="btn small" id="again">Again</button>
+      <button type="button" class="btn small" id="got">Got it</button>
+      <button type="button" class="btn small" id="shuffle">Shuffle</button>
+      <button type="button" class="btn small" id="review">Review missed</button>
+    </div>
+    <p class="hint center-text">Keys: Space flips, arrows move, 1 again, 2 got it. The preview is the image card the X4 shows.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-export">
+    <h2 id="h-export">Export</h2>
+    <p class="sub">Choose decks for the X4. Each becomes a topic in the Flashcards app.</p>
+    <div class="export-list" id="export-list"></div>
+    <details class="more">
+      <summary>Keep the topics already on your SD card</summary>
+      <p class="hint">The download replaces <code>TOPICS/INDEX.TXT</code>. Choose your current one (from <code>/VAACHAK/APPS/FLASHCRD/TOPICS/</code>) to keep its other topics in the list.</p>
+      <input type="file" id="existing-index" accept=".txt,text/plain">
+    </details>
+    <label class="check"><input type="checkbox" id="include-app" checked> <span>Include the Flashcards app files (<code>APP.TOM</code>, <code>MAIN.LUA</code>)</span></label>
+    <div class="btn-row">
+      <button type="button" class="btn primary" id="export-x4">Download for the X4</button>
+    </div>
+    <p class="status" id="export-status" role="status" aria-live="polite"></p>
+    <ul class="warnings" id="export-warnings"></ul>
+    <ol class="steps">
+      <li>Unzip the download at the root of the X4's SD card (or upload the folder with Wi-Fi Transfer).</li>
+      <li>On the X4, open Productivity, then Flashcards, and pick the topic.</li>
+    </ol>
+    <details class="more">
+      <summary>Other formats</summary>
+      <div class="btn-row">
+        <button type="button" class="btn small" id="export-tsv">cards.tsv</button>
+        <button type="button" class="btn small" id="export-csv">CSV</button>
+        <button type="button" class="btn small" id="export-json">Backup of all decks (JSON)</button>
+        <button type="button" class="btn small" id="print">Print cut-out cards</button>
+      </div>
+      <p class="hint"><code>cards.tsv</code> has two columns (front, back) for Anki and other readers. The JSON backup can be imported here again.</p>
+    </details>
+  </section>
+</div>
+</div>
+</main>
+
+<section class="print-sheet" id="print-sheet" aria-hidden="true"></section>
+
+<footer>
+  <p>© <span id="yr">2026</span> Vaachak Platform contributors</p>
+  <p>Card fonts: Noto Sans family, SIL Open Font License 1.1 (<a href="../fonts/noto/OFL.txt">license</a>)</p>
+</footer>
+<script src="../assets/theme.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
