@@ -9,6 +9,7 @@ pub mod input;
 
 // Optional Lua app runtime probe. Disabled by default; no SD app loading.
 pub mod io;
+pub mod library;
 pub mod lua;
 pub mod physical;
 pub mod ring_remote;
