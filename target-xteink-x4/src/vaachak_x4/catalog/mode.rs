@@ -45,6 +45,11 @@ const ACCEPT_FEED: &str = "application/atom+xml;profile=opds-catalog, applicatio
 const ACCEPT_BOOK: &str = "application/epub+zip, text/plain;q=0.8, */*;q=0.1";
 const HISTORY_MAX: usize = 8;
 const WRITE_CHUNK: usize = 8192;
+/// How much of a web page sent in place of a book is searched for a
+/// meta refresh.
+const SNIFF_MAX: usize = 16 * 1024;
+/// Meta refresh hops followed for one download.
+const MAX_PAGE_HOPS: u8 = 2;
 const SEARCH_MAX: usize = 60;
 const LEDGER_READ_MAX: usize = 16 * 1024;
 const WIFI_TIMEOUT_SECS: u64 = 20;
@@ -833,7 +838,7 @@ impl Session<'_> {
         let Some(format) = entry.book_format else {
             return;
         };
-        let Some(href) = url::resolve(base, &entry.book_href) else {
+        let Some(mut href) = url::resolve(base, &entry.book_href) else {
             self.note = NetError::BadAddress.message();
             return;
         };
@@ -856,6 +861,10 @@ impl Session<'_> {
         let card_failed = Cell::new(false);
         let not_a_book = Cell::new(false);
         let started = Cell::new(false);
+        // A web page in place of the book is read (up to SNIFF_MAX) for a
+        // meta refresh that starts the real download.
+        let sniff: RefCell<Vec<u8>> = RefCell::new(Vec::new());
+        let refresh: RefCell<Option<String>> = RefCell::new(None);
         let mut pending: Vec<u8> = Vec::new();
         if pending.try_reserve_exact(WRITE_CHUNK).is_err() {
             self.view = View::Message;
@@ -884,13 +893,26 @@ impl Session<'_> {
         };
         let mut on_body = |bytes: &[u8]| {
             // An EPUB is a zip file ("PK"); anything else is usually an
-            // error or sign-in page sent with a 200.
-            if received.get() == 0
-                && format == super::opds::BookFormat::Epub
-                && bytes.first() != Some(&b'P')
+            // error or sign-in page sent with a 200, or a thank-you page
+            // that moves on to the file with a meta refresh.
+            if not_a_book.get()
+                || (received.get() == 0
+                    && format == super::opds::BookFormat::Epub
+                    && bytes.first() != Some(&b'P'))
             {
                 not_a_book.set(true);
-                return false;
+                let mut page = sniff.borrow_mut();
+                let room = SNIFF_MAX.saturating_sub(page.len());
+                let take = room.min(bytes.len());
+                if page.try_reserve(take).is_err() {
+                    return false;
+                }
+                page.extend_from_slice(&bytes[..take]);
+                if let Some(next) = super::http::meta_refresh_url(&page) {
+                    *refresh.borrow_mut() = Some(next);
+                    return false;
+                }
+                return take == bytes.len() && page.len() < SNIFF_MAX;
             }
             received.set(received.get().saturating_add(bytes.len() as u32));
             let mut p = pending_cell.borrow_mut();
@@ -907,39 +929,60 @@ impl Session<'_> {
             }
             true
         };
-        let fetch = net::get(
-            stack,
-            &mut self.bufs,
-            &self.creds,
-            &href,
-            ACCEPT_BOOK,
-            &mut on_head,
-            &mut on_body,
-        );
-        let title = entry.title.as_str();
-        let progress = async {
-            let mut last = Instant::now();
-            loop {
-                show_progress(
-                    screen,
-                    self.source.title(),
-                    title,
-                    received.get(),
-                    total.get(),
-                )
-                .await;
-                let wait = Duration::from_millis(PROGRESS_EVERY_MS)
-                    .checked_sub(last.elapsed())
-                    .unwrap_or(Duration::from_millis(500));
-                Timer::after(wait).await;
-                last = Instant::now();
+        let mut current = core::mem::take(&mut href);
+        let mut hops = 0u8;
+        let result = loop {
+            let fetch = net::get(
+                stack,
+                &mut self.bufs,
+                &self.creds,
+                &current,
+                ACCEPT_BOOK,
+                &mut on_head,
+                &mut on_body,
+            );
+            let title = entry.title.as_str();
+            let progress = async {
+                let mut last = Instant::now();
+                loop {
+                    show_progress(
+                        screen,
+                        self.source.title(),
+                        title,
+                        received.get(),
+                        total.get(),
+                    )
+                    .await;
+                    let wait = Duration::from_millis(PROGRESS_EVERY_MS)
+                        .checked_sub(last.elapsed())
+                        .unwrap_or(Duration::from_millis(500));
+                    Timer::after(wait).await;
+                    last = Instant::now();
+                }
+            };
+            let result = match select3(fetch, progress, wait_back(mapper)).await {
+                Either3::First(r) => r,
+                Either3::Second(()) => Err(NetError::Stopped),
+                Either3::Third(()) => Err(NetError::Stopped),
+            };
+            let next = refresh.borrow_mut().take();
+            match next {
+                Some(next) if hops < MAX_PAGE_HOPS && not_a_book.get() && !started.get() => {
+                    let Some(resolved) = url::resolve(&current, &next) else {
+                        break result;
+                    };
+                    info!("catalog: page moves on to {}", resolved);
+                    hops += 1;
+                    current = resolved;
+                    not_a_book.set(false);
+                    received.set(0);
+                    sniff.borrow_mut().clear();
+                    net::PHASE.store(0, core::sync::atomic::Ordering::Relaxed);
+                }
+                _ => break result,
             }
         };
-        let result = match select3(fetch, progress, wait_back(mapper)).await {
-            Either3::First(r) => r,
-            Either3::Second(()) => Err(NetError::Stopped),
-            Either3::Third(()) => Err(NetError::Stopped),
-        };
+        drop(sniff);
         let mut pending = pending_cell.into_inner();
         let result = match result {
             Ok(()) if received.get() == 0 => Err(NetError::BadReply),

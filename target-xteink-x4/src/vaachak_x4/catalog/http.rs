@@ -246,3 +246,44 @@ impl ChunkedDecoder {
         ChunkState::Size
     }
 }
+
+/// The address in an HTML `<meta http-equiv="refresh" content="0; url=...">`
+/// tag, if `html` has one. Some sites (Standard Ebooks) answer a feed's
+/// download link with a thank-you page that starts the real download this
+/// way, as a browser would follow it.
+pub fn meta_refresh_url(html: &[u8]) -> Option<String> {
+    let text = core::str::from_utf8(html).unwrap_or_else(|e| {
+        // A cut in the middle of a character at the end of the buffer.
+        core::str::from_utf8(&html[..e.valid_up_to()]).unwrap_or("")
+    });
+    let lower = text.to_ascii_lowercase();
+    let mut from = 0;
+    while let Some(at) = lower[from..].find("<meta") {
+        let start = from + at;
+        let end = start + lower[start..].find('>')?;
+        let tag = &lower[start..end];
+        from = end;
+        if !tag.contains("http-equiv") || !tag.contains("refresh") {
+            continue;
+        }
+        let Some(u) = tag.find("url=") else {
+            continue;
+        };
+        let value_start = start + u + 4;
+        let raw = &text[value_start..end];
+        let raw = raw.trim_start_matches(['\'', '"', ' ']);
+        let stop = raw
+            .find(['"', '\''])
+            .unwrap_or_else(|| raw.find(char::is_whitespace).unwrap_or(raw.len()));
+        let url = raw[..stop].trim();
+        if url.is_empty() {
+            return None;
+        }
+        return Some(
+            url.replace("&amp;", "&")
+                .replace("&#38;", "&")
+                .replace("&quot;", "\""),
+        );
+    }
+    None
+}

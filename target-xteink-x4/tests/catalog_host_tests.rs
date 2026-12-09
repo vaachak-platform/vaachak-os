@@ -28,7 +28,9 @@ mod catalog {
     }
 }
 
-use catalog::http::{ChunkedDecoder, build_get_request, find_head_end, parse_head};
+use catalog::http::{
+    ChunkedDecoder, build_get_request, find_head_end, meta_refresh_url, parse_head,
+};
 use catalog::opds::{BookFormat, FeedReader, JsonFeedReader, XmlFeedReader};
 use catalog::url::{Scheme, fill_search_template, parse, resolve};
 
@@ -526,5 +528,34 @@ fn shelf_names_ledger_and_duplicates() {
             ("A.EPU".to_string(), "A Book".to_string()),
             ("B.TXT".to_string(), "B".to_string())
         ]
+    );
+}
+
+#[test]
+fn meta_refresh_finds_the_download_link() {
+    // The shape of Standard Ebooks' thank-you page.
+    let page = br#"<!DOCTYPE html><html><head><meta charset="utf-8"/>
+<meta http-equiv="refresh" content="0; url=/ebooks/carolyn-wells/the-gold-bag/downloads/carolyn-wells_the-gold-bag.epub?download-token=ab12&amp;x=1" />
+</head><body>Your Download Has Started!</body></html>"#;
+    assert_eq!(
+        meta_refresh_url(page).as_deref(),
+        Some(
+            "/ebooks/carolyn-wells/the-gold-bag/downloads/carolyn-wells_the-gold-bag.epub?download-token=ab12&x=1"
+        )
+    );
+    assert_eq!(
+        meta_refresh_url(b"<META HTTP-EQUIV='Refresh' CONTENT='5;URL=https://a.org/b.epub'>")
+            .as_deref(),
+        Some("https://a.org/b.epub")
+    );
+    assert_eq!(
+        meta_refresh_url(b"<meta name=\"viewport\" content=\"width=device-width\">"),
+        None
+    );
+    assert_eq!(meta_refresh_url(b"<html><body>Sign in</body></html>"), None);
+    // Cut before the tag ends: wait for more of the page.
+    assert_eq!(
+        meta_refresh_url(b"<meta http-equiv=\"refresh\" content=\"0; url=/a"),
+        None
     );
 }
