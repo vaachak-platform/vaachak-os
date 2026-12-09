@@ -15,7 +15,7 @@ license = "MIT"
 authors = ["Piyush Daiya"]
 
 [workspace.dependencies]
-heapless = { version = "0.8", features = ["serde"] }
+heapless = { version = "0.9", features = ["serde"] }
 serde = { version = "1", default-features = false, features = ["derive"] }
 postcard = { version = "1", default-features = false, features = ["alloc"] }
 log = "0.4.27"

@@ -1116,7 +1116,7 @@ name = "hal-xteink-x4"
 version = "0.1.0"
 dependencies = [
  "embedded-hal 1.0.0",
- "heapless 0.8.0",
+ "heapless 0.9.4",
  "vaachak-core",
 ]
 
@@ -1153,7 +1153,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0bfb9eb618601c89945a70e254898da93b13be0388091d42117462b265bb3fad"
 dependencies = [
  "hash32",
- "serde",
  "stable_deref_trait",
 ]
 
@@ -1164,6 +1163,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "411fdef4df93751117bd9ef8caa0e7f99c65dafec5bd84313eb8e2fdd75e32f2"
 dependencies = [
  "hash32",
+ "serde_core",
  "stable_deref_trait",
 ]
 
@@ -1830,7 +1830,7 @@ dependencies = [
 name = "vaachak-core"
 version = "0.1.0"
 dependencies = [
- "heapless 0.8.0",
+ "heapless 0.9.4",
  "postcard",
  "serde",
 ]
