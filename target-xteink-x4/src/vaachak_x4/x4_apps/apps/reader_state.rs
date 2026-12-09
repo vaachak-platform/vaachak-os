@@ -494,10 +494,8 @@ impl BookmarkRecord {
         if !trimmed.is_empty() {
             return trimmed.to_string();
         }
-        let mut out = String::from("Ch ");
+        let mut out = String::from("Chapter ");
         out.push_str(&(u32::from(self.chapter) + 1).to_string());
-        out.push_str(" @ ");
-        out.push_str(&self.byte_offset.to_string());
         out
     }
 }

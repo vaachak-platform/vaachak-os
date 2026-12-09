@@ -1618,24 +1618,40 @@ impl ReaderApp {
     }
 
     fn bookmark_visible_lines(&self) -> usize {
-        let line_h = if let Some(font) = self.fonts.as_ref() {
-            font.line_height(fonts::Style::Regular)
-        } else {
-            LINE_H
-        };
-        let rows = (self.text_area_h / line_h) as usize;
-        rows.max(1)
+        self.overlay_visible_rows()
+    }
+
+    /// Rows that fit in the chapter and bookmark lists (shared list rows).
+    fn overlay_visible_rows(&self) -> usize {
+        ((self.text_area_h / crate::vaachak_x4::ui::crossink_internal::ROW_STRIDE) as usize).max(1)
+    }
+
+    fn overlay_row_region(&self, index: usize) -> Region {
+        let x = crate::vaachak_x4::ui::crossink_internal::BODY_X;
+        Region::new(
+            x,
+            self.text_y + index as u16 * crate::vaachak_x4::ui::crossink_internal::ROW_STRIDE,
+            self.reader_logical_width().saturating_sub(x * 2),
+            crate::vaachak_x4::ui::crossink_internal::ROW_H,
+        )
     }
 
     fn bookmark_label_for_position(&self, chapter: u16, byte_offset: u32) -> alloc::string::String {
         let mut label = alloc::string::String::new();
-        let _ = write!(
-            &mut label,
-            "Ch {} · Pg {} · Off {}",
-            u32::from(chapter) + 1,
-            self.page() + 1,
-            byte_offset
-        );
+        let _ = byte_offset;
+        match self.current_chapter_title() {
+            Some(title) if !title.trim().is_empty() => {
+                let _ = write!(&mut label, "{} · page {}", title.trim(), self.page() + 1);
+            }
+            _ => {
+                let _ = write!(
+                    &mut label,
+                    "Chapter {} · page {}",
+                    u32::from(chapter) + 1,
+                    self.page() + 1
+                );
+            }
+        }
         label
     }
 
@@ -3318,7 +3334,7 @@ impl App<AppId> for ReaderApp {
                             self.epub.toc_selected = 0;
                             self.epub.toc_scroll = 0;
                         }
-                        let vis = (self.text_area_h / self.font_line_h) as usize;
+                        let vis = self.overlay_visible_rows();
                         if self.epub.toc_selected >= self.epub.toc_scroll + vis {
                             self.epub.toc_scroll = self.epub.toc_selected + 1 - vis;
                         }
@@ -3333,7 +3349,7 @@ impl App<AppId> for ReaderApp {
                             self.epub.toc_selected -= 1;
                         } else {
                             self.epub.toc_selected = len - 1;
-                            let vis = (self.text_area_h / self.font_line_h) as usize;
+                            let vis = self.overlay_visible_rows();
                             if self.epub.toc_selected >= vis {
                                 self.epub.toc_scroll = self.epub.toc_selected + 1 - vis;
                             }
@@ -3555,7 +3571,7 @@ impl App<AppId> for ReaderApp {
                     for i in 0..toc.len() {
                         if toc.entries[i].spine_idx == self.epub.chapter {
                             self.epub.toc_selected = i;
-                            let vis = (self.text_area_h / self.font_line_h) as usize;
+                            let vis = self.overlay_visible_rows();
                             if self.epub.toc_selected >= vis {
                                 self.epub.toc_scroll = self.epub.toc_selected + 1 - vis;
                             }
@@ -3780,7 +3796,7 @@ impl App<AppId> for ReaderApp {
             draw_chrome_text(
                 strip,
                 self.reader_status_region(),
-                "Contents",
+                "Chapters",
                 Alignment::CenterRight,
                 status_font,
             );
@@ -3834,134 +3850,50 @@ impl App<AppId> for ReaderApp {
         if self.state == State::ShowToc {
             let toc_ref = self.epub.toc.as_ref().unwrap();
             let toc_len = toc_ref.len();
-            let tx = self.text_margin as i32;
-            let ty = self.text_y as i32;
-            if false {
-                // reader-fonts: bookmark/listing view deliberately uses built-in list font
-                let font = fonts::body_font(self.book_font_size_idx);
-                let line_h = font.line_height as i32;
-                let ascent = font.ascent as i32;
-                let vis_max = (self.text_area_h / font.line_height) as usize;
-                let visible = vis_max.min(toc_len.saturating_sub(self.epub.toc_scroll));
-                for i in 0..visible {
-                    let idx = self.epub.toc_scroll + i;
-                    let entry = &toc_ref.entries[idx];
-                    let y_top = ty + i as i32 * line_h;
-                    let baseline = y_top + ascent;
-                    let selected = idx == self.epub.toc_selected;
-
-                    if selected {
-                        Rectangle::new(
-                            Point::new(0, y_top),
-                            Size::new(self.reader_logical_width() as u32, line_h as u32),
-                        )
-                        .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
-                        .draw(strip)
-                        .unwrap();
-                    }
-
-                    let fg = if selected {
-                        BinaryColor::Off
-                    } else {
-                        BinaryColor::On
-                    };
-                    let mut cx = tx;
-                    if entry.spine_idx != 0xFFFF && entry.spine_idx == self.epub.chapter {
-                        cx += font.draw_char_fg(strip, '>', fg, cx, baseline) as i32;
-                        cx += font.draw_char_fg(strip, ' ', fg, cx, baseline) as i32;
-                    }
-                    font.draw_str_fg(strip, entry.title_str(), fg, cx, baseline);
-                }
-            } else {
-                let style = MonoTextStyle::new(&FONT_9X18, BinaryColor::On);
-                let vis_max = (self.text_area_h / LINE_H) as usize;
-                let visible = vis_max.min(toc_len.saturating_sub(self.epub.toc_scroll));
-                for i in 0..visible {
-                    let idx = self.epub.toc_scroll + i;
-                    let entry = &toc_ref.entries[idx];
-                    let y = ty + i as i32 * LINE_H as i32 + LINE_H as i32;
-                    let marker = if idx == self.epub.toc_selected {
-                        "> "
-                    } else {
-                        "  "
-                    };
-                    Text::new(marker, Point::new(0, y), style)
-                        .draw(strip)
-                        .unwrap();
-                    Text::new(entry.title_str(), Point::new(tx, y), style)
-                        .draw(strip)
-                        .unwrap();
-                }
+            let visible = self
+                .overlay_visible_rows()
+                .min(toc_len.saturating_sub(self.epub.toc_scroll));
+            for i in 0..visible {
+                let idx = self.epub.toc_scroll + i;
+                let entry = &toc_ref.entries[idx];
+                let current = entry.spine_idx != 0xFFFF && entry.spine_idx == self.epub.chapter;
+                crate::vaachak_x4::ui::crossink_internal::draw_list_item(
+                    strip,
+                    self.overlay_row_region(i),
+                    entry.title_str(),
+                    if current { "Reading" } else { "" },
+                    idx == self.epub.toc_selected,
+                );
             }
             return;
         }
 
         if self.state == State::ShowBookmarks {
-            let tx = self.text_margin as i32;
-            let ty = self.text_y as i32;
-            if false {
-                // reader-fonts: bookmark/listing view deliberately uses built-in list font
-                let font = fonts::body_font(self.book_font_size_idx);
-                let line_h = font.line_height as i32;
-                let ascent = font.ascent as i32;
-                let vis_max = self.bookmark_visible_lines();
-                let visible =
-                    vis_max.min(self.bookmarks.len().saturating_sub(self.bookmark_scroll));
-                for i in 0..visible {
-                    let idx = self.bookmark_scroll + i;
-                    let bookmark = &self.bookmarks[idx];
-                    let y_top = ty + i as i32 * line_h;
-                    let baseline = y_top + ascent;
-                    let selected = idx == self.bookmark_selected;
-
-                    if selected {
-                        Rectangle::new(
-                            Point::new(0, y_top),
-                            Size::new(self.reader_logical_width() as u32, line_h as u32),
-                        )
-                        .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
-                        .draw(strip)
-                        .unwrap();
-                    }
-
-                    let fg = if selected {
-                        BinaryColor::Off
-                    } else {
-                        BinaryColor::On
-                    };
-                    font.draw_str_fg(strip, &bookmark.display_label(), fg, tx, baseline);
-                }
-                if self.bookmarks.is_empty() {
-                    font.draw_str_fg(strip, "No bookmarks", BinaryColor::On, tx, ty + ascent);
-                }
-            } else {
-                let style = MonoTextStyle::new(&FONT_9X18, BinaryColor::On);
-                if self.bookmarks.is_empty() {
-                    Text::new("No bookmarks", Point::new(tx, ty + LINE_H as i32), style)
-                        .draw(strip)
-                        .unwrap();
-                } else {
-                    let vis_max = self.bookmark_visible_lines();
-                    let visible =
-                        vis_max.min(self.bookmarks.len().saturating_sub(self.bookmark_scroll));
-                    for i in 0..visible {
-                        let idx = self.bookmark_scroll + i;
-                        let bookmark = &self.bookmarks[idx];
-                        let y = ty + i as i32 * LINE_H as i32 + LINE_H as i32;
-                        let marker = if idx == self.bookmark_selected {
-                            "> "
-                        } else {
-                            "  "
-                        };
-                        Text::new(marker, Point::new(0, y), style)
-                            .draw(strip)
-                            .unwrap();
-                        let label = bookmark.display_label();
-                        Text::new(&label, Point::new(tx, y), style)
-                            .draw(strip)
-                            .unwrap();
-                    }
-                }
+            if self.bookmarks.is_empty() {
+                crate::vaachak_x4::ui::crossink_internal::draw_empty_state(
+                    strip,
+                    self.text_y,
+                    "No bookmarks in this book",
+                    "Open Reading options and choose Bookmark this page.",
+                );
+                return;
+            }
+            let visible = self
+                .bookmark_visible_lines()
+                .min(self.bookmarks.len().saturating_sub(self.bookmark_scroll));
+            for i in 0..visible {
+                let idx = self.bookmark_scroll + i;
+                let bookmark = &self.bookmarks[idx];
+                let label = bookmark.display_label();
+                let mut chapter = StackFmt::<24>::new();
+                let _ = write!(chapter, "Chapter {}", u32::from(bookmark.chapter) + 1);
+                crate::vaachak_x4::ui::crossink_internal::draw_list_item(
+                    strip,
+                    self.overlay_row_region(i),
+                    &label,
+                    chapter.as_str(),
+                    idx == self.bookmark_selected,
+                );
             }
             return;
         }
