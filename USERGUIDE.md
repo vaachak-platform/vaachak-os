@@ -60,7 +60,11 @@ When opening EPUB books, Vaachak shows loading and cache progress such as `Cache
 
 ## Read Devanagari and Gujarati EPUB books
 
-Indic shaping is prepared on a computer so the X4 can render Hindi, Sanskrit, Vedic-mark, and Gujarati text without running a large shaping engine on-device. Generate a cache with local static Noto TTF faces, using the exact filename shown by the X4 file browser as `--device-path`:
+Indic shaping is prepared on a computer so the X4 can render Hindi, Sanskrit, Vedic-mark, and Gujarati text without running a large shaping engine on-device.
+
+The simplest way is the converter at [vaachak.org/convert](https://vaachak.org/convert/). Drop in the EPUB or TXT book, check the X4 file name it suggests, and download the ZIP. Unzip it at the SD card root: it holds `/FCACHE/<BOOKID>/` and the book under that file name. The page runs in the browser, includes the Noto fonts, and writes the same files as the command below.
+
+To use the command line instead, generate a cache with local static Noto TTF faces, using the exact filename shown by the X4 file browser as `--device-path`:
 
 ```bash
 python3 tools/font_prepare/prepare_book.py epub \
@@ -204,15 +208,17 @@ Text topic example:
 /VAACHAK/APPS/FLASHCRD/TOPICS/BASICS/CARDS.TXT
 ```
 
-`CARDS.TXT`:
+`CARDS.TXT` has one card per line, `question|answer|hint` (the hint is optional). A `#` starts a comment, so do not use `#` inside a card:
 
 ```text
-Q: Vaachak target?
-A: Xteink X4
----
-Q: SD app root?
-A: /VAACHAK/APPS
+# question|answer|hint
+Vaachak target?|Xteink X4|Device
+SD app root?|/VAACHAK/APPS
 ```
+
+The X4 reads the first 8 KB of `CARDS.TXT` and the first 2 KB of `INDEX.TXT`. Text cards use the X4's own font, which has Latin letters but no Devanagari or Gujarati: use image cards for those.
+
+The easiest way to make topics is the flashcards page at [vaachak.org/flashcards](https://vaachak.org/flashcards/). It imports Anki decks, TSV, CSV and JSON, and downloads a ZIP to unzip at the SD card root. It draws Hindi and Gujarati cards as image cards and splits large decks into several topics.
 
 Image topic example:
 

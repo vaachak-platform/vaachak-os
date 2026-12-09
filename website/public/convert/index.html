@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="tricolor">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hindi and Gujarati EPUB converter for the X4 · Vaachak</title>
+<meta name="description" content="Prepare Hindi, Gujarati and English EPUB or TXT books for the Xteink X4 running Vaachak OS. Shaping and rendering run in your browser; your book is never uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../assets/tools.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="../" aria-label="Vaachak home"><span class="dev" lang="hi">वाचक</span><span>Vaachak</span></a>
+  <nav aria-label="Primary">
+    <a href="../#tools">Tools</a>
+    <a href="./" aria-current="page">EPUB converter</a>
+    <a href="../flashcards/">Flashcards</a>
+    <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+  </nav>
+</header>
+
+<main id="main">
+<section class="tool-hero">
+  <p class="eyebrow">Device Vaachak · Xteink X4</p>
+  <h1>Hindi and Gujarati books for the X4</h1>
+  <p class="lede">The X4 does not shape Indian scripts on the device. This page does the shaping for it: it lays out your EPUB or TXT book into ready-to-draw pages that the X4 Reader opens from the SD card.</p>
+  <p class="privacy">Runs in your browser. Your book is never uploaded.</p>
+</section>
+
+<div class="cols">
+<div>
+  <section class="panel" aria-labelledby="s1">
+    <p class="step">Step 1</p>
+    <h2 id="s1">Choose a book</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".epub,.epu,.txt,application/epub+zip,text/plain">
+      <span><strong>Drop an EPUB or UTF-8 TXT file here</strong></span>
+      <span>or click to browse</span>
+    </label>
+    <div id="book" hidden>
+      <p class="hint" id="book-name"></p>
+      <div class="chips" id="audit"></div>
+    </div>
+    <p class="status" id="load-status" role="status"></p>
+  </section>
+
+  <section class="panel" aria-labelledby="s2">
+    <p class="step">Step 2</p>
+    <h2 id="s2">Name it for the X4</h2>
+    <p class="sub">The X4 matches a prepared cache to the book's short (8.3) file name. The download includes the book under this name, so the two always match.</p>
+    <label class="field" for="device-path">File name on the X4</label>
+    <input type="text" class="mono" id="device-path" maxlength="12" placeholder="MYBOOK.EPU" spellcheck="false" autocomplete="off">
+    <p class="hint" id="device-hint">Up to 8 letters or digits, a dot, then up to 3 (for example <code>GARUDPUR.EPU</code>).</p>
+    <label class="field" for="title">Title</label>
+    <input type="text" id="title" placeholder="Book title">
+
+    <details class="more">
+      <summary>Fonts</summary>
+      <p class="hint">Noto Sans, Noto Sans Devanagari and Noto Sans Gujarati (static Regular faces, SIL Open Font License) are included. To use another face, choose a static <code>.ttf</code> or <code>.otf</code> file; variable fonts are not supported.</p>
+      <div class="grid-fields">
+        <div><label class="field" for="font-latin">Latin</label><input type="file" id="font-latin" accept=".ttf,.otf"></div>
+        <div><label class="field" for="font-devanagari">Devanagari</label><input type="file" id="font-devanagari" accept=".ttf,.otf"></div>
+        <div><label class="field" for="font-gujarati">Gujarati</label><input type="file" id="font-gujarati" accept=".ttf,.otf"></div>
+      </div>
+    </details>
+
+    <details class="more">
+      <summary>Layout</summary>
+      <p class="hint">Defaults match <code>prepare_book.py</code> and the X4 Reader page. Sizes are in pixels.</p>
+      <div class="grid-fields">
+        <div><label class="field" for="latin-size">Latin size</label><input type="number" id="latin-size" value="18" min="8" max="64" step="1"></div>
+        <div><label class="field" for="devanagari-size">Devanagari size</label><input type="number" id="devanagari-size" value="22" min="8" max="64" step="1"></div>
+        <div><label class="field" for="gujarati-size">Gujarati size</label><input type="number" id="gujarati-size" value="22" min="8" max="64" step="1"></div>
+        <div><label class="field" for="line-height">Line height</label><input type="number" id="line-height" placeholder="auto" min="8" max="120" step="1"></div>
+        <div><label class="field" for="page-width">Page width</label><input type="number" id="page-width" value="464" min="100" max="800" step="1"></div>
+        <div><label class="field" for="page-height">Page height</label><input type="number" id="page-height" value="730" min="100" max="800" step="1"></div>
+        <div><label class="field" for="margin-x">Margin x</label><input type="number" id="margin-x" value="0" min="0" max="100" step="1"></div>
+        <div><label class="field" for="margin-y">Margin y</label><input type="number" id="margin-y" value="4" min="0" max="100" step="1"></div>
+      </div>
+    </details>
+
+    <label class="check"><input type="checkbox" id="include-book" checked> <span>Include the book in the download, renamed to the X4 file name</span></label>
+    <div class="btn-row">
+      <button type="button" class="btn primary" id="prepare" disabled>Prepare for the X4</button>
+    </div>
+    <p class="status" id="prep-status" role="status" aria-live="polite"></p>
+  </section>
+</div>
+
+<div>
+  <section class="panel" aria-labelledby="s3" id="result" hidden>
+    <p class="step">Step 3</p>
+    <h2 id="s3">Copy to the SD card</h2>
+    <div class="stats" id="stats"></div>
+    <div class="btn-row"><button type="button" class="btn primary" id="download">Download ZIP</button></div>
+    <ol class="steps">
+      <li>Unzip the download at the root of the X4's SD card. It creates <code id="out-cache">/FCACHE/…/</code><span id="out-book-line"> and <code id="out-book">/BOOK.EPU</code></span>.</li>
+      <li>Keep the book at that exact name. Moving or renaming it breaks the match.</li>
+      <li>Open the book from the X4 Library. The Reader finds the prepared pages by itself.</li>
+    </ol>
+    <details class="more">
+      <summary>Page preview</summary>
+      <p class="hint">Drawn from the generated files, one-bit, as the X4 shows it.</p>
+      <canvas id="preview" class="preview-canvas" width="464" height="730" aria-label="Preview of a prepared page"></canvas>
+      <div class="btn-row">
+        <button type="button" class="btn small" id="prev-page">Previous</button>
+        <span class="hint" id="page-label"></span>
+        <button type="button" class="btn small" id="next-page">Next</button>
+      </div>
+    </details>
+    <details class="more">
+      <summary>Build log</summary>
+      <pre class="log" id="log"></pre>
+    </details>
+  </section>
+
+  <section class="panel" aria-labelledby="about">
+    <h2 id="about">How it works</h2>
+    <p class="sub">This is the same generator as <code>tools/font_prepare/prepare_book.py</code> in vaachak-os, compiled to WebAssembly. Text is shaped with rustybuzz and drawn with fontdue, so the cache is byte-for-byte what the command line makes.</p>
+    <ol class="steps">
+      <li>Reads the EPUB spine and pulls out the text, the same way the Python tool does.</li>
+      <li>Splits Latin, Devanagari and Gujarati runs and shapes each with its font, keeping conjuncts and matras together.</li>
+      <li>Paginates to the X4 Reader page and writes one page file plus small page-local fonts per page, within the X4's memory limits.</li>
+    </ol>
+    <p class="hint">Images, tables and styling are not kept: prepared books are text only. For very large books, keep this tab open until it finishes.</p>
+  </section>
+</div>
+</div>
+</main>
+
+<footer>
+  <p>© <span id="yr">2026</span> Vaachak Platform contributors</p>
+  <p>Fonts: Noto Sans family, SIL Open Font License 1.1 (<a href="../fonts/noto/OFL.txt">license</a>)</p>
+</footer>
+<script src="../assets/theme.js"></script>
+<script type="module" src="convert.js"></script>
+</body>
+</html>

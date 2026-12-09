@@ -4,6 +4,8 @@ Vaachak X4 keeps complex-script shaping on the host. The firmware renders compac
 
 Use this tool for UTF-8 TXT and EPUB books containing Latin, Devanagari, Vedic marks, or Gujarati text.
 
+No Python or Rust needed: the same generator runs in the browser at [vaachak.org/convert](https://vaachak.org/convert/). It is `tools/prepared_txt_real_vfnt` compiled to WebAssembly (`tools/prepared_txt_wasm`), with the EPUB text extraction ported to JavaScript, so it writes the same cache files byte for byte. The site source is in `website/`.
+
 ## Production cache layout
 
 New caches use `cache_format=2` and deterministic FAT 8.3-safe page-local names:
