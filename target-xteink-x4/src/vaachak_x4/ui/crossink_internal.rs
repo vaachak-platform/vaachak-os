@@ -757,23 +757,22 @@ pub fn draw_wrapped(
     let w = BODY_W.saturating_sub(ROW_TEXT_PAD_X * 2);
     let mut y = y;
     let mut line = alloc::string::String::new();
-    let mut flush =
-        |line: &mut alloc::string::String, y: &mut u16, strip: &mut StripBuffer| -> bool {
-            if line.is_empty() {
-                return true;
-            }
-            if *y + font.line_height > bottom {
-                return false;
-            }
-            BitmapLabel::new(Region::new(x, *y, w, font.line_height), line.as_str(), font)
-                .alignment(Alignment::CenterLeft)
-                .weight(weight)
-                .draw(strip)
-                .unwrap();
-            *y += font.line_height + 4;
-            line.clear();
-            true
-        };
+    let flush = |line: &mut alloc::string::String, y: &mut u16, strip: &mut StripBuffer| -> bool {
+        if line.is_empty() {
+            return true;
+        }
+        if *y + font.line_height > bottom {
+            return false;
+        }
+        BitmapLabel::new(Region::new(x, *y, w, font.line_height), line.as_str(), font)
+            .alignment(Alignment::CenterLeft)
+            .weight(weight)
+            .draw(strip)
+            .unwrap();
+        *y += font.line_height + 4;
+        line.clear();
+        true
+    };
     for word in text.split_whitespace() {
         let candidate = if line.is_empty() {
             font.measure_str(word)
@@ -792,4 +791,30 @@ pub fn draw_wrapped(
     }
     flush(&mut line, &mut y, strip);
     y
+}
+
+/// One-line hint just above the button footer (game and tool controls),
+/// with a hairline above it so it reads as part of the footer area.
+pub fn draw_hint_line(strip: &mut StripBuffer, text: &str) {
+    let font = fonts::chrome_font();
+    let y = SCREEN_H.saturating_sub(FOOTER_RESERVED_H + font.line_height + 12);
+    fill(
+        strip,
+        Region::new(BODY_X, y.saturating_sub(6), BODY_W, font.line_height + 10),
+        BinaryColor::Off,
+    );
+    fill(
+        strip,
+        Region::new(BODY_X, y.saturating_sub(6), BODY_W, 1),
+        BinaryColor::On,
+    );
+    BitmapLabel::new(
+        Region::new(BODY_X + ROW_TEXT_PAD_X, y, BODY_W, font.line_height),
+        text,
+        font,
+    )
+    .alignment(Alignment::CenterLeft)
+    .weight(BitmapTextWeight::Regular)
+    .draw(strip)
+    .unwrap();
 }

@@ -5600,7 +5600,6 @@ impl HomeApp {
     fn draw_sudoku_game(&self, strip: &mut StripBuffer) {
         self.draw_screen_header(strip, "Sudoku", self.lua_game_screen.source.label());
         let cell_font = fonts::chrome_font();
-        let meta_font = self.card_meta_font();
         let cell_w: u16 = 46;
         let cell_h: u16 = 46;
         let grid_w = cell_w * 9;
@@ -5649,19 +5648,7 @@ impl HomeApp {
                 .unwrap();
         }
 
-        BitmapLabel::new(
-            Region::new(
-                LARGE_MARGIN,
-                SCREEN_H.saturating_sub(BUTTON_BAR_H + meta_font.line_height + 18),
-                FULL_CONTENT_W,
-                meta_font.line_height,
-            ),
-            "Arrows move. OK changes cell.",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        crossink_internal::draw_hint_line(strip, "Arrows move. OK changes cell.");
     }
 
     fn draw_mines_game(&self, strip: &mut StripBuffer) {
@@ -5672,7 +5659,6 @@ impl HomeApp {
         };
         self.draw_screen_header(strip, "Minesweeper", status);
         let cell_font = fonts::chrome_font();
-        let meta_font = self.card_meta_font();
         let cell_w: u16 = 50;
         let cell_h: u16 = 50;
         let grid_w = cell_w * 8;
@@ -5709,19 +5695,7 @@ impl HomeApp {
         } else {
             "Arrows move. OK reveals."
         };
-        BitmapLabel::new(
-            Region::new(
-                LARGE_MARGIN,
-                SCREEN_H.saturating_sub(BUTTON_BAR_H + meta_font.line_height + 18),
-                FULL_CONTENT_W,
-                meta_font.line_height,
-            ),
-            footer,
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        crossink_internal::draw_hint_line(strip, footer);
     }
 
     fn draw_memory_game(&self, strip: &mut StripBuffer) {
@@ -5772,19 +5746,7 @@ impl HomeApp {
         let _ = write!(matched, "Matched: {}/16", self.memory_game.matched_count());
         matched.draw(strip).unwrap();
 
-        BitmapLabel::new(
-            Region::new(
-                LARGE_MARGIN,
-                SCREEN_H.saturating_sub(BUTTON_BAR_H + meta_font.line_height + 18),
-                FULL_CONTENT_W,
-                meta_font.line_height,
-            ),
-            "Arrows move. OK flips.",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        crossink_internal::draw_hint_line(strip, "Arrows move. OK flips.");
     }
 
     fn draw_freecell_game(&self, strip: &mut StripBuffer) {
@@ -6014,19 +5976,7 @@ impl HomeApp {
         );
         line.draw(strip).unwrap();
 
-        BitmapLabel::new(
-            Region::new(
-                LARGE_MARGIN,
-                SCREEN_H.saturating_sub(BUTTON_BAR_H + meta_font.line_height + 18),
-                FULL_CONTENT_W,
-                meta_font.line_height,
-            ),
-            "Arrows choose token. OK rolls.",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        crossink_internal::draw_hint_line(strip, "Arrows choose token. OK rolls.");
     }
 
     fn draw_snakes_game(&self, strip: &mut StripBuffer) {
@@ -6087,19 +6037,7 @@ impl HomeApp {
         );
         line.draw(strip).unwrap();
 
-        BitmapLabel::new(
-            Region::new(
-                LARGE_MARGIN,
-                SCREEN_H.saturating_sub(BUTTON_BAR_H + meta_font.line_height + 18),
-                FULL_CONTENT_W,
-                meta_font.line_height,
-            ),
-            "OK rolls. L ladder, S snake, P player.",
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        crossink_internal::draw_hint_line(strip, "OK rolls. L ladder, S snake, P player.");
     }
     fn draw_dictionary_keyboard_grid(
         &self,
@@ -6155,9 +6093,9 @@ impl HomeApp {
 
     fn draw_dictionary_tool(&self, strip: &mut StripBuffer) {
         let source = if self.dictionary.loaded_from_sd() {
-            "SD Lua"
+            "SD pack"
         } else {
-            "Fallback"
+            "Built-in"
         };
         self.draw_screen_header(strip, "Dictionary", source);
 
@@ -6171,7 +6109,8 @@ impl HomeApp {
 
         let mut word =
             BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
-                .alignment(Alignment::CenterLeft);
+                .alignment(Alignment::CenterLeft)
+                .semibold();
         let _ = write!(word, "{}", entry.word());
         word.draw(strip).unwrap();
         y += title_font.line_height + 2;
@@ -6187,7 +6126,13 @@ impl HomeApp {
             self.dictionary.search_label()
         );
         meta.draw(strip).unwrap();
-        y += small_font.line_height + 8;
+        y += small_font.line_height + 6;
+        Region::new(x, y, w, 2)
+            .to_rect()
+            .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+            .draw(strip)
+            .unwrap();
+        y += 10;
 
         for line in [
             entry.definition_line1(),
@@ -6225,9 +6170,9 @@ impl HomeApp {
         {
             raw_status
         } else if self.dictionary.loaded_from_sd() {
-            "Ready - SD dictionary pack"
+            "Ready · dictionary from the SD card"
         } else {
-            "Ready - built-in fallback"
+            "Ready · small built-in word list"
         };
 
         let status_y = SCREEN_H.saturating_sub(BUTTON_BAR_H + small_font.line_height + 14);
@@ -6257,82 +6202,37 @@ impl HomeApp {
     }
 
     fn draw_unit_converter_tool(&self, strip: &mut StripBuffer) {
-        self.draw_screen_header(strip, "Unit Converter", "SD Lua");
-
-        let text_font = self.ui_fonts.body;
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
+        self.draw_screen_header(strip, "Unit Converter", "");
         let selected = self.unit_converter.selected_index();
         let conversion = self.unit_converter.conversion();
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 18;
-        let gap = text_font.line_height + 8;
+        let mut y = crossink_internal::BODY_TOP;
 
-        let mut title =
-            BitmapDynLabel::<128>::new(Region::new(x, y, w, text_font.line_height), text_font)
-                .alignment(Alignment::CenterLeft);
+        let mut heading = String::new();
         let _ = write!(
-            title,
-            "{}: {} -> {}",
+            heading,
+            "{} · {} to {}",
             conversion.name, conversion.input_label, conversion.output_label
         );
-        title.draw(strip).unwrap();
-        y += gap;
+        y = crossink_internal::draw_section_label(strip, y, heading.as_str());
+        let mut input = String::new();
+        let _ = write!(input, "{}", self.unit_converter.input_value());
+        let mut output = String::new();
+        let _ = write!(output, "{}", self.unit_converter.output_value());
+        y = crossink_internal::draw_info_row(strip, y, conversion.input_label, input.as_str());
+        y = crossink_internal::draw_info_row(strip, y, conversion.output_label, output.as_str());
+        y += crossink_internal::BLOCK_GAP;
 
-        let mut input =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, text_font.line_height), text_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(input, "Input:  {}", self.unit_converter.input_value());
-        input.draw(strip).unwrap();
-        y += gap;
-
-        let mut result =
-            BitmapDynLabel::<96>::new(Region::new(x, y, w, text_font.line_height), text_font)
-                .alignment(Alignment::CenterLeft);
-        let _ = write!(result, "Result: {}", self.unit_converter.output_value());
-        result.draw(strip).unwrap();
-        y += gap + 6;
-
+        y = crossink_internal::draw_section_label(strip, y, "CONVERSIONS");
         for idx in 0..UnitConverterState::conversion_count() {
-            let row_step = text_font.line_height.saturating_add(4);
-            let row_y = y.saturating_add((idx as u16).saturating_mul(row_step));
-            let mut row = BitmapDynLabel::<96>::new(
-                Region::new(x, row_y, w, text_font.line_height),
-                text_font,
-            )
-            .alignment(Alignment::CenterLeft);
-            let marker = if idx == selected { ">" } else { " " };
-            let _ = write!(
-                row,
-                "{} {}",
-                marker,
-                unit_converter::UNIT_CONVERSIONS[idx].name
+            y = crossink_internal::draw_action_row(
+                strip,
+                y,
+                unit_converter::UNIT_CONVERSIONS[idx].name,
+                "",
+                idx == selected,
             );
-            row.draw(strip).unwrap();
         }
-
-        let footer_y = SCREEN_H.saturating_sub(BUTTON_BAR_H + text_font.line_height * 2 + 10);
-        BitmapLabel::new(
-            Region::new(x, footer_y, w, text_font.line_height),
-            "Up/Down conversion. Left/Right/OK amount.",
-            text_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-
-        BitmapLabel::new(
-            Region::new(
-                x,
-                footer_y + text_font.line_height + 4,
-                w,
-                text_font.line_height,
-            ),
-            unit_converter::LUA_UNIT_CONVERTER_PLAYABLE_APP_MARKER,
-            text_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        crossink_internal::draw_hint_line(strip, "Up/Down: conversion. Left/Right or OK: amount.");
     }
 
     fn draw_lua_flashcards(&self, strip: &mut StripBuffer) {
@@ -6418,70 +6318,16 @@ impl HomeApp {
             _ => {}
         }
 
-        self.draw_screen_header(
+        self.draw_lua_app_text_screen(
             strip,
             self.lua_game_screen.title(),
             self.lua_game_screen.source.label(),
-        );
-
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 28;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, title_font.line_height),
             self.lua_game_screen.line1(),
-            title_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += title_font.line_height + 12;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
             self.lua_game_screen.line2(),
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + 10;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
             self.lua_game_screen.line3(),
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y += meta_font.line_height + 16;
-
-        BitmapLabel::new(
-            Region::new(x, y, w, meta_font.line_height),
+            "",
             self.lua_game_screen.footer(),
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-
-        BitmapLabel::new(
-            Region::new(
-                x,
-                SCREEN_H.saturating_sub(BUTTON_BAR_H + 20),
-                w,
-                meta_font.line_height,
-            ),
-            game_stub_script::LUA_GAMES_CATALOG_STUB_PACK_MARKER,
-            meta_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        );
     }
 
     fn draw_system_info_row(
@@ -6491,75 +6337,32 @@ impl HomeApp {
         label: &str,
         value: &str,
     ) -> u16 {
-        let label_font = self.card_title_font();
-        let value_font = self.card_meta_font();
-        let row_h = label_font
-            .line_height
-            .max(value_font.line_height)
-            .saturating_add(12);
-        let label_w = 158;
-        let value_x = LARGE_MARGIN.saturating_add(label_w).saturating_add(8);
-        let value_w = FULL_CONTENT_W.saturating_sub(label_w).saturating_sub(8);
-
-        BitmapLabel::new(
-            Region::new(
-                LARGE_MARGIN,
-                y.saturating_add(5),
-                label_w,
-                label_font.line_height,
-            ),
-            label,
-            label_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-
-        BitmapLabel::new(
-            Region::new(
-                value_x,
-                y.saturating_add(5),
-                value_w,
-                value_font.line_height,
-            ),
-            value,
-            value_font,
-        )
-        .alignment(Alignment::CenterRight)
-        .draw(strip)
-        .unwrap();
-
-        y.saturating_add(row_h)
+        crossink_internal::draw_info_row(strip, y, label, value)
     }
 
     fn draw_system_info_note(&self, strip: &mut StripBuffer, y: u16, note: &str) -> u16 {
-        let font = self.card_meta_font();
-        BitmapLabel::new(
-            Region::new(LARGE_MARGIN, y, FULL_CONTENT_W, font.line_height),
-            note,
-            font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-        y.saturating_add(font.line_height).saturating_add(8)
+        crossink_internal::draw_note_box(strip, y, &[note])
     }
 
     fn draw_sleep_image_info(&self, strip: &mut StripBuffer) {
-        self.draw_screen_header(strip, "Sleep Images", "System");
-        let mut y = BM_TITLE_Y
-            .saturating_add(self.ui_fonts.heading.line_height)
-            .saturating_add(24);
-
-        y = self.draw_system_info_row(strip, y, "Mode", "Random images");
-        y = self.draw_system_info_row(strip, y, "Folder", "/VAACHAK/SLEEP");
-        y = self.draw_system_info_row(strip, y, "Names", "SLEEP, SLEEP00..32");
-        y = self.draw_system_info_row(strip, y, "Format", "800x480 1-bit BMP");
-        y = self.draw_system_info_row(strip, y, "Policy", "folder only");
-        let _ = self.draw_system_info_note(
+        self.draw_screen_header(strip, "Sleep Images", "");
+        let mut y = crossink_internal::draw_section_label(
             strip,
-            y.saturating_add(6),
-            "Upload BMP images over Wi-Fi Transfer into /VAACHAK/SLEEP.",
+            crossink_internal::BODY_TOP,
+            "WHEN THE DEVICE SLEEPS",
+        );
+        y = self.draw_system_info_row(strip, y, "Shows", "A random image");
+        y = self.draw_system_info_row(strip, y, "Folder", "/VAACHAK/SLEEP");
+        y = self.draw_system_info_row(strip, y, "File names", "SLEEP, SLEEP00 to SLEEP32");
+        y = self.draw_system_info_row(strip, y, "Format", "800 x 480, 1-bit BMP");
+        y += crossink_internal::BLOCK_GAP;
+        crossink_internal::draw_note_box(
+            strip,
+            y,
+            &[
+                "Add your own images",
+                "Send BMP files with Wi-Fi Transfer to /VAACHAK/SLEEP.",
+            ],
         );
     }
 
@@ -6567,69 +6370,68 @@ impl HomeApp {
         let status = if self.network_status_loaded {
             "Ready"
         } else {
-            "Refresh"
+            "Loading"
         };
         self.draw_screen_header(strip, "Device Info", status);
-        let mut y = BM_TITLE_Y
-            .saturating_add(self.ui_fonts.heading.line_height)
-            .saturating_add(24);
-
-        y = self.draw_system_info_row(strip, y, "Device", "Xteink X4");
-        y = self.draw_system_info_row(strip, y, "MCU", "ESP32-C3");
-        y = self.draw_system_info_row(strip, y, "Display", "800x480 SSD1677");
-        y = self.draw_system_info_row(strip, y, "UI Font", "Atkinson Next");
-        y = self.draw_system_info_row(strip, y, "Home", "Biscuit launcher");
-        y = self.draw_system_info_row(strip, y, "Internal UI", "CrossInk style");
-        y = self.draw_system_info_row(strip, y, "Reader", "Footer-safe page");
-
-        let sd_status = if self.network_status_loaded {
-            if self.network_sd_ok { "OK" } else { "Missing" }
+        let (device, chip) = if cfg!(feature = "board-sticky") {
+            ("reTerminal Sticky", "ESP32-S3")
         } else {
-            "Select refresh"
+            ("Xteink X4", "ESP32-C3")
         };
-        y = self.draw_system_info_row(strip, y, "SD Card", sd_status);
 
-        let mut power_value = alloc::string::String::new();
-        if self.network_status_loaded {
-            let _ = write!(power_value, "{} mV", self.network_battery_mv);
+        let mut y =
+            crossink_internal::draw_section_label(strip, crossink_internal::BODY_TOP, "DEVICE");
+        y = self.draw_system_info_row(strip, y, "Model", device);
+        y = self.draw_system_info_row(strip, y, "Chip", chip);
+        y = self.draw_system_info_row(strip, y, "Display", "800 x 480 e-ink");
+        y = self.draw_system_info_row(strip, y, "Firmware", env!("CARGO_PKG_VERSION"));
+        y = self.draw_system_info_row(strip, y, "Interface font", "Atkinson Hyperlegible Next");
+        y += crossink_internal::BLOCK_GAP;
+
+        y = crossink_internal::draw_section_label(strip, y, "STORAGE AND POWER");
+        let sd_status = if !self.network_status_loaded {
+            "Checking"
+        } else if self.network_sd_ok {
+            "OK"
         } else {
-            let _ = write!(power_value, "Select refresh");
+            "Not found"
+        };
+        y = self.draw_system_info_row(strip, y, "SD card", sd_status);
+        let mut power = String::new();
+        if self.network_status_loaded {
+            let _ = time_status::battery_label(self.network_battery_mv, &mut power);
+            let _ = write!(power, " ({} mV)", self.network_battery_mv);
+        } else {
+            power.push_str("Checking");
         }
-        y = self.draw_system_info_row(strip, y, "Battery", power_value.as_str());
-
-        let _ = self.draw_system_info_note(
-            strip,
-            y.saturating_add(6),
-            SYSTEM_ABOUT_DIAGNOSTICS_CROSSINK_POLISH_MARKER,
-        );
+        y = self.draw_system_info_row(strip, y, "Battery", power.as_str());
+        y += crossink_internal::BLOCK_GAP;
+        let _ = self.draw_system_info_note(strip, y, "Select refreshes this page");
     }
     fn draw_placeholder(&self, strip: &mut StripBuffer) {
         self.draw_screen_header(strip, self.placeholder_title, "");
-
-        let font = fonts::ui_body_font_fixed();
-        let x = LARGE_MARGIN;
-        let w = FULL_CONTENT_W;
-        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 32;
-
-        // Details may hold several short lines separated by '\n'.
-        for line in self.placeholder_detail.split('\n') {
-            if !line.is_empty() {
-                BitmapLabel::new(Region::new(x, y, w, font.line_height), line, font)
-                    .alignment(Alignment::CenterLeft)
-                    .draw(strip)
-                    .unwrap();
-            }
-            y += font.line_height + 4;
+        let mut lines = self
+            .placeholder_detail
+            .split('\n')
+            .filter(|l| !l.is_empty());
+        let first = lines.next().unwrap_or("Coming soon");
+        let mut y =
+            crossink_internal::draw_empty_state(strip, crossink_internal::BODY_TOP, first, "");
+        for line in lines {
+            y = crossink_internal::draw_wrapped(
+                strip,
+                y + 4,
+                crossink_internal::BODY_BOTTOM,
+                line,
+                fonts::ui_body_font_fixed(),
+                crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight::Regular,
+            );
         }
-
-        BitmapLabel::new(
-            Region::new(x, y + 16, w, self.card_meta_font().line_height),
-            "Press Back to return",
-            self.card_meta_font(),
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
+        crossink_internal::draw_note_box(
+            strip,
+            y + crossink_internal::BLOCK_GAP,
+            &["Press Back to return"],
+        );
     }
 
     fn draw_bookmarks(&self, strip: &mut StripBuffer) {

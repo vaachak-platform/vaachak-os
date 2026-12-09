@@ -23,6 +23,8 @@ use esp_hal::delay::Delay;
 use esp_radio::wifi::{Config, ScanConfig, WifiMode};
 use log::info;
 
+use crate::vaachak_x4::ui::crossink_internal;
+use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight;
 use crate::vaachak_x4::x4_apps::fonts;
 use crate::vaachak_x4::x4_apps::fonts::bitmap::BitmapFont;
 use crate::vaachak_x4::x4_apps::ui::{
@@ -48,7 +50,7 @@ const PROFILE_NAMES: [&str; PROFILE_COUNT] = ["Home", "Work", "Other"];
 
 const HEADING_X: u16 = LARGE_MARGIN;
 const HEADING_W: u16 = SCREEN_W - HEADING_X * 2;
-const BODY_X: u16 = 44;
+const BODY_X: u16 = crossink_internal::BODY_X;
 const BODY_W: u16 = SCREEN_W - BODY_X * 2;
 const FOOTER_Y: u16 = SCREEN_H - 124;
 
@@ -65,7 +67,7 @@ const LIST_TOP: u16 = CONTENT_TOP + 128;
 const LIST_ROW_H: u16 = crate::vaachak_x4::ui::ui_metrics::LIST_ROW_H;
 const LIST_VISIBLE_ROWS: usize = 5;
 
-const KEYBOARD_TOP: u16 = CONTENT_TOP + 172;
+const KEYBOARD_TOP: u16 = CONTENT_TOP + 190;
 const KEY_H: u16 = 34;
 const KEY_GAP: u16 = 4;
 const SELECT_RAIL_W: u16 = 8;
@@ -778,7 +780,7 @@ async fn render_screen(
     epd: &mut Epd,
     strip: &mut StripBuffer,
     delay: &mut Delay,
-    heading: &'static BitmapFont,
+    _heading: &'static BitmapFont,
     body: &'static BitmapFont,
     session: &WifiSetupSession,
     bumps: &ButtonFeedback,
@@ -799,31 +801,26 @@ async fn render_screen(
             SetupState::SaveDone => "Wi-Fi Saved",
             SetupState::ScanFailed => "Wi-Fi Scan Failed",
         };
-        BitmapLabel::new(
-            Region::new(HEADING_X, CONTENT_TOP + 8, HEADING_W, heading.line_height),
-            title,
-            heading,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(s)
-        .unwrap();
+        let status = match session.state {
+            SetupState::ProfileSetup | SetupState::SsidPicker | SetupState::PasswordEntry => {
+                session.selected_profile_name()
+            }
+            _ => "",
+        };
+        crossink_internal::draw_header(s, title, status);
 
         match session.state {
             SetupState::Scanning => draw_center_lines(
                 s,
                 body,
-                &["Scanning nearby Wi-Fi networks...", "Please wait."],
+                &["Looking for Wi-Fi networks", "This takes a few seconds."],
                 session.message,
             ),
             SetupState::ScanFailed => draw_center_lines(
                 s,
                 body,
-                &[
-                    session.message,
-                    "OK/Right exits; reopen to retry",
-                    "Back exits",
-                ],
-                "",
+                &[session.message],
+                "Press OK or Back to leave, then open Wi-Fi setup again to retry.",
             ),
             SetupState::ProfileSetup => draw_profile_setup(s, body, session),
             SetupState::SsidPicker => draw_ssid_picker(s, body, session),
@@ -831,12 +828,8 @@ async fn render_screen(
             SetupState::SaveDone => draw_center_lines(
                 s,
                 body,
-                &[
-                    session.message,
-                    "Wi-Fi Transfer uses default profile",
-                    "OK or Back returns",
-                ],
-                "",
+                &[session.message],
+                "Wi-Fi Transfer uses the default profile. OK or Back returns.",
             ),
         }
 
@@ -852,293 +845,120 @@ async fn render_screen(
 }
 
 fn draw_center_lines(s: &mut StripBuffer, body: &'static BitmapFont, lines: &[&str], footer: &str) {
-    let stride = body.line_height + 12;
-    let total_h = if lines.is_empty() {
-        0
-    } else {
-        (lines.len() as u16 - 1) * stride + body.line_height
-    };
-    let y0 = CONTENT_TOP + 110 + (220u16.saturating_sub(total_h) / 2);
-    for (i, line) in lines.iter().enumerate() {
-        BitmapLabel::new(
-            Region::new(BODY_X, y0 + i as u16 * stride, BODY_W, body.line_height),
+    let mut iter = lines.iter().filter(|l| !l.is_empty());
+    let mut y = crossink_internal::BODY_TOP;
+    if let Some(first) = iter.next() {
+        y = crossink_internal::draw_empty_state(s, y, first, "");
+    }
+    for line in iter {
+        y = crossink_internal::draw_wrapped(
+            s,
+            y + 4,
+            crossink_internal::BODY_BOTTOM,
             line,
             body,
-        )
-        .alignment(Alignment::Center)
-        .draw(s)
-        .unwrap();
+            BitmapTextWeight::Regular,
+        );
     }
     if !footer.is_empty() {
-        BitmapLabel::new(
-            Region::new(
-                BODY_X,
-                FOOTER_Y - body.line_height - 8,
-                BODY_W,
-                body.line_height,
-            ),
-            footer,
-            body,
-        )
-        .alignment(Alignment::Center)
-        .draw(s)
-        .unwrap();
+        crossink_internal::draw_note_box(s, y + crossink_internal::BLOCK_GAP, &[footer]);
     }
 }
 
-fn draw_profile_setup(s: &mut StripBuffer, body: &'static BitmapFont, session: &WifiSetupSession) {
+fn draw_profile_setup(s: &mut StripBuffer, _body: &'static BitmapFont, session: &WifiSetupSession) {
+    let mut y = crossink_internal::BODY_TOP;
     for row in 0..SETUP_ROW_COUNT {
-        let y = SETUP_ROW_TOP + row as u16 * (SETUP_ROW_H + SETUP_ROW_GAP);
-        draw_setup_row(s, body, session, row, y);
+        y = draw_setup_row(s, session, row, y);
     }
-
-    BitmapLabel::new(
-        Region::new(BODY_X, FOOTER_Y, BODY_W, body.line_height),
-        "Up/Down row   OK edit/select",
-        body,
-    )
-    .alignment(Alignment::Center)
-    .draw(s)
-    .unwrap();
-    BitmapLabel::new(
-        Region::new(
-            BODY_X,
-            FOOTER_Y + body.line_height + 8,
-            BODY_W,
-            body.line_height,
-        ),
-        "Left/Right change   Back exits",
-        body,
-    )
-    .alignment(Alignment::Center)
-    .draw(s)
-    .unwrap();
+    if !session.message.is_empty() {
+        crossink_internal::draw_note_box(s, y + crossink_internal::BLOCK_GAP, &[session.message]);
+    }
+    crossink_internal::draw_hint_line(s, "Up/Down: row. OK: edit. Left/Right: change.");
 }
 
-fn draw_setup_row(
-    s: &mut StripBuffer,
-    body: &'static BitmapFont,
-    session: &WifiSetupSession,
-    row: usize,
-    y: u16,
-) {
+fn draw_setup_row(s: &mut StripBuffer, session: &WifiSetupSession, row: usize, y: u16) -> u16 {
     let selected = row == session.selected_row;
-    let r = Region::new(BODY_X, y, BODY_W, SETUP_ROW_H);
-    r.to_rect()
-        .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1))
-        .draw(s)
-        .unwrap();
-    if selected {
-        Region::new(BODY_X, y, SELECT_RAIL_W, SETUP_ROW_H)
-            .to_rect()
-            .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
-            .draw(s)
-            .unwrap();
-    }
-
-    let mut line = String::new();
-    match row {
+    let mut value = String::new();
+    let label = match row {
         ROW_PROFILE => {
-            let _ = write!(line, "Profile: {}", session.selected_profile_name());
+            value.push_str(session.selected_profile_name());
+            "Profile"
         }
         ROW_SSID => {
             let ssid = session.current_ssid();
-            if ssid.is_empty() {
-                let _ = write!(line, "SSID: Scan SSID and select one");
+            value.push_str(if ssid.is_empty() {
+                "Scan to choose"
             } else {
-                let _ = write!(line, "SSID: {}", truncate_ssid(ssid));
-            }
+                truncate_ssid(ssid)
+            });
+            "Network"
         }
         ROW_PASSWORD => {
             let pass_len = session.current_profile().pass.len();
             if pass_len == 0 {
-                let _ = write!(line, "Password: (empty)");
+                value.push_str("Not set");
             } else {
-                let _ = write!(line, "Password: set ({} chars)", pass_len);
+                let _ = write!(value, "Set ({})", pass_len);
             }
+            "Password"
         }
         ROW_DEFAULT => {
             let yes = session.config.default_profile == session.selected_profile;
-            let _ = write!(line, "Default: {}", if yes { "Yes" } else { "No" });
+            value.push_str(if yes { "Yes" } else { "No" });
+            "Use as default"
         }
-        _ => {}
-    }
-
-    BitmapLabel::new(
-        Region::new(
-            BODY_X + SELECT_RAIL_W + 10,
-            y + 9,
-            BODY_W - SELECT_RAIL_W - 20,
-            body.line_height,
-        ),
-        line.as_str(),
-        body,
-    )
-    .alignment(Alignment::CenterLeft)
-    .draw(s)
-    .unwrap();
+        _ => "",
+    };
+    crossink_internal::draw_action_row(s, y, label, value.as_str(), selected)
 }
 
 fn draw_ssid_picker(s: &mut StripBuffer, body: &'static BitmapFont, session: &WifiSetupSession) {
-    let mut profile_line = String::new();
-    let _ = write!(profile_line, "Profile: {}", session.selected_profile_name());
-    BitmapLabel::new(
-        Region::new(BODY_X, CONTENT_TOP + 70, BODY_W, body.line_height),
-        profile_line.as_str(),
-        body,
-    )
-    .alignment(Alignment::CenterLeft)
-    .draw(s)
-    .unwrap();
-
     if session.networks.is_empty() {
         draw_center_lines(
             s,
             body,
-            &["No networks found", "Back returns to setup"],
+            &[
+                "No networks found",
+                "Move closer to the router and scan again.",
+            ],
             session.message,
         );
         return;
     }
 
+    let mut y =
+        crossink_internal::draw_section_label(s, crossink_internal::BODY_TOP, "NETWORKS NEARBY");
     let end = (session.scroll + LIST_VISIBLE_ROWS).min(session.networks.len());
-    for (visible, idx) in (session.scroll..end).enumerate() {
-        let y = LIST_TOP + visible as u16 * LIST_ROW_H;
-        let row_h = LIST_ROW_H - 6;
-        let r = Region::new(BODY_X, y, BODY_W, row_h);
-        let selected = idx == session.selected_network;
-        r.to_rect()
-            .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1))
-            .draw(s)
-            .unwrap();
-        if selected {
-            Region::new(BODY_X, y, SELECT_RAIL_W, row_h)
-                .to_rect()
-                .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
-                .draw(s)
-                .unwrap();
-        }
-
-        let mut line = String::new();
+    for idx in session.scroll..end {
         let net = &session.networks[idx];
-        let _ = write!(
-            line,
-            "{}{} {}dBm",
-            if net.saved { "saved " } else { "" },
+        let mut value = String::new();
+        if net.saved {
+            value.push_str("Saved · ");
+        }
+        let _ = write!(value, "{} dBm", net.rssi);
+        y = crossink_internal::draw_action_row(
+            s,
+            y,
             truncate_ssid(net.ssid.as_str()),
-            net.rssi
+            value.as_str(),
+            idx == session.selected_network,
         );
-        BitmapLabel::new(
-            Region::new(
-                BODY_X + SELECT_RAIL_W + 10,
-                y + 5,
-                BODY_W - SELECT_RAIL_W - 16,
-                body.line_height,
-            ),
-            line.as_str(),
-            body,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(s)
-        .unwrap();
     }
-
-    BitmapLabel::new(
-        Region::new(BODY_X, FOOTER_Y, BODY_W, body.line_height),
-        "Up/Down network   OK assign SSID",
-        body,
-    )
-    .alignment(Alignment::Center)
-    .draw(s)
-    .unwrap();
-    BitmapLabel::new(
-        Region::new(
-            BODY_X,
-            FOOTER_Y + body.line_height + 8,
-            BODY_W,
-            body.line_height,
-        ),
-        "Back returns to setup",
-        body,
-    )
-    .alignment(Alignment::Center)
-    .draw(s)
-    .unwrap();
+    crossink_internal::draw_hint_line(s, "Up/Down: network. OK: use it. Back: setup.");
 }
 
 fn draw_password_entry(s: &mut StripBuffer, body: &'static BitmapFont, session: &WifiSetupSession) {
-    let info_top = CONTENT_TOP + 68;
-    let mut profile_line = String::new();
-    let _ = write!(profile_line, "Profile: {}", session.selected_profile_name());
-    BitmapLabel::new(
-        Region::new(BODY_X, info_top, BODY_W, body.line_height),
-        profile_line.as_str(),
-        body,
-    )
-    .alignment(Alignment::CenterLeft)
-    .draw(s)
-    .unwrap();
-
-    let mut ssid_line = String::new();
-    let _ = write!(ssid_line, "SSID: {}", truncate_ssid(session.current_ssid()));
-    BitmapLabel::new(
-        Region::new(
-            BODY_X,
-            info_top + body.line_height + 8,
-            BODY_W,
-            body.line_height,
-        ),
-        ssid_line.as_str(),
-        body,
-    )
-    .alignment(Alignment::CenterLeft)
-    .draw(s)
-    .unwrap();
-
-    let mut pass_line = String::new();
+    let mut y = crossink_internal::BODY_TOP;
+    y = crossink_internal::draw_info_row(s, y, "Network", truncate_ssid(session.current_ssid()));
     let pass_text = if session.password.is_empty() {
-        "(empty)"
+        "Not set"
     } else {
         session.password.as_str()
     };
-    let _ = write!(pass_line, "Password: {}", pass_text);
-    BitmapLabel::new(
-        Region::new(
-            BODY_X,
-            info_top + (body.line_height + 8) * 2,
-            BODY_W,
-            body.line_height,
-        ),
-        pass_line.as_str(),
-        body,
-    )
-    .alignment(Alignment::CenterLeft)
-    .draw(s)
-    .unwrap();
+    let _ = crossink_internal::draw_info_row(s, y, "Password", pass_text);
 
     draw_keyboard(s, body, session);
-
-    BitmapLabel::new(
-        Region::new(BODY_X, FOOTER_Y, BODY_W, body.line_height),
-        "OK key   Hold OK delete",
-        body,
-    )
-    .alignment(Alignment::Center)
-    .draw(s)
-    .unwrap();
-    BitmapLabel::new(
-        Region::new(
-            BODY_X,
-            FOOTER_Y + body.line_height + 8,
-            BODY_W,
-            body.line_height,
-        ),
-        "Back cancel   done saves",
-        body,
-    )
-    .alignment(Alignment::Center)
-    .draw(s)
-    .unwrap();
+    crossink_internal::draw_hint_line(s, "OK types. Hold OK deletes. Back cancels. Done saves.");
 }
 
 fn draw_keyboard(s: &mut StripBuffer, body: &'static BitmapFont, session: &WifiSetupSession) {
@@ -1166,6 +986,11 @@ fn draw_keyboard(s: &mut StripBuffer, body: &'static BitmapFont, session: &WifiS
             )
             .alignment(Alignment::Center)
             .inverted(selected)
+            .weight(if selected {
+                BitmapTextWeight::SemiBold
+            } else {
+                BitmapTextWeight::Regular
+            })
             .draw(s)
             .unwrap();
             x += key_w + KEY_GAP;
