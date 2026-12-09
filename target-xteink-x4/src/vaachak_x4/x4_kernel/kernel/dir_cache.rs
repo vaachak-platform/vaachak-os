@@ -264,6 +264,18 @@ impl DirCache {
         None
     }
 
+    // the title read from the book itself (EPUB metadata or TITLES.BIN),
+    // ignoring the humanized 8.3 fallback
+    pub fn find_real_title(&self, filename: &str) -> Option<&str> {
+        let e = self.entries[..self.count]
+            .iter()
+            .find(|e| e.name_str().eq_ignore_ascii_case(filename))?;
+        if !e.has_real_title() {
+            return None;
+        }
+        core::str::from_utf8(&e.title[..(e.title_len & 0x7F) as usize]).ok()
+    }
+
     pub fn set_entry_title(&mut self, index: usize, title: &[u8]) {
         if index < self.count {
             self.entries[index].set_title(title);

@@ -276,6 +276,9 @@ impl FilesApp {
 
     fn load_reader_tab_state(&mut self, k: &mut KernelHandle<'_>) {
         self.recent_record = Self::load_recent_record(k);
+        if let Some(rec) = self.recent_record.as_mut() {
+            rec.display_title = k.book_title(&rec.source_path, &rec.display_title);
+        }
         self.bookmark_entries.clear();
 
         let mut buf = [0u8; 4096];
@@ -290,6 +293,9 @@ impl FilesApp {
                     self.bookmark_entries = reader_state::decode_bookmarks_index(payload);
                 }
             }
+        }
+        for entry in self.bookmark_entries.iter_mut() {
+            entry.display_title = k.book_title(&entry.source_path, &entry.display_title);
         }
 
         let total = self.bookmark_entries.len();
@@ -753,8 +759,8 @@ impl App<AppId> for FilesApp {
                     crossink_internal::draw_reader_compact_item(
                         strip,
                         self.row_region(0),
-                        reader_state::friendly_title(record.ui_title()).as_str(),
-                        record.format.as_str(),
+                        record.ui_title(),
+                        reader_state::book_type_label(&record.source_path),
                         !self.focus_tabs,
                     );
                     for i in 1..self.page_size {
@@ -792,19 +798,10 @@ impl App<AppId> for FilesApp {
                     let region = self.row_region(i);
                     if i < self.count {
                         let entry = &self.entries[i];
-                        // Books shows titles; Files keeps the real file name.
-                        let friendly;
-                        let name = if self.reader_tab == 1 {
-                            friendly = reader_state::friendly_title(entry.display_name());
-                            friendly.as_str()
-                        } else {
-                            entry.display_name()
-                        };
-                        let value = if self.reader_tab == 1 {
-                            book_or_file_label(entry)
-                        } else {
-                            entry_kind_label(entry)
-                        };
+                        // Same title and type rule as Home, Recent and Bookmarks.
+                        let title = entry_title(entry);
+                        let name = title.as_str();
+                        let value = entry_kind_label(entry);
                         crossink_internal::draw_reader_compact_item(
                             strip,
                             region,
@@ -840,7 +837,7 @@ impl App<AppId> for FilesApp {
                             strip,
                             region,
                             &label,
-                            "Mark",
+                            reader_state::book_type_label(&self.bookmark_entries[idx].source_path),
                             idx == self.bookmark_selected && !self.focus_tabs,
                         );
                     } else {
@@ -1069,28 +1066,19 @@ fn entry_kind_label(entry: &DirEntry) -> &'static str {
     if entry.is_dir {
         return "Folder";
     }
-
-    let name = &entry.name[..entry.name_len as usize];
-    if is_epub_or_epu_name(name) {
-        "Book"
-    } else if is_text_name(name) {
-        "Text"
-    } else {
-        "File"
-    }
+    reader_state::book_type_label(entry.name_str())
 }
 
-fn book_or_file_label(entry: &DirEntry) -> &'static str {
+fn entry_title(entry: &DirEntry) -> String {
     if entry.is_dir {
-        return "Folder";
+        return String::from(entry.name_str());
     }
-
-    let name = &entry.name[..entry.name_len as usize];
-    if is_epub_or_epu_name(name) || is_text_name(name) {
-        "Book"
+    let scanned = if entry.has_real_title() {
+        Some(entry.display_name())
     } else {
-        "File"
-    }
+        None
+    };
+    reader_state::choose_title(entry.name_str(), scanned, "")
 }
 
 fn is_epub_or_epu_name(name: &[u8]) -> bool {

@@ -656,7 +656,7 @@ impl HomeApp {
             Err(_) => return false,
         };
 
-        let Some(rec) = reader_state::RecentBookRecord::decode_line(text) else {
+        let Some(mut rec) = reader_state::RecentBookRecord::decode_line(text) else {
             log::warn!("reader-state: ignored invalid typed recent record");
             return false;
         };
@@ -670,6 +670,7 @@ impl HomeApp {
             rec.book_id.as_str(),
             rec.open_path()
         );
+        rec.display_title = k.book_title(&rec.source_path, &rec.display_title);
         self.set_recent_record(rec);
         true
     }
@@ -694,7 +695,8 @@ impl HomeApp {
                     return false;
                 }
 
-                let rec = reader_state::RecentBookRecord::from_path(text);
+                let mut rec = reader_state::RecentBookRecord::from_path(text);
+                rec.display_title = k.book_title(&rec.source_path, &rec.display_title);
                 log::info!(
                     "reader-state: upgraded legacy recent path to typed record book_id={} path={}",
                     rec.book_id.as_str(),
@@ -2304,6 +2306,9 @@ impl App<AppId> for HomeApp {
                         self.bm_entries = reader_state::decode_bookmarks_index(payload);
                     }
                 }
+            }
+            for entry in self.bm_entries.iter_mut() {
+                entry.display_title = k.book_title(&entry.source_path, &entry.display_title);
             }
 
             self.bm_count = self.bm_entries.len();
@@ -4197,10 +4202,9 @@ impl HomeApp {
             return;
         };
 
-        let title = reader_state::friendly_title(rec.ui_title());
         BitmapLabel::new(
             Region::new(x, y, w, title_font.line_height),
-            title.as_str(),
+            rec.ui_title(),
             title_font,
         )
         .alignment(Alignment::CenterLeft)
@@ -4215,12 +4219,18 @@ impl HomeApp {
         if matches!(rec.format, reader_state::ReaderFormat::Epub) {
             let _ = write!(
                 meta,
-                "Chapter {} \u{00B7} page {}",
+                "{} \u{00B7} Chapter {} \u{00B7} page {}",
+                reader_state::book_type_label(&rec.source_path),
                 u32::from(rec.chapter) + 1,
                 rec.page + 1
             );
         } else {
-            let _ = write!(meta, "Page {}", rec.page + 1);
+            let _ = write!(
+                meta,
+                "{} \u{00B7} Page {}",
+                reader_state::book_type_label(&rec.source_path),
+                rec.page + 1
+            );
         }
         meta.draw(strip).unwrap();
         y += chrome.line_height + HOME_CARD_TEXT_GAP;
@@ -6856,7 +6866,7 @@ impl HomeApp {
                     strip,
                     crossink_internal::reader_list_row_region(0),
                     record.ui_title(),
-                    record.format.as_str(),
+                    reader_state::book_type_label(&record.source_path),
                     !self.reader_focus_tabs,
                 );
             } else {
@@ -6915,7 +6925,7 @@ impl HomeApp {
                     strip,
                     region,
                     &label,
-                    "Mark",
+                    reader_state::book_type_label(&entry.source_path),
                     idx == self.bm_selected && !self.reader_focus_tabs,
                 );
             }

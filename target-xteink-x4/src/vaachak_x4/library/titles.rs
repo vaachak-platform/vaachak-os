@@ -39,3 +39,34 @@ pub fn friendly_title(raw: &str) -> String {
         out
     }
 }
+
+/// The book type shown beside a title in every list: "EPUB", "TXT", or
+/// "File" for anything the reader can't open. Folders are labelled by the
+/// caller, which knows whether an entry is a directory.
+pub fn book_type_label(path: &str) -> &'static str {
+    let base = path.trim().rsplit('/').next().unwrap_or("");
+    match base.rsplit_once('.').map(|(_, ext)| ext) {
+        Some(ext) if ext.eq_ignore_ascii_case("epub") || ext.eq_ignore_ascii_case("epu") => "EPUB",
+        Some(ext) if ext.eq_ignore_ascii_case("txt") || ext.eq_ignore_ascii_case("md") => "TXT",
+        _ => "File",
+    }
+}
+
+/// Picks the title to show for a book, so Home, Recent, Books, Files and
+/// Bookmarks all agree: the title read from the book itself (`scanned`)
+/// wins, then a title saved with the reading state, then the file name
+/// made readable.
+pub fn choose_title(source_path: &str, scanned: Option<&str>, stored: &str) -> String {
+    let base = source_path.trim().rsplit('/').next().unwrap_or("");
+    if let Some(t) = scanned.map(str::trim).filter(|t| !t.is_empty()) {
+        return friendly_title(t);
+    }
+    let stored = stored.trim();
+    let stored_is_name = stored.is_empty()
+        || stored.eq_ignore_ascii_case(base)
+        || stored.eq_ignore_ascii_case(source_path.trim());
+    if !stored_is_name {
+        return friendly_title(stored);
+    }
+    friendly_title(if base.is_empty() { source_path } else { base })
+}

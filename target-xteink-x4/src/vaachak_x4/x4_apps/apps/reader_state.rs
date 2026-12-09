@@ -934,7 +934,7 @@ pub fn normalized_path_key(path: &str) -> String {
     out
 }
 
-pub use crate::vaachak_x4::library::titles::friendly_title;
+pub use crate::vaachak_x4::library::titles::{book_type_label, choose_title, friendly_title};
 
 pub fn display_title(path: &str) -> String {
     if let Some((_, tail)) = path.rsplit_once('/') {

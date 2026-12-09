@@ -87,3 +87,31 @@ fn transfer_copies_match_name_and_size() {
         1300
     ));
 }
+
+#[test]
+fn book_type_is_the_same_label_everywhere() {
+    use titles::book_type_label;
+    assert_eq!(book_type_label("RAMAYAN.EPU"), "EPUB");
+    assert_eq!(book_type_label("/BOOKS/Alice.epub"), "EPUB");
+    assert_eq!(book_type_label("POIROTIN.TXT"), "TXT");
+    assert_eq!(book_type_label("notes.md"), "TXT");
+    assert_eq!(book_type_label("SLEEP.BMP"), "File");
+    assert_eq!(book_type_label("README"), "File");
+}
+
+#[test]
+fn chosen_title_prefers_book_then_saved_then_file_name() {
+    use titles::choose_title;
+    assert_eq!(
+        choose_title(
+            "ALICES-A.EPU",
+            Some("Alice's Adventures in Wonderland"),
+            "ALICES-A.EPU"
+        ),
+        "Alice's Adventures in Wonderland"
+    );
+    assert_eq!(choose_title("DRACULA.EPU", None, "Dracula"), "Dracula");
+    assert_eq!(choose_title("DRACULA.EPU", None, "DRACULA.EPU"), "Dracula");
+    assert_eq!(choose_title("/BOOKS/POIROTIN.TXT", None, ""), "Poirotin");
+    assert_eq!(choose_title("THEHOUND.EPU", Some("  "), ""), "Thehound");
+}

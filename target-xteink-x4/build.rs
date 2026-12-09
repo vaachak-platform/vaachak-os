@@ -484,7 +484,7 @@ fn emit_ui_font_family(out: &mut fs::File, prefix: &str, font_dir: &Path, ext_co
         })
     };
     let regular = load(find_ttf(font_dir, &["Regular"]));
-    let bold = load(find_ttf(font_dir, &["Bold"]));
+    let bold = load(find_ttf(font_dir, &["SemiBold", "Bold"]));
     eprintln!(
         "cargo:warning=font: UI family {} chrome/body/heading/list {:.0}/{:.0}/{:.0}/{:.0} px",
         prefix, sizes[0], sizes[1], sizes[2], sizes[3]
