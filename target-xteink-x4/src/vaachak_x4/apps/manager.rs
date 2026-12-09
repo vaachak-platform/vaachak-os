@@ -725,7 +725,7 @@ impl AppManager {
         if self.launcher.ctx.loading_active() {
             let region = self.launcher.ctx.loading_region();
             if region.intersects(strip.logical_window()) {
-                crate::vaachak_x4::x4_apps::ui::draw_loading_indicator(
+                crate::vaachak_x4::ui::crossink_internal::draw_loading_panel(
                     strip,
                     region,
                     self.launcher.ctx.loading_msg(),

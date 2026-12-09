@@ -536,12 +536,6 @@ impl super::Kernel {
     // uses a custom sleep config that keeps RTC FAST memory powered
     // so session state survives the sleep cycle (~1-2µA extra)
     async fn enter_sleep(&mut self, reason: &str) {
-        use embedded_graphics::mono_font::MonoTextStyle;
-        use embedded_graphics::mono_font::ascii::FONT_9X18;
-        use embedded_graphics::pixelcolor::BinaryColor;
-        use embedded_graphics::prelude::*;
-        use embedded_graphics::text::Text;
-
         info!("{}: entering sleep...", reason);
 
         if self.bm_cache.is_dirty() {
@@ -552,8 +546,26 @@ impl super::Kernel {
         if !sleep_bitmap_rendered {
             self.epd
                 .full_refresh_async(self.strip, &mut self.delay, &|s: &mut StripBuffer| {
-                    let style = MonoTextStyle::new(&FONT_9X18, BinaryColor::On);
-                    let _ = Text::new("(sleep)", Point::new(210, 400), style).draw(s);
+                    use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapLabel;
+                    use crate::vaachak_x4::x4_kernel::board::SCREEN_W;
+                    use crate::vaachak_x4::x4_kernel::ui::{Alignment, Region};
+                    let title = crate::vaachak_x4::x4_apps::fonts::ui_heading_font_fixed();
+                    let hint = crate::vaachak_x4::x4_apps::fonts::chrome_font();
+                    let _ = BitmapLabel::new(
+                        Region::new(0, 360, SCREEN_W, title.line_height),
+                        "Sleeping",
+                        title,
+                    )
+                    .alignment(Alignment::Center)
+                    .semibold()
+                    .draw(s);
+                    let _ = BitmapLabel::new(
+                        Region::new(0, 368 + title.line_height, SCREEN_W, hint.line_height),
+                        "Press the power button to wake",
+                        hint,
+                    )
+                    .alignment(Alignment::Center)
+                    .draw(s);
                 })
                 .await;
             esp_println::println!("display: fallback sleep screen rendered");

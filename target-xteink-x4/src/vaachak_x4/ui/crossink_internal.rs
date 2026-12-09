@@ -818,3 +818,35 @@ pub fn draw_hint_line(strip: &mut StripBuffer, text: &str) {
     .draw(strip)
     .unwrap();
 }
+
+/// Loading line used while a book opens or caches: semibold message on the
+/// left, percentage on the right, and a thin bar underneath when there is
+/// room. Replaces the old monospace "Loading...25%".
+pub fn draw_loading_panel(strip: &mut StripBuffer, region: Region, msg: &str, pct: u8) {
+    let font = fonts::chrome_font();
+    fill(strip, region, BinaryColor::Off);
+    let text_h = font.line_height.min(region.h);
+    let text = Region::new(region.x + 2, region.y, region.w.saturating_sub(4), text_h);
+    BitmapLabel::new(text, msg, font)
+        .alignment(Alignment::CenterLeft)
+        .weight(BitmapTextWeight::SemiBold)
+        .draw(strip)
+        .unwrap();
+    let mut pct_label = BitmapDynLabel::<8>::new(text, font).alignment(Alignment::CenterRight);
+    let _ = core::fmt::Write::write_fmt(&mut pct_label, format_args!("{}%", pct.min(100)));
+    pct_label.draw(strip).unwrap();
+    if region.h >= text_h + 8 {
+        let bar = Region::new(
+            region.x + 2,
+            region.y + text_h + 3,
+            region.w.saturating_sub(4),
+            4,
+        );
+        bar.to_rect()
+            .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1))
+            .draw(strip)
+            .unwrap();
+        let w = (u32::from(bar.w) * u32::from(pct.min(100)) / 100) as u16;
+        fill(strip, Region::new(bar.x, bar.y, w, bar.h), BinaryColor::On);
+    }
+}

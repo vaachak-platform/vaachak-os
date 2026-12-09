@@ -2532,9 +2532,13 @@ impl ReaderApp {
         if err == "MISSING" {
             return;
         }
-        let id_str = core::str::from_utf8(&id).unwrap_or("????????");
+        let _ = id;
         let mut cbuf = StackFmt::<64>::new();
-        let _ = write!(cbuf, "Read cache:{} err:{}", id_str, err);
+        let _ = write!(
+            cbuf,
+            "Prepared script cache unreadable ({}). Plain text shown.",
+            err
+        );
 
         let notice_region = self.reader_loading_region();
         if notice_region.intersects(strip.logical_window()) {

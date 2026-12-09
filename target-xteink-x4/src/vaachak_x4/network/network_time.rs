@@ -1,3 +1,5 @@
+use crate::vaachak_x4::ui::crossink_internal;
+use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::BitmapTextWeight;
 use alloc::string::String;
 use core::fmt::Write as FmtWrite;
 
@@ -11,9 +13,7 @@ use log::info;
 
 use crate::vaachak_x4::x4_apps::fonts;
 use crate::vaachak_x4::x4_apps::fonts::bitmap::BitmapFont;
-use crate::vaachak_x4::x4_apps::ui::{
-    Alignment, BitmapLabel, ButtonFeedback, CONTENT_TOP, LARGE_MARGIN, Region, stack_fmt,
-};
+use crate::vaachak_x4::x4_apps::ui::{ButtonFeedback, LARGE_MARGIN, stack_fmt};
 use crate::vaachak_x4::x4_kernel::board::action::{Action, ActionEvent, ButtonMapper};
 use crate::vaachak_x4::x4_kernel::board::{Epd, SCREEN_H, SCREEN_W};
 use crate::vaachak_x4::x4_kernel::drivers::sdcard::SdStorage;
@@ -595,47 +595,29 @@ async fn render_time_screen(
     bumps: &ButtonFeedback,
     full_refresh: bool,
 ) {
-    let heading_h = heading.line_height;
-    let body_h = body.line_height;
-    let body_stride = body_h + BODY_LINE_GAP;
-
-    let heading_region = Region::new(HEADING_X, CONTENT_TOP + 12, HEADING_W, heading_h);
-    let body_area_top = CONTENT_TOP + 12 + heading_h + 40;
-    let body_area_bottom = FOOTER_Y.saturating_sub(20);
-    let body_area_h = body_area_bottom.saturating_sub(body_area_top);
-    let total_body_h = if lines.is_empty() {
-        0
-    } else {
-        (lines.len() as u16 - 1) * body_stride + body_h
-    };
-    let body_start_y = body_area_top + body_area_h.saturating_sub(total_body_h) / 2;
-    let footer_region = Region::new(BODY_X, FOOTER_Y, BODY_W, body_h);
-
+    let _ = heading;
     let draw = |s: &mut StripBuffer| {
-        BitmapLabel::new(heading_region, "Date & Time", heading)
-            .alignment(Alignment::CenterLeft)
-            .draw(s)
-            .unwrap();
-
-        for (i, line) in lines.iter().enumerate() {
-            if line.is_empty() {
-                continue;
+        crossink_internal::draw_header(s, "Date & Time", "Wi-Fi on");
+        let mut y = crossink_internal::BODY_TOP;
+        let mut first = true;
+        for line in lines.iter().filter(|l| !l.is_empty()) {
+            if first {
+                y = crossink_internal::draw_empty_state(s, y, line, "");
+                first = false;
+            } else {
+                y = crossink_internal::draw_wrapped(
+                    s,
+                    y + 4,
+                    crossink_internal::BODY_BOTTOM,
+                    line,
+                    body,
+                    BitmapTextWeight::Regular,
+                );
             }
-            let y = body_start_y + (i as u16) * body_stride;
-            let region = Region::new(BODY_X, y, BODY_W, body_h);
-            BitmapLabel::new(region, line, body)
-                .alignment(Alignment::Center)
-                .draw(s)
-                .unwrap();
         }
-
         if let Some(text) = footer {
-            BitmapLabel::new(footer_region, text, body)
-                .alignment(Alignment::Center)
-                .draw(s)
-                .unwrap();
+            crossink_internal::draw_hint_line(s, text);
         }
-
         bumps.draw(s);
     };
 
