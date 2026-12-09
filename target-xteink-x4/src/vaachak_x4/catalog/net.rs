@@ -37,6 +37,30 @@ const IO_TIMEOUT_SECS: u64 = 30;
 /// The whole TLS handshake, including the key exchange maths.
 const TLS_TIMEOUT_SECS: u64 = 25;
 
+/// Where the current request is, for the progress screen. Only one request
+/// runs at a time.
+pub static PHASE: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+pub const PHASE_LOOKUP: u8 = 1;
+pub const PHASE_CONNECT: u8 = 2;
+pub const PHASE_SECURE: u8 = 3;
+pub const PHASE_WAIT: u8 = 4;
+pub const PHASE_BODY: u8 = 5;
+
+fn set_phase(p: u8) {
+    PHASE.store(p, core::sync::atomic::Ordering::Relaxed);
+}
+
+/// Plain words for the progress screen before the first byte arrives.
+pub fn phase_text(p: u8) -> &'static str {
+    match p {
+        PHASE_LOOKUP => "Finding the server",
+        PHASE_CONNECT => "Connecting",
+        PHASE_SECURE => "Making a secure connection",
+        PHASE_WAIT => "Waiting for the server",
+        _ => "Starting",
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NetError {
     Memory,
@@ -205,6 +229,7 @@ async fn get_once(
     on_body: &mut dyn FnMut(&[u8]) -> bool,
 ) -> Result<Outcome, NetError> {
     let parts = url::parse(url).ok_or(NetError::BadAddress)?;
+    set_phase(PHASE_LOOKUP);
     let ip = resolve_host(stack, parts.host).await?;
     // A sign-in goes only to the host it was saved for, also after a
     // redirect elsewhere.
@@ -224,6 +249,7 @@ async fn get_once(
     } = bufs;
     let mut socket = TcpSocket::new(stack, tcp_rx, tcp_tx);
     socket.set_timeout(Some(Duration::from_secs(IO_TIMEOUT_SECS)));
+    set_phase(PHASE_CONNECT);
     match select(
         socket.connect((ip, parts.port)),
         Timer::after(Duration::from_secs(CONNECT_TIMEOUT_SECS)),
@@ -253,6 +279,7 @@ async fn get_once(
                 TlsConnection::new(socket, tls_rx, tls_tx);
             let provider =
                 UnsecureProvider::new::<Aes128GcmSha256>(HwRng(esp_hal::rng::Rng::new()));
+            set_phase(PHASE_SECURE);
             info!(
                 "catalog: TLS handshake with {}, stack hwm {}K",
                 parts.host,
@@ -306,6 +333,7 @@ async fn exchange<C: Read + Write>(
         .await
         .map_err(|_| NetError::Unreachable)?;
     conn.flush().await.map_err(|_| NetError::Unreachable)?;
+    set_phase(PHASE_WAIT);
 
     // Read until the blank line after the headers.
     let mut filled = 0usize;
@@ -338,6 +366,7 @@ async fn exchange<C: Read + Write>(
         return Err(NetError::Status(head.status));
     }
     on_head(&head);
+    set_phase(PHASE_BODY);
 
     let mut chunked = if head.chunked {
         Some(ChunkedDecoder::new())

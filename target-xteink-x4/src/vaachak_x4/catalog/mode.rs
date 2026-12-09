@@ -846,6 +846,10 @@ impl Session<'_> {
             return;
         };
         info!("catalog: saving '{}' as {}", entry.title, file);
+        net::PHASE.store(0, core::sync::atomic::Ordering::Relaxed);
+        // The progress screen is drawn with partial refreshes; clear its
+        // ghost when the list comes back, however the download ends.
+        self.fresh_page = true;
 
         let received = Cell::new(0u32);
         let total = Cell::new(entry.book_size.unwrap_or(0));
@@ -1239,9 +1243,14 @@ async fn show_progress(
         0
     };
     let mut line = String::new();
-    let _ = write!(line, "{} received", human_size(received));
-    if total > 0 {
-        let _ = write!(line, " of {}", human_size(total));
+    let phase = net::PHASE.load(core::sync::atomic::Ordering::Relaxed);
+    if received == 0 && phase < net::PHASE_BODY {
+        let _ = write!(line, "{}", net::phase_text(phase));
+    } else {
+        let _ = write!(line, "{} received", human_size(received));
+        if total > 0 {
+            let _ = write!(line, " of {}", human_size(total));
+        }
     }
     let draw = |s: &mut StripBuffer| {
         clear(s);
