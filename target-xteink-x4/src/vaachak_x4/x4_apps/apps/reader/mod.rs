@@ -427,6 +427,10 @@ pub struct ReaderApp {
 
     pub(super) chrome_font: Option<&'static BitmapFont>,
     pub(super) show_progress_chrome: bool,
+    // Header clock: TIME.TXT read once per book; text refreshed in background.
+    time_cache: Option<crate::vaachak_x4::network::time_status::TimeCache>,
+    clock_buf: [u8; 12],
+    clock_len: u8,
     pub(super) sunlight_fading_fix: bool,
     pub(super) bionic_mode: u8,
     pub(super) guide_dots_mode: u8,
@@ -504,6 +508,9 @@ impl ReaderApp {
 
             chrome_font: None,
             show_progress_chrome: true,
+            time_cache: None,
+            clock_buf: [0u8; 12],
+            clock_len: 0,
             sunlight_fading_fix:
                 crate::vaachak_x4::x4_kernel::kernel::config::DEFAULT_READER_SUNLIGHT_FADING_FIX,
             bionic_mode: crate::vaachak_x4::x4_kernel::kernel::config::DEFAULT_READER_BIONIC_MODE,
@@ -994,6 +1001,9 @@ impl ReaderApp {
         rec.page = self.page() as u32;
         rec.byte_offset = self.byte_offset();
         rec.progress_pct = Some(self.progress_pct());
+        if self.is_epub {
+            rec.author = String::from(self.epub.meta.author_str().trim());
+        }
         Some(rec)
     }
 
@@ -1964,6 +1974,51 @@ impl ReaderApp {
         }
     }
 
+    fn refresh_clock(&mut self, k: &mut KernelHandle<'_>) {
+        use crate::vaachak_x4::network::time_status;
+        if self.time_cache.is_none() {
+            let mut buf = [0u8; 512];
+            self.time_cache = Some(
+                match k.read_app_data_start(time_status::TIME_FILE, &mut buf) {
+                    Ok((_, n)) if n > 0 => time_status::parse_time_txt(&buf[..n]),
+                    _ => time_status::TimeCache::default(),
+                },
+            );
+        }
+        let mut out = StackFmt::<12>::new();
+        let live = self
+            .time_cache
+            .as_ref()
+            .map(|c| c.write_live_clock(k.uptime_secs(), &mut out))
+            .unwrap_or(false);
+        // The new text shows at the next page turn; no extra e-ink refresh.
+        let text = if live { out.as_str().as_bytes() } else { &[] };
+        let n = text.len().min(self.clock_buf.len());
+        self.clock_buf[..n].copy_from_slice(&text[..n]);
+        self.clock_len = n as u8;
+    }
+
+    fn clock_str(&self) -> &str {
+        core::str::from_utf8(&self.clock_buf[..self.clock_len as usize]).unwrap_or("")
+    }
+
+    /// Name of the chapter on screen, from the book's table of contents.
+    fn current_chapter_title(&self) -> Option<&str> {
+        if !self.is_epub {
+            return None;
+        }
+        let toc = self.epub.toc.as_ref()?;
+        let chapter = self.epub.chapter as u16;
+        let mut found = None;
+        for entry in &toc.entries[..toc.len()] {
+            if entry.spine_idx == 0xFFFF || entry.spine_idx > chapter {
+                continue;
+            }
+            found = Some(entry.title_str());
+        }
+        found.map(str::trim).filter(|t| !t.is_empty())
+    }
+
     /// True while a page is on screen; the global button labels then make
     /// way for the progress footer.
     pub fn shows_progress_footer(&self) -> bool {
@@ -2885,6 +2940,7 @@ impl App<AppId> for ReaderApp {
     }
 
     async fn background(&mut self, ctx: &mut AppContext, k: &mut KernelHandle<'_>) {
+        self.refresh_clock(k);
         loop {
             if self.pending_bookmark_toggle {
                 self.pending_bookmark_toggle = false;
@@ -3669,17 +3725,40 @@ impl App<AppId> for ReaderApp {
         let header_title =
             crate::vaachak_x4::x4_apps::apps::reader_state::friendly_title(self.display_name());
         let mut header_region = self.reader_header_region();
-        if self.state != State::ShowToc && self.state != State::ShowBookmarks {
-            // Reading: the title gets the whole header; position and
-            // progress live in the footer (design).
-            header_region.w = self
+        let reading = self.state != State::ShowToc && self.state != State::ShowBookmarks;
+        let mut header_text = header_title.clone();
+        if reading {
+            // Reading: "Title · Chapter" on the left, the clock (when it is
+            // known) on the right; position and progress live in the footer.
+            if let Some(ch) = self.current_chapter_title() {
+                header_text.push_str(" \u{00B7} ");
+                header_text.push_str(ch);
+            }
+            let full_w = self
                 .reader_logical_width()
                 .saturating_sub(MARGIN.saturating_mul(2));
+            let clock = self.clock_str();
+            let clock_w: u16 = if clock.is_empty() { 0 } else { 96 };
+            header_region.w = full_w.saturating_sub(clock_w);
+            if !clock.is_empty() {
+                draw_chrome_text(
+                    strip,
+                    Region::new(
+                        MARGIN + full_w.saturating_sub(clock_w),
+                        HEADER_Y,
+                        clock_w,
+                        HEADER_H,
+                    ),
+                    clock,
+                    Alignment::CenterRight,
+                    header_font,
+                );
+            }
         }
         draw_chrome_text(
             strip,
             header_region,
-            header_title.as_str(),
+            header_text.as_str(),
             Alignment::CenterLeft,
             header_font,
         );

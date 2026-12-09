@@ -315,7 +315,7 @@ impl FilesApp {
     }
 
     fn load_recent_record(k: &mut KernelHandle<'_>) -> Option<reader_state::RecentBookRecord> {
-        let mut typed = [0u8; 192];
+        let mut typed = [0u8; 384];
         if let Ok(n) = k.read_app_subdir_chunk(
             reader_state::STATE_DIR,
             reader_state::RECENT_RECORD_FILE,
@@ -1108,7 +1108,12 @@ pub fn append_last_read_positions(
 
 /// "EPUB · Chapter 6 · page 1 · 25%" for the Recent row and Home.
 pub fn recent_detail(record: &reader_state::RecentBookRecord) -> String {
-    let mut detail = String::from(reader_state::book_type_label(&record.source_path));
+    let mut detail = String::new();
+    if !record.author.trim().is_empty() {
+        detail.push_str(record.author.trim());
+        detail.push_str(" \u{00B7} ");
+    }
+    detail.push_str(reader_state::book_type_label(&record.source_path));
     if matches!(record.format, reader_state::ReaderFormat::Epub) {
         let _ = write!(
             detail,

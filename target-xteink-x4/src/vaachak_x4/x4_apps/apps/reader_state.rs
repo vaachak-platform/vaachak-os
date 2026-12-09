@@ -227,6 +227,9 @@ pub struct RecentBookRecord {
     /// Whole-book progress, 0-100, for the Home card. Optional 8th field so
     /// records written by older firmware still load.
     pub progress_pct: Option<u8>,
+    /// Author from the book's metadata, for Home and Library. Optional 9th
+    /// field; empty when unknown.
+    pub author: String,
 }
 
 impl RecentBookRecord {
@@ -244,6 +247,7 @@ impl RecentBookRecord {
             page: 0,
             byte_offset: 0,
             progress_pct: None,
+            author: String::new(),
         }
     }
 
@@ -269,15 +273,21 @@ impl RecentBookRecord {
         push_field(&mut line, &u32::from(self.chapter).to_string());
         push_field(&mut line, &self.page.to_string());
         push_field(&mut line, &self.byte_offset.to_string());
-        if let Some(pct) = self.progress_pct {
-            push_field(&mut line, &u32::from(pct.min(100)).to_string());
+        let author = self.author.trim();
+        match self.progress_pct {
+            Some(pct) => push_field(&mut line, &u32::from(pct.min(100)).to_string()),
+            None if !author.is_empty() => push_field(&mut line, ""),
+            None => {}
+        }
+        if !author.is_empty() {
+            push_field(&mut line, author);
         }
         line
     }
 
     pub fn decode_line(line: &str) -> Option<Self> {
         let fields = split_fields(line);
-        if fields.len() != 7 && fields.len() != 8 {
+        if !(7..=9).contains(&fields.len()) {
             return None;
         }
         let book_id = BookId(fields[0].clone());
@@ -296,6 +306,7 @@ impl RecentBookRecord {
                 .get(7)
                 .and_then(|f| f.parse::<u8>().ok())
                 .map(|p| p.min(100)),
+            author: fields.get(8).cloned().unwrap_or_default(),
         })
     }
 }

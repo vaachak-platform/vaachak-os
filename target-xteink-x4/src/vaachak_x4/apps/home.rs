@@ -224,7 +224,8 @@ fn compute_item_regions() -> [Region; MAX_ITEMS] {
         + title_h
         + chrome_h
         + HOME_PROGRESS_H
-        + HOME_CARD_TEXT_GAP * 3
+        + chrome_h
+        + HOME_CARD_TEXT_GAP * 4
         + 6;
     let card = Region::new(LARGE_MARGIN, card_y, FULL_CONTENT_W, card_h);
 
@@ -651,7 +652,7 @@ impl HomeApp {
     }
 
     fn load_recent_record_from_state(&mut self, k: &mut KernelHandle<'_>) -> bool {
-        let mut buf = [0u8; 192];
+        let mut buf = [0u8; 384];
         let size = match k.read_app_subdir_chunk(
             reader_state::STATE_DIR,
             reader_state::RECENT_RECORD_FILE,
@@ -4261,6 +4262,18 @@ impl HomeApp {
         .draw(strip)
         .unwrap();
         y += title_font.line_height + HOME_CARD_TEXT_GAP;
+
+        // Author line (design); blank when the book doesn't name one.
+        BitmapLabel::new(
+            Region::new(x, y, w, chrome.line_height),
+            rec.author.trim(),
+            chrome,
+        )
+        .alignment(Alignment::CenterLeft)
+        .inverted(selected)
+        .draw(strip)
+        .unwrap();
+        y += chrome.line_height + HOME_CARD_TEXT_GAP;
 
         let mut meta = BitmapDynLabel::<48>::new(Region::new(x, y, w, chrome.line_height), chrome)
             .alignment(Alignment::CenterLeft)

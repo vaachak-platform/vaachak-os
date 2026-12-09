@@ -216,6 +216,17 @@ impl TimeCache {
         }
     }
 
+    /// "10:24 AM" when the clock was set since the device last started;
+    /// nothing otherwise, so the reader never shows a stale time.
+    pub fn write_live_clock<W: Write>(&self, uptime_secs: u32, out: &mut W) -> bool {
+        let Some(unix) = self.live_unix(uptime_secs) else {
+            return false;
+        };
+        let local = local_datetime(unix);
+        let (hour, suffix) = hour12(local.hour);
+        write!(out, "{}:{:02} {}", hour, local.minute, suffix).is_ok()
+    }
+
     pub fn write_date_value<W: Write>(&self, uptime_secs: u32, out: &mut W) -> fmt::Result {
         if let Some(unix) = self.display_unix(uptime_secs) {
             let local = local_datetime(unix);
