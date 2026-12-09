@@ -26,7 +26,7 @@ pub const LIST_SECTION_H: u16 = by_board(34, 40);
 pub const VALUE_COLUMN_W: u16 = by_board(152, 172);
 pub const SELECTED_VALUE_PILL_W: u16 = by_board(132, 150);
 pub const HEADER_STATUS_W: u16 = by_board(150, 172);
-pub const READER_LIST_ROW_H: u16 = by_board(34, 40);
+pub const READER_LIST_ROW_H: u16 = by_board(62, 70);
 
 // Two-line rows (name on top, description underneath)
 pub const TWO_LINE_ROW_H: u16 = by_board(74, 86);

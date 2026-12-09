@@ -48,12 +48,12 @@ pub const CONTENT_BOTTOM: u16 = SCREEN_H - FOOTER_RESERVED_H - 8;
 // settings/configuration screens. This keeps the CrossInk-style header and
 // tab strip, but lets Files and Bookmarks fill the area down to the footer.
 // Medium reader-list text uses a taller row stride for legibility.
-pub const READER_LIST_TOP_WITH_TABS: u16 = TAB_Y + TAB_H + 6;
+pub const READER_LIST_TOP_WITH_TABS: u16 = TAB_Y + TAB_H + 10;
 pub const READER_ROW_H: u16 = crate::vaachak_x4::ui::ui_metrics::READER_LIST_ROW_H;
 pub const READER_ROW_STRIDE: u16 = crate::vaachak_x4::ui::ui_metrics::READER_LIST_ROW_H;
-pub const READER_CONTENT_BOTTOM: u16 = SCREEN_H - 28;
+pub const READER_CONTENT_BOTTOM: u16 = SCREEN_H - FOOTER_RESERVED_H - 4;
 
-pub const READER_TABS: [&str; 4] = ["Recent", "Books", "Files", "Bookmarks"];
+pub const READER_TABS: [&str; 4] = ["Recent", "Books", "Files", "Saved"];
 pub const NETWORK_TABS: [&str; 4] = ["Wi-Fi", "Transfer", "Time", "Status"];
 pub const TOOLS_TABS: [&str; 3] = ["Tools", "Lua", "Status"];
 pub const GAMES_TABS: [&str; 3] = ["Games", "Lua", "Status"];
@@ -85,12 +85,16 @@ pub fn header_status_region() -> Region {
     )
 }
 
+/// Margin of the boxed tab control from the screen edges.
+pub const TAB_BOX_X: u16 = 20;
+
 pub fn tab_region(index: usize, count: usize) -> Region {
     let safe_count = count.max(1) as u16;
-    let tab_w = SCREEN_W / safe_count;
-    let x = (index as u16).saturating_mul(tab_w);
+    let box_w = SCREEN_W - TAB_BOX_X * 2;
+    let tab_w = box_w / safe_count;
+    let x = TAB_BOX_X + (index as u16).saturating_mul(tab_w);
     let w = if index + 1 == count {
-        SCREEN_W.saturating_sub(x)
+        (TAB_BOX_X + box_w).saturating_sub(x)
     } else {
         tab_w
     };
@@ -222,6 +226,12 @@ pub fn draw_header_with_dynamic_status<const N: usize>(
 }
 
 pub fn draw_tab_strip(strip: &mut StripBuffer, tabs: &[&str], selected: usize) {
+    draw_boxed_tabs(strip, tabs, selected);
+}
+
+/// Boxed tab control from the design: one outlined box split into equal
+/// segments, the current tab filled dark.
+pub fn draw_boxed_tabs(strip: &mut StripBuffer, tabs: &[&str], selected: usize) {
     if tabs.is_empty() {
         return;
     }
@@ -233,41 +243,39 @@ pub fn draw_tab_strip(strip: &mut StripBuffer, tabs: &[&str], selected: usize) {
             .into_styled(PrimitiveStyle::with_fill(BinaryColor::Off))
             .draw(strip)
             .unwrap();
-        Region::new(0, TAB_Y + TAB_H - 1, SCREEN_W, 1)
-            .to_rect()
-            .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
-            .draw(strip)
-            .unwrap();
     }
 
+    let active_idx = selected.min(tabs.len().saturating_sub(1));
     for (idx, tab) in tabs.iter().enumerate() {
         let r = tab_region(idx, tabs.len());
-        let active = idx == selected.min(tabs.len().saturating_sub(1));
+        let active = idx == active_idx;
         if active {
-            let active_r = Region::new(
-                r.x.saturating_add(TAB_TEXT_PAD_X / 2),
-                r.y + 4,
-                r.w.saturating_sub(TAB_TEXT_PAD_X),
-                r.h.saturating_sub(8),
-            );
-            active_r
+            r.to_rect()
+                .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+                .draw(strip)
+                .unwrap();
+        }
+        if idx > 0 {
+            Region::new(r.x, r.y, 2, r.h)
                 .to_rect()
                 .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
                 .draw(strip)
                 .unwrap();
         }
 
-        BitmapLabel::new(r, tab, fonts::ui_list_font_fixed())
+        BitmapLabel::new(r, tab, fonts::ui_body_font_fixed())
             .alignment(Alignment::Center)
             .inverted(active)
-            .weight(if active {
-                BitmapTextWeight::SemiBold
-            } else {
-                BitmapTextWeight::Medium
-            })
+            .weight(BitmapTextWeight::SemiBold)
             .draw(strip)
             .unwrap();
     }
+
+    Region::new(TAB_BOX_X, TAB_Y, SCREEN_W - TAB_BOX_X * 2, TAB_H)
+        .to_rect()
+        .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 2))
+        .draw(strip)
+        .unwrap();
 }
 
 pub fn draw_row(
@@ -476,6 +484,9 @@ pub fn draw_two_line_item(
     }
 }
 
+/// Library row from the design: title on top, details (type, chapter,
+/// label) underneath; the selected row is filled dark, others get a
+/// hairline underneath.
 pub fn draw_reader_compact_item(
     strip: &mut StripBuffer,
     row: Region,
@@ -483,95 +494,17 @@ pub fn draw_reader_compact_item(
     detail: &str,
     selected: bool,
 ) {
-    if row.intersects(strip.logical_window()) {
-        row.to_rect()
-            .into_styled(PrimitiveStyle::with_fill(if selected {
-                BinaryColor::On
-            } else {
-                BinaryColor::Off
-            }))
-            .draw(strip)
-            .unwrap();
-    }
-
-    let detail_w = if detail.is_empty() { 0 } else { 88 };
-    let title_w = row.w.saturating_sub(detail_w + VALUE_PAD);
-    let title_region = Region::new(row.x, row.y, title_w, row.h);
-    BitmapLabel::new(title_region, title, fonts::ui_reader_list_font_fixed())
-        .alignment(Alignment::CenterLeft)
-        .inverted(selected)
-        .weight(if selected {
-            BitmapTextWeight::SemiBold
-        } else {
-            BitmapTextWeight::Medium
-        })
-        .draw(strip)
-        .unwrap();
-
-    if !detail.is_empty() {
-        let detail_region = Region::new(
-            row.x + row.w.saturating_sub(detail_w),
-            row.y,
-            detail_w,
-            row.h,
-        );
-        BitmapLabel::new(detail_region, detail, fonts::ui_reader_list_font_fixed())
-            .alignment(Alignment::CenterRight)
-            .inverted(selected)
-            .weight(if selected {
-                BitmapTextWeight::SemiBold
-            } else {
-                BitmapTextWeight::Medium
-            })
-            .draw(strip)
-            .unwrap();
-    }
+    draw_two_line_item(strip, row, title, detail, selected);
 }
 
 pub fn draw_reader_tabs(strip: &mut StripBuffer, selected: usize) {
     draw_tab_strip(strip, &READER_TABS, selected);
 }
 
-pub fn draw_reader_tabs_focused(strip: &mut StripBuffer, selected: usize, focus_tabs: bool) {
-    if focus_tabs {
-        draw_tab_strip(strip, &READER_TABS, selected);
-        return;
-    }
-
-    // When list rows own focus, keep the selected tab visible but do not
-    // render it as the active inverted control. This matches Settings focus
-    // behavior and makes Up/Down entry into the list obvious.
-    if READER_TABS.is_empty() {
-        return;
-    }
-
-    let strip_region = Region::new(0, TAB_Y, SCREEN_W, TAB_H);
-    if strip_region.intersects(strip.logical_window()) {
-        strip_region
-            .to_rect()
-            .into_styled(PrimitiveStyle::with_fill(BinaryColor::Off))
-            .draw(strip)
-            .unwrap();
-        Region::new(0, TAB_Y + TAB_H - 1, SCREEN_W, 1)
-            .to_rect()
-            .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
-            .draw(strip)
-            .unwrap();
-    }
-
-    for (idx, tab) in READER_TABS.iter().enumerate() {
-        let r = tab_region(idx, READER_TABS.len());
-        let active = idx == selected.min(READER_TABS.len().saturating_sub(1));
-        BitmapLabel::new(r, tab, fonts::ui_list_font_fixed())
-            .alignment(Alignment::Center)
-            .weight(if active {
-                BitmapTextWeight::SemiBold
-            } else {
-                BitmapTextWeight::Medium
-            })
-            .draw(strip)
-            .unwrap();
-    }
+pub fn draw_reader_tabs_focused(strip: &mut StripBuffer, selected: usize, _focus_tabs: bool) {
+    // The current tab stays filled either way; when the list has the focus
+    // its selected row is highlighted, which shows where Up/Down will go.
+    draw_boxed_tabs(strip, &READER_TABS, selected);
 }
 
 pub fn draw_navigation_row(

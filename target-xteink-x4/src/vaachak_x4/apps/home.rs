@@ -2037,6 +2037,11 @@ impl HomeApp {
     }
 
     fn bm_group_title(&self) -> Option<&str> {
+        // Every row now carries its own book title (Library design), so the
+        // single-book section header is no longer drawn.
+        if !self.bm_entries.is_empty() {
+            return None;
+        }
         let first = self.bm_entries.first()?;
         let first_id = first.book_id.as_str();
 
@@ -7041,11 +7046,12 @@ impl HomeApp {
 
         if self.reader_tab == 0 {
             if let Some(record) = &self.recent_record {
+                let detail = crate::vaachak_x4::x4_apps::apps::files::recent_detail(record);
                 crossink_internal::draw_reader_compact_item(
                     strip,
                     crossink_internal::reader_list_row_region(0),
                     record.ui_title(),
-                    reader_state::book_type_label(&record.source_path),
+                    &detail,
                     !self.reader_focus_tabs,
                 );
             } else {
@@ -7094,17 +7100,12 @@ impl HomeApp {
             if i < visible {
                 let idx = self.bm_scroll + i;
                 let entry = &self.bm_entries[idx];
-                let label = if grouped_title.is_some() {
-                    Self::bm_detail_label(entry)
-                } else {
-                    Self::bm_mixed_book_label(entry)
-                };
-
+                let detail = crate::vaachak_x4::x4_apps::apps::files::bookmark_detail(entry);
                 crossink_internal::draw_reader_compact_item(
                     strip,
                     region,
-                    &label,
-                    reader_state::book_type_label(&entry.source_path),
+                    crate::vaachak_x4::x4_apps::apps::files::bookmark_title(entry),
+                    &detail,
                     idx == self.bm_selected && !self.reader_focus_tabs,
                 );
             }

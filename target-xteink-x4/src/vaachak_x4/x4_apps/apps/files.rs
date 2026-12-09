@@ -348,6 +348,7 @@ impl FilesApp {
         None
     }
 
+    #[allow(dead_code)]
     fn bookmark_row_label(entry: &reader_state::BookmarkIndexRecord) -> String {
         let mut out = String::new();
         let title = entry.display_title.trim();
@@ -722,7 +723,7 @@ impl App<AppId> for FilesApp {
     }
 
     fn draw(&self, strip: &mut StripBuffer) {
-        crossink_internal::draw_header(strip, "Reader", "");
+        crossink_internal::draw_header(strip, "Library", "");
         crossink_internal::draw_reader_tabs_focused(strip, self.reader_tab, self.focus_tabs);
 
         let mut status = BitmapDynLabel::<32>::new(
@@ -757,11 +758,12 @@ impl App<AppId> for FilesApp {
         match self.reader_tab {
             0 => {
                 if let Some(record) = &self.recent_record {
+                    let detail = recent_detail(record);
                     crossink_internal::draw_reader_compact_item(
                         strip,
                         self.row_region(0),
                         record.ui_title(),
-                        reader_state::book_type_label(&record.source_path),
+                        &detail,
                         !self.focus_tabs,
                     );
                     for i in 1..self.page_size {
@@ -833,12 +835,13 @@ impl App<AppId> for FilesApp {
                     let region = self.bookmark_row_region(i);
                     if i < visible {
                         let idx = self.bookmark_scroll + i;
-                        let label = Self::bookmark_row_label(&self.bookmark_entries[idx]);
+                        let entry = &self.bookmark_entries[idx];
+                        let detail = bookmark_detail(entry);
                         crossink_internal::draw_reader_compact_item(
                             strip,
                             region,
-                            &label,
-                            reader_state::book_type_label(&self.bookmark_entries[idx].source_path),
+                            bookmark_title(entry),
+                            &detail,
                             idx == self.bookmark_selected && !self.focus_tabs,
                         );
                     } else {
@@ -1101,6 +1104,48 @@ pub fn append_last_read_positions(
             slot.byte_offset,
         ));
     }
+}
+
+/// "EPUB · Chapter 6 · page 1 · 25%" for the Recent row and Home.
+pub fn recent_detail(record: &reader_state::RecentBookRecord) -> String {
+    let mut detail = String::from(reader_state::book_type_label(&record.source_path));
+    if matches!(record.format, reader_state::ReaderFormat::Epub) {
+        let _ = write!(
+            detail,
+            " \u{00B7} Chapter {}",
+            u32::from(record.chapter) + 1
+        );
+    }
+    let _ = write!(detail, " \u{00B7} page {}", record.page + 1);
+    if let Some(pct) = record.progress_pct {
+        let _ = write!(detail, " \u{00B7} {}%", pct.min(100));
+    }
+    detail
+}
+
+pub fn bookmark_title(entry: &reader_state::BookmarkIndexRecord) -> &str {
+    if entry.display_title.trim().is_empty() {
+        entry.source_path.trim()
+    } else {
+        entry.display_title.trim()
+    }
+}
+
+/// "Last read · Ch 3 · EPUB": what the saved place is, then the book type.
+pub fn bookmark_detail(entry: &reader_state::BookmarkIndexRecord) -> String {
+    let mut out = String::new();
+    let label = entry.label.trim();
+    if !label.is_empty() {
+        out.push_str(label);
+        out.push_str(" \u{00B7} ");
+    }
+    let _ = write!(
+        out,
+        "Ch {} \u{00B7} {}",
+        u32::from(entry.chapter) + 1,
+        reader_state::book_type_label(&entry.source_path)
+    );
+    out
 }
 
 fn entry_title(entry: &DirEntry) -> String {
