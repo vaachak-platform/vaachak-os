@@ -100,6 +100,7 @@ const HOME_CARD_TEXT_GAP: u16 = 5;
 const HOME_PROGRESS_H: u16 = 10;
 const HOME_PROGRESS_LABEL_W: u16 = 64;
 const HOME_ALSO_H: u16 = 44;
+const GET_BOOKS_SECTION_H: u16 = 28;
 const HOME_ICON: u16 = 22;
 
 const TOOLS_CATEGORY_ITEM_COUNT: usize = 3;
@@ -3471,7 +3472,7 @@ impl HomeApp {
             }
 
             // Get books
-            (1, 0) => Transition::Push(AppId::Upload),
+            (1, 4) => Transition::Push(AppId::Upload),
             (1, _) => {
                 self.open_placeholder(
                     Self::category_item_title(1, self.selected),
@@ -4564,11 +4565,11 @@ impl HomeApp {
             (0, 0) => "Continue reading",
             (0, 1) => "Books and files",
             (0, 2) => "Bookmarks",
-            (1, 0) => "Wi-Fi Transfer",
-            (1, 1) => "BookOrbit",
-            (1, 2) => "Project Gutenberg",
-            (1, 3) => "Standard Ebooks",
-            (1, 4) => "ManyBooks",
+            (1, 0) => "BookOrbit",
+            (1, 1) => "Project Gutenberg",
+            (1, 2) => "Standard Ebooks",
+            (1, 3) => "ManyBooks",
+            (1, 4) => "Wi-Fi Transfer",
             (2, 0) => "Calendar",
             (2, 1) => "Flashcards",
             (3, 0) => "Dictionary",
@@ -4595,11 +4596,11 @@ impl HomeApp {
             (0, 0) => "Pick up where you left off",
             (0, 1) => "Everything on the SD card",
             (0, 2) => "Places you saved in books",
-            (1, 0) => "Send books from a computer",
-            (1, 1) => "Your home library",
-            (1, 2) => "Free public-domain classics",
-            (1, 3) => "Carefully typeset classics",
-            (1, 4) => "Free classics and indie books",
+            (1, 0) => "Home library, syncs reading progress",
+            (1, 1) => "Public-domain classics",
+            (1, 2) => "Carefully typeset public-domain books",
+            (1, 3) => "Free classics and indie titles",
+            (1, 4) => "Send files from a browser on your computer",
             (2, 0) => "Month view and SD events",
             (2, 1) => "Study cards from the SD card",
             (3, 0) => "Look up words offline",
@@ -4626,7 +4627,27 @@ impl HomeApp {
     }
 
     fn app_row_region(&self, idx: usize) -> Region {
-        crossink_internal::two_line_row_region(crossink_internal::LIST_TOP_NO_TABS, idx)
+        let sections = Self::sections_before(self.active_category, idx) as u16;
+        crossink_internal::two_line_row_region(
+            crossink_internal::LIST_TOP_NO_TABS + sections * GET_BOOKS_SECTION_H,
+            idx,
+        )
+    }
+
+    /// Section heading shown above an item, if any (Get books design).
+    fn section_heading(category: usize, idx: usize) -> Option<&'static str> {
+        match (category, idx) {
+            (1, 0) => Some("AT HOME"),
+            (1, 1) => Some("FREE CATALOGS"),
+            (1, 4) => Some("FROM A COMPUTER"),
+            _ => None,
+        }
+    }
+
+    fn sections_before(category: usize, idx: usize) -> usize {
+        (0..=idx)
+            .filter(|i| Self::section_heading(category, *i).is_some())
+            .count()
     }
 
     fn merged_redraw_region(first: Region, second: Region) -> Region {
@@ -4728,12 +4749,68 @@ impl HomeApp {
             fonts::chrome_font(),
         )
         .alignment(Alignment::CenterRight);
-        let _ = time_status::battery_label(self.home_battery_mv, &mut status);
+        if self.active_category == 1 {
+            // Wi-Fi only runs inside Transfer and the catalogs.
+            let _ = write!(status, "Wi-Fi off");
+        } else {
+            let _ = time_status::battery_label(self.home_battery_mv, &mut status);
+        }
         self.draw_screen_header(strip, Self::category_title(self.active_category), "");
         status.draw(strip).unwrap();
 
+        let chrome = fonts::chrome_font();
         for idx in 0..count {
+            if let Some(heading) = Self::section_heading(self.active_category, idx) {
+                let row = self.app_row_region(idx);
+                BitmapLabel::new(
+                    Region::new(
+                        row.x,
+                        row.y.saturating_sub(GET_BOOKS_SECTION_H),
+                        row.w,
+                        GET_BOOKS_SECTION_H,
+                    ),
+                    heading,
+                    chrome,
+                )
+                .alignment(Alignment::BottomLeft)
+                .semibold()
+                .draw(strip)
+                .unwrap();
+            }
             self.draw_category_item_row(strip, idx);
+        }
+
+        if self.active_category == 1 && count > 0 {
+            let last = self.app_row_region(count - 1);
+            let note = Region::new(
+                last.x,
+                last.y + last.h + 16,
+                last.w,
+                chrome.line_height * 3 + 20,
+            );
+            note.to_rect()
+                .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 2))
+                .draw(strip)
+                .unwrap();
+            let lines = [
+                "Wi-Fi is on only while you use these.",
+                "Books you get appear in Library under",
+                "their real titles.",
+            ];
+            for (i, line) in lines.iter().enumerate() {
+                let r = Region::new(
+                    note.x + 12,
+                    note.y + 10 + i as u16 * chrome.line_height,
+                    note.w.saturating_sub(24),
+                    chrome.line_height,
+                );
+                let label = BitmapLabel::new(r, line, chrome).alignment(Alignment::CenterLeft);
+                if i == 0 {
+                    label.semibold().draw(strip).unwrap();
+                } else {
+                    label.draw(strip).unwrap();
+                }
+            }
         }
     }
 
