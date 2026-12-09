@@ -39,12 +39,17 @@ use super::url;
 
 /// Which catalog Get books opened (`Source::index`), set by Home before it
 /// pushes `AppId::Catalog`.
+/// Set when a book was saved, so Library opens when the catalog closes.
+pub static OPEN_LIBRARY: core::sync::atomic::AtomicBool =
+    core::sync::atomic::AtomicBool::new(false);
 pub static SELECTED_SOURCE: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
 
 const ACCEPT_FEED: &str = "application/atom+xml;profile=opds-catalog, application/opds+json;q=0.9, application/atom+xml;q=0.8, application/xml;q=0.5, */*;q=0.1";
 const ACCEPT_BOOK: &str = "application/epub+zip, text/plain;q=0.8, */*;q=0.1";
 const HISTORY_MAX: usize = 8;
 const WRITE_CHUNK: usize = 8192;
+/// Longest wait for the internet clock when a catalog opens.
+const CLOCK_SYNC_SECS: u64 = 5;
 /// How much of a web page sent in place of a book is searched for a
 /// meta refresh.
 const SNIFF_MAX: usize = 16 * 1024;
@@ -149,6 +154,7 @@ pub async fn run_catalog_mode(
     source: Source,
     swap_buttons: bool,
 ) {
+    OPEN_LIBRARY.store(false, core::sync::atomic::Ordering::Relaxed);
     let mapper = mapper(swap_buttons);
     let title = source.title();
 
@@ -298,6 +304,26 @@ pub async fn run_catalog_mode(
             )
             .await;
             return;
+        }
+        // Set the clock once per power-on, so the books saved now are
+        // dated and Library can list them first. A few seconds at most.
+        let now = crate::vaachak_x4::x4_kernel::kernel::wake::uptime_secs();
+        if crate::vaachak_x4::network::time_status::ram_local_time(now).is_none() {
+            use crate::vaachak_x4::network::network_time;
+            if let Either::First(Ok(result)) = select(
+                network_time::sync_existing_stack(stack),
+                Timer::after(Duration::from_secs(CLOCK_SYNC_SECS)),
+            )
+            .await
+            {
+                let saved = network_time::save_time_result_to_sd(
+                    sd,
+                    result,
+                    crate::vaachak_x4::x4_kernel::kernel::wake::uptime_secs(),
+                    "catalog",
+                );
+                info!("catalog: clock set, saved={}", saved);
+            }
         }
         info!("catalog: heap before buffers: {}", esp_alloc::HEAP.stats());
         let Some(bufs) = NetBuffers::try_new() else {
@@ -638,6 +664,9 @@ impl Session<'_> {
                                 self.note = "Already on your card. Find it in Library.";
                             } else {
                                 self.download(stack, screen, mapper, &entry, &base, i).await;
+                                if OPEN_LIBRARY.load(core::sync::atomic::Ordering::Relaxed) {
+                                    return false;
+                                }
                             }
                         } else if let Some(url) = url::resolve(&base, &entry.nav_href)
                             .or_else(|| url::parse(&entry.nav_href).map(|_| entry.nav_href.clone()))
@@ -1031,6 +1060,7 @@ impl Session<'_> {
                     }
                 }
                 info!("catalog: saved {} ({} bytes)", file, received.get());
+                OPEN_LIBRARY.store(true, core::sync::atomic::Ordering::Relaxed);
                 self.view = View::List;
                 self.note = "Saved to your card. Find it in Library.";
             }

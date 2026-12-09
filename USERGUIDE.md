@@ -88,9 +88,13 @@ Home > Get books lists free catalogs. Wi-Fi turns on when you open one and off w
 
 The list lives in `/VAACHAK/CATALOGS.TXT` and can also be edited by hand: one catalog per line as `Name | address`, or `Name | address | user | password` for a sign-in, for example `Calibre | http://192.168.1.20:8080/opds`. Lines starting with `#` are ignored. A password is sent only to the catalog's own host.
 
-Up and Down move, Left and Right jump a screen, OK opens a section or gets a book, and Back goes to the previous page. Books are saved to the root of the card as EPUB (or text when a catalog has no EPUB) and show up in Library with their real title. A book that is already on the card shows "On card" instead of downloading again; downloads are recorded in `/VAACHAK/CATALOG.TSV`.
+Up and Down move, Left and Right jump a screen, OK opens a section or gets a book, and Back goes to the previous page. Books are saved to the root of the card as EPUB (or text when a catalog has no EPUB). When a book is saved, the X4 closes the catalog, turns Wi-Fi off and opens Library with the new book at the top, under its real title. A book that is already on the card shows "On card" instead of downloading again; downloads are recorded in `/VAACHAK/CATALOG.TSV`.
 
 Connections to HTTPS catalogs are encrypted with TLS 1.3, but the reader does not check the catalog's certificate yet (there is no room for a certificate store on the X4). Catalogs that only support older TLS versions will show "A secure connection could not be made."
+
+## Library order
+
+Library lists the newest books first. The X4 has no battery-backed clock, so it dates the files it saves with the time it gets over Wi-Fi (Get books, Wi-Fi Transfer or Sync Date & Time) since it was switched on. Books copied with a computer keep the computer's date. Files saved before the clock was set have no date and are listed after the dated ones, by name. The Recent tab lists the last 12 books you opened, last opened first.
 
 ## Wi-Fi Transfer
 

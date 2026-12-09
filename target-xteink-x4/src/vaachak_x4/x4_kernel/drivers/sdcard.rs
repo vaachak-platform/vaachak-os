@@ -55,19 +55,32 @@ impl<D: BlockDevice> AsyncBlockDevice for BlockDeviceAdapter<D> {
     }
 }
 
-// no RTC on this board
+// No RTC on this board: files are dated from the clock set over Wi-Fi
+// (Wi-Fi Transfer, Get books, Sync Date & Time) since power-on, and get the
+// FAT epoch before that. Library lists the newest files first.
 
 pub(crate) struct NullTimeSource;
 
 impl TimeSource for NullTimeSource {
     fn get_timestamp(&self) -> Timestamp {
-        Timestamp {
-            year_since_1970: 0,
-            zero_indexed_month: 0,
-            zero_indexed_day: 0,
-            hours: 0,
-            minutes: 0,
-            seconds: 0,
+        let now = crate::vaachak_x4::x4_kernel::kernel::wake::uptime_secs();
+        match crate::vaachak_x4::network::time_status::ram_local_time(now) {
+            Some((year, month, day, hours, minutes, seconds)) if year >= 1980 => Timestamp {
+                year_since_1970: (year - 1970).clamp(0, 255) as u8,
+                zero_indexed_month: month.saturating_sub(1),
+                zero_indexed_day: day.saturating_sub(1),
+                hours,
+                minutes,
+                seconds,
+            },
+            _ => Timestamp {
+                year_since_1970: 0,
+                zero_indexed_month: 0,
+                zero_indexed_day: 0,
+                hours: 0,
+                minutes: 0,
+                seconds: 0,
+            },
         }
     }
 }

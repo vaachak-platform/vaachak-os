@@ -294,8 +294,8 @@ pub async fn run_upload_mode(
     let ip_len = stack_fmt(&mut ip_buf, |w| {
         let _ = write!(
             w,
-            "({}.{}.{}.{})",
-            ip_octets[0], ip_octets[1], ip_octets[2], ip_octets[3]
+            "{}{}.{}.{}.{}",
+            IP_LINE_PREFIX, ip_octets[0], ip_octets[1], ip_octets[2], ip_octets[3]
         );
     });
     let ip_str = core::str::from_utf8(&ip_buf[..ip_len]).unwrap_or("???");
@@ -305,7 +305,7 @@ pub async fn run_upload_mode(
 
     info!(
         "upload: serving at http://x4.local/  ({})",
-        core::str::from_utf8(&ip_buf[1..ip_len.saturating_sub(1)]).unwrap_or("?")
+        ip_str.trim_start_matches(IP_LINE_PREFIX)
     );
 
     render_screen(
@@ -2412,6 +2412,9 @@ async fn drain_until_back() {
     }
 }
 
+/// Marks the line with the numeric address in `render_screen`.
+const IP_LINE_PREFIX: &str = "ip:";
+
 async fn render_screen(
     epd: &mut Epd,
     strip: &mut StripBuffer,
@@ -2432,6 +2435,34 @@ async fn render_screen(
             if first {
                 y = crossink_internal::draw_empty_state(s, y, line, "");
                 first = false;
+                continue;
+            }
+            if let Some(ip) = line.strip_prefix(IP_LINE_PREFIX) {
+                // The address as numbers, for computers that can't find
+                // x4.local: as large as the name above, without a second box.
+                let small = Region::new(
+                    crossink_internal::BODY_X,
+                    y,
+                    crossink_internal::BODY_W,
+                    body.line_height,
+                );
+                BitmapLabel::new(small, "or", body)
+                    .alignment(Alignment::Center)
+                    .draw(s)
+                    .unwrap();
+                let big = fonts::ui_heading_font_fixed();
+                let row = Region::new(
+                    crossink_internal::BODY_X,
+                    small.y + small.h + 4,
+                    crossink_internal::BODY_W,
+                    big.line_height + 8,
+                );
+                BitmapLabel::new(row, ip, big)
+                    .alignment(Alignment::Center)
+                    .semibold()
+                    .draw(s)
+                    .unwrap();
+                y = row.y + row.h + 12;
                 continue;
             }
             if line.starts_with("http://") {

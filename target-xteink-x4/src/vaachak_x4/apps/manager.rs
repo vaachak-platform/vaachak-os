@@ -681,6 +681,16 @@ impl AppManager {
 
             self.sync_shell_from_runtime();
             self.sync_button_config();
+
+            // A book was just saved from Get books: show it in Library.
+            let open_library = &crate::vaachak_x4::catalog::mode::OPEN_LIBRARY;
+            if nav.from == AppId::Catalog
+                && open_library.load(core::sync::atomic::Ordering::Relaxed)
+            {
+                open_library.store(false, core::sync::atomic::Ordering::Relaxed);
+                self.launcher.ctx.set_message(b"reader-tab:1:list");
+                self.apply_transition(Transition::Push(AppId::Files), k);
+            }
         }
     }
 

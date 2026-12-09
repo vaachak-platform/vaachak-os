@@ -296,10 +296,15 @@ fn sort_entries(entries: &mut [DirEntry], count: usize) {
     }
 }
 
-// directories before files, then case-insensitive name order
+// directories before files, then the most recently added first (so new
+// downloads and uploads are at the top of Library), then case-insensitive
+// name order for files with the same or no date
 fn entry_gt(a: &DirEntry, b: &DirEntry) -> bool {
     if a.is_dir != b.is_dir {
         return !a.is_dir;
+    }
+    if a.added != b.added {
+        return a.added < b.added;
     }
     let an = a.name_str().as_bytes();
     let bn = b.name_str().as_bytes();

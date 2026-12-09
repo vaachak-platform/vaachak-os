@@ -566,6 +566,9 @@ pub struct DirEntry {
     pub size: u32,
     pub title: [u8; TITLE_CAP],
     pub title_len: u8,
+    /// When the file was created on the card (`library::order::fat_time_key`),
+    /// 0 when unknown. Library lists newest first.
+    pub added: u32,
 }
 
 impl DirEntry {
@@ -576,6 +579,7 @@ impl DirEntry {
         size: 0,
         title: [0u8; TITLE_CAP],
         title_len: 0,
+        added: 0,
     };
 
     pub fn name_str(&self) -> &str {
@@ -966,6 +970,17 @@ pub fn delete_file(sd: &SdStorage, name: &str) -> crate::vaachak_x4::x4_kernel::
 
 // directory listing
 
+fn added_key(t: &embedded_sdmmc::Timestamp) -> u32 {
+    crate::vaachak_x4::library::order::fat_time_key(
+        t.year_since_1970,
+        t.zero_indexed_month,
+        t.zero_indexed_day,
+        t.hours,
+        t.minutes,
+        t.seconds,
+    )
+}
+
 pub fn list_root_files(
     sd: &SdStorage,
     buf: &mut [DirEntry],
@@ -1005,6 +1020,7 @@ pub fn list_root_files(
                         size: entry.size,
                         title: [0u8; TITLE_CAP],
                         title_len: 0,
+                        added: added_key(&entry.ctime),
                     };
                     count += 1;
                 }
@@ -1061,6 +1077,7 @@ pub fn list_root_entries(
                         size: entry.size,
                         title: [0u8; TITLE_CAP],
                         title_len: 0,
+                        added: added_key(&entry.ctime),
                     };
                     count += 1;
                 }
@@ -1124,6 +1141,7 @@ pub fn list_dir_entries(
                         size: entry.size,
                         title: [0u8; TITLE_CAP],
                         title_len: 0,
+                        added: added_key(&entry.ctime),
                     };
                     count += 1;
                 }
@@ -1200,6 +1218,7 @@ pub fn list_subdir_entries(
                             size: entry.size,
                             title: [0u8; TITLE_CAP],
                             title_len: 0,
+                            added: added_key(&entry.ctime),
                         };
                         count += 1;
                     }
@@ -1260,6 +1279,7 @@ pub fn list_path_entries(
                         size: entry.size,
                         title: [0u8; TITLE_CAP],
                         title_len: 0,
+                        added: added_key(&entry.ctime),
                     };
                     count += 1;
                 }

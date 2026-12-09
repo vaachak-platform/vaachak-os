@@ -676,6 +676,16 @@ pub const STATE_DIR: &str = "state";
 pub const CACHE_DIR: &str = "cache";
 pub const FINGERPRINT_KIND: &str = "path-v2";
 pub const RECENT_RECORD_FILE: &str = "recent.txt";
+/// Books opened recently, last opened first, one RecentBookRecord per line.
+pub const RECENT_LIST_FILE: &str = "recents.txt";
+
+/// Decodes the Recent list, skipping lines it cannot read.
+pub fn decode_recent_list(payload: &str) -> Vec<RecentBookRecord> {
+    payload
+        .lines()
+        .filter_map(|line| RecentBookRecord::decode_line(line.trim()))
+        .collect()
+}
 // Legacy nested-cache filenames. Keep these constants so legacy readers can still
 // read older SD cards, but new typed state is written flat under STATE_DIR with
 // 8.3-safe names generated from the book id.
