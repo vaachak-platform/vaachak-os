@@ -165,7 +165,7 @@ export function drawCard(canvas, { deckTitle, side, text, hint, index, total }) 
   }
   ctx.fillRect(pad, H - 52, W - pad * 2, 1);
   ctx.font = `400 17px ${STACK}`;
-  ctx.fillText(side === "back" ? "OK: show question · Left/Right: change card" : "OK: show answer · Left/Right: change card", pad, H - 22);
+  ctx.fillText(side === "back" ? "Left: again · Up: hard · OK: good · Right: easy" : "OK: show answer", pad, H - 22);
   return { canvas, clipped: lines.length * lh > bottomLimit - top };
 }
 

@@ -1,9 +1,15 @@
-//! SD-backed Flashcards app model for Vaachak.
-//!
-//! The app is displayed from Productivity and keeps subjects on the SD card
-//! under `/VAACHAK/APPS/FLASHCRD/TOPICS/<TOPIC>`.  Each topic is either a
-//! text-card topic or an image-card topic. Image cards avoid device-side font
-//! rendering by using pre-rendered X4B bitmaps generated on the host.
+// SD-backed Flashcards app model for Vaachak.
+//
+// The app is displayed from Productivity and keeps subjects on the SD card
+// under `/VAACHAK/APPS/FLASHCRD/TOPICS/<TOPIC>`.  Each topic is either a
+// text-card topic or an image-card topic. Image cards avoid device-side font
+// rendering by using pre-rendered X4B bitmaps generated on the host.
+//
+// A text topic's cards come from `CARDS.TXT` (`front|back|hint` rows) or,
+// when that file is missing, from `CARDS.TSV`: an Anki "Notes in Plain
+// Text" export or any tab-separated file with front and back columns.
+
+use alloc::string::String;
 
 pub const LUA_FLASHCARDS_APP_MARKER: &str = "vaachak-lua-flashcards-topic-navigation-ok";
 pub const LUA_FLASHCARDS_APP_FOLDER: &str = "FLASHCRD";
@@ -12,6 +18,7 @@ pub const LUA_FLASHCARDS_ENTRY_FILE: &str = "MAIN.LUA";
 pub const LUA_FLASHCARDS_TOPICS_DIR: &str = "TOPICS";
 pub const LUA_FLASHCARDS_TOPIC_INDEX_FILE: &str = "INDEX.TXT";
 pub const LUA_FLASHCARDS_CARD_FILE: &str = "CARDS.TXT";
+pub const LUA_FLASHCARDS_TSV_FILE: &str = "CARDS.TSV";
 pub const FLASHCARDS_DEFAULT_TOPIC_INDEX: &str =
     "TEXTDEMO|Text Flashcards|TEXT\nIMGDEMO|Image Flashcards|IMAGE\n";
 pub const FLASHCARDS_DEFAULT_TEXT_TOPIC_FOLDER: &str = "TEXTDEMO";
@@ -215,6 +222,20 @@ pub struct FlashcardRecord<'a> {
     pub front: &'a str,
     pub back: &'a str,
     pub hint: &'a str,
+    /// Fields may hold Anki HTML (tags and entities) to clean for display.
+    pub markup: bool,
+}
+
+impl FlashcardRecord<'_> {
+    /// Anki cloze card: the front holds `{{c1::answer}}` deletions.
+    pub fn is_cloze(&self) -> bool {
+        self.kind == FlashcardKind::Text && has_cloze(self.front)
+    }
+
+    /// Progress key for spaced repetition.
+    pub fn key(&self) -> u32 {
+        super::flashcards_srs::card_key(self.front, self.back)
+    }
 }
 
 pub fn build_flashcards_topic_list_screen(
@@ -277,7 +298,7 @@ pub fn build_flashcards_topic_list_screen(
 
     screen
         .footer
-        .set("OK opens | Back exits | arrows change topic | ");
+        .set("OK studies | Back exits | arrows change topic | ");
     push_usize(&mut screen.footer, selected_topic_index + 1);
     screen.footer.push_str("/");
     push_usize(&mut screen.footer, topic_count);
@@ -368,28 +389,43 @@ pub fn build_flashcards_screen(
             screen.line3.set(card.hint);
         }
         FlashcardKind::Text => {
+            let cloze = card.is_cloze();
+            let extra = if cloze && !card.back.is_empty() {
+                card.back
+            } else {
+                card.hint
+            };
             if show_back {
                 screen.line1.set("Answer");
-                screen.line2.set(card.back);
-                if card.hint.is_empty() {
-                    screen
-                        .line3
-                        .set("Select hides answer; Prev/Next changes card");
-                } else {
-                    screen.line3.set("Hint: ");
-                    screen.line3.push_str(card.hint);
-                }
+                let answer = if cloze { card.front } else { card.back };
+                let view = if cloze { Cloze::Reveal } else { Cloze::Keep };
+                screen.line2.set(&display_text(answer, card.markup, view));
             } else {
                 screen.line1.set("Question");
-                screen.line2.set(card.front);
-                if card.hint.is_empty() {
+                let view = if cloze { Cloze::Hide } else { Cloze::Keep };
+                screen
+                    .line2
+                    .set(&display_text(card.front, card.markup, view));
+            }
+            if extra.is_empty() {
+                screen.line3.set(if show_back {
+                    "Select hides answer; Prev/Next changes card"
+                } else {
+                    "Select shows answer; Prev/Next changes card"
+                });
+            } else if cloze && extra == card.back {
+                if show_back {
                     screen
                         .line3
-                        .set("Select shows answer; Prev/Next changes card");
+                        .set(&display_text(extra, card.markup, Cloze::Keep));
                 } else {
-                    screen.line3.set("Hint: ");
-                    screen.line3.push_str(card.hint);
+                    screen.line3.set("Select shows answer");
                 }
+            } else {
+                screen.line3.set("Hint: ");
+                screen
+                    .line3
+                    .push_str(&display_text(extra, card.markup, Cloze::Keep));
             }
         }
     }
@@ -423,19 +459,272 @@ pub fn topic_at(index: &str, selected: usize) -> Option<FlashcardsTopic<'_>> {
 }
 
 pub fn card_count(cards: &str) -> usize {
-    cards.lines().filter_map(parse_card_row).count()
+    card_rows(cards).count()
+}
+
+/// Progress keys of a topic's cards, in study order.
+pub fn card_keys_for_topic(cards: &str, topic_kind: FlashcardsTopicKind) -> alloc::vec::Vec<u32> {
+    let kind = effective_topic_kind(topic_kind, cards);
+    card_rows(cards)
+        .filter(|card| card_matches_topic_kind(*card, kind))
+        .map(|card| card.key())
+        .collect()
+}
+
+/// Cards in a `CARDS.TXT` or `CARDS.TSV` text, skipping comments, headers
+/// and malformed rows.
+pub fn card_rows(cards: &str) -> CardRows<'_> {
+    CardRows {
+        lines: cards.lines(),
+        tsv: tsv_layout(cards),
+    }
+}
+
+pub struct CardRows<'a> {
+    lines: core::str::Lines<'a>,
+    tsv: Option<TsvLayout>,
+}
+
+impl<'a> Iterator for CardRows<'a> {
+    type Item = FlashcardRecord<'a>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        for line in self.lines.by_ref() {
+            let row = match self.tsv {
+                Some(layout) => parse_tsv_row(line, layout),
+                None => parse_card_row(line),
+            };
+            if row.is_some() {
+                return row;
+            }
+        }
+        None
+    }
+}
+
+/// Column layout of a tab-separated cards file.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TsvLayout {
+    /// Bit n set: column n+1 is Anki metadata (guid, notetype, deck, tags).
+    skip: u32,
+    html: bool,
+}
+
+/// Returns the TSV layout when `cards` is tab-separated: it has an Anki
+/// `#separator:tab` header, or its first card line holds a tab.
+pub fn tsv_layout(cards: &str) -> Option<TsvLayout> {
+    let mut layout = TsvLayout {
+        skip: 0,
+        html: true,
+    };
+    let mut is_tsv = false;
+    for line in cards.lines() {
+        let line = line.trim_end_matches('\r');
+        if let Some(header) = line.strip_prefix('#') {
+            let Some((key, value)) = header.split_once(':') else {
+                continue;
+            };
+            let key = key.trim();
+            let value = value.trim();
+            match key {
+                "separator" => {
+                    if value.eq_ignore_ascii_case("tab") || value == "\t" {
+                        is_tsv = true;
+                    } else {
+                        return None;
+                    }
+                }
+                "html" => layout.html = !value.eq_ignore_ascii_case("false"),
+                "guid column" | "notetype column" | "deck column" | "tags column" => {
+                    if let Ok(column) = value.parse::<u32>()
+                        && (1..=32).contains(&column)
+                    {
+                        layout.skip |= 1 << (column - 1);
+                    }
+                }
+                _ => {}
+            }
+            continue;
+        }
+        if line.trim().is_empty() {
+            continue;
+        }
+        return (is_tsv || line.contains('\t')).then_some(layout);
+    }
+    is_tsv.then_some(layout)
+}
+
+fn parse_tsv_row(line: &str, layout: TsvLayout) -> Option<FlashcardRecord<'_>> {
+    let line = line.trim_end_matches('\r');
+    if line.starts_with('#') || line.trim().is_empty() {
+        return None;
+    }
+    let mut fields = [""; 3];
+    let mut found = 0;
+    for (column, field) in line.split('\t').enumerate() {
+        if column < 32 && layout.skip & (1 << column) != 0 {
+            continue;
+        }
+        if found < fields.len() {
+            fields[found] = unquote_field(field.trim());
+            found += 1;
+        }
+    }
+    let [front, back, hint] = fields;
+    if front.is_empty() || (back.is_empty() && !has_cloze(front)) {
+        return None;
+    }
+    Some(FlashcardRecord {
+        kind: FlashcardKind::Text,
+        front,
+        back,
+        hint,
+        markup: layout.html,
+    })
+}
+
+fn unquote_field(field: &str) -> &str {
+    if field.len() >= 2 && field.starts_with('"') && field.ends_with('"') {
+        &field[1..field.len() - 1]
+    } else {
+        field
+    }
+}
+
+fn has_cloze(text: &str) -> bool {
+    text.find("{{c")
+        .map(|at| {
+            text[at + 3..].starts_with(|c: char| c.is_ascii_digit()) && text[at..].contains("}}")
+        })
+        .unwrap_or(false)
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Cloze {
+    /// Not a cloze card: show the text as it is.
+    Keep,
+    /// Question side: each deletion becomes `[hint]` or `[...]`.
+    Hide,
+    /// Answer side: each deletion shows its answer.
+    Reveal,
+}
+
+/// Card text ready for the X4 font: Anki HTML tags removed (line breaks
+/// become spaces), common entities decoded, cloze deletions resolved and
+/// runs of whitespace collapsed.
+pub fn display_text(text: &str, markup: bool, cloze: Cloze) -> String {
+    let plain = if markup {
+        strip_markup(text)
+    } else {
+        String::from(text)
+    };
+    let resolved = if cloze == Cloze::Keep {
+        plain
+    } else {
+        resolve_cloze(&plain, cloze)
+    };
+    let mut out = String::with_capacity(resolved.len());
+    let mut space = false;
+    for ch in resolved.chars() {
+        if ch.is_whitespace() {
+            space = !out.is_empty();
+        } else {
+            if space {
+                out.push(' ');
+                space = false;
+            }
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn strip_markup(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(ch) = rest.chars().next() {
+        if ch == '<'
+            && let Some(end) = rest.find('>')
+        {
+            out.push(' ');
+            rest = &rest[end + 1..];
+            continue;
+        }
+        if ch == '&'
+            && let Some(end) = rest[..rest.len().min(10)].find(';')
+            && let Some(decoded) = decode_entity(&rest[1..end])
+        {
+            out.push(decoded);
+            rest = &rest[end + 1..];
+            continue;
+        }
+        out.push(ch);
+        rest = &rest[ch.len_utf8()..];
+    }
+    out
+}
+
+fn decode_entity(name: &str) -> Option<char> {
+    match name {
+        "amp" => Some('&'),
+        "lt" => Some('<'),
+        "gt" => Some('>'),
+        "quot" => Some('"'),
+        "apos" => Some('\''),
+        "nbsp" => Some(' '),
+        _ => {
+            let number = name.strip_prefix('#')?;
+            let value = match number.strip_prefix(['x', 'X']) {
+                Some(hex) => u32::from_str_radix(hex, 16).ok()?,
+                None => number.parse().ok()?,
+            };
+            char::from_u32(value)
+        }
+    }
+}
+
+fn resolve_cloze(text: &str, cloze: Cloze) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("{{c") {
+        let after = &rest[start + 3..];
+        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+        let body_start = start + 3 + digits;
+        if digits == 0
+            || !rest[body_start..].starts_with("::")
+            || !rest[body_start..].contains("}}")
+        {
+            out.push_str(&rest[..start + 3]);
+            rest = &rest[start + 3..];
+            continue;
+        }
+        out.push_str(&rest[..start]);
+        let body = &rest[body_start + 2..];
+        let end = body.find("}}").unwrap_or(body.len());
+        let inner = &body[..end];
+        let (answer, hint) = inner.split_once("::").unwrap_or((inner, ""));
+        match cloze {
+            Cloze::Hide => {
+                out.push('[');
+                out.push_str(if hint.is_empty() { "..." } else { hint });
+                out.push(']');
+            }
+            _ => out.push_str(answer),
+        }
+        rest = &body[(end + 2).min(body.len())..];
+    }
+    out.push_str(rest);
+    out
 }
 
 pub fn card_count_for_topic(cards: &str, topic_kind: FlashcardsTopicKind) -> usize {
-    cards
-        .lines()
-        .filter_map(parse_card_row)
+    card_rows(cards)
         .filter(|card| card_matches_topic_kind(*card, topic_kind))
         .count()
 }
 
 pub fn card_at(cards: &str, selected: usize) -> Option<FlashcardRecord<'_>> {
-    cards.lines().filter_map(parse_card_row).nth(selected)
+    card_rows(cards).nth(selected)
 }
 
 pub fn card_at_for_topic(
@@ -443,9 +732,7 @@ pub fn card_at_for_topic(
     topic_kind: FlashcardsTopicKind,
     selected: usize,
 ) -> Option<FlashcardRecord<'_>> {
-    cards
-        .lines()
-        .filter_map(parse_card_row)
+    card_rows(cards)
         .filter(|card| card_matches_topic_kind(*card, topic_kind))
         .nth(selected)
 }
@@ -566,6 +853,7 @@ fn parse_card_row(line: &str) -> Option<FlashcardRecord<'_>> {
             front,
             back,
             hint,
+            markup: false,
         });
     }
     let back = parts.next()?.trim();
@@ -578,6 +866,7 @@ fn parse_card_row(line: &str) -> Option<FlashcardRecord<'_>> {
         front: first,
         back,
         hint,
+        markup: false,
     })
 }
 
@@ -618,7 +907,7 @@ fn unquote(value: &str) -> Option<&str> {
     Some(&value[1..value.len() - 1])
 }
 
-fn push_usize<const N: usize>(text: &mut FlashcardsText<N>, mut value: usize) {
+pub fn push_usize<const N: usize>(text: &mut FlashcardsText<N>, mut value: usize) {
     let mut buf = [0u8; 20];
     let mut len = 0usize;
     if value == 0 {
@@ -687,6 +976,67 @@ mod tests {
         assert_eq!(screen.topic(), "Choose a topic");
         assert_eq!(screen.topic_count, 2);
         assert!(screen.line1().contains("Image Flashcards"));
-        assert!(screen.footer().contains("OK opens"));
+        assert!(screen.footer().contains("OK studies"));
+    }
+
+    #[test]
+    fn reads_anki_plain_text_export() {
+        let tsv = "#separator:tab\n#html:true\n#guid column:1\n#notetype column:2\n#deck column:3\n#tags column:6\nabc\tBasic\tSpanish\tHola<br>amigo\tHello &amp; welcome\tgreet\n";
+        assert!(tsv_layout(tsv).is_some());
+        assert_eq!(card_count(tsv), 1);
+        let card = card_at(tsv, 0).unwrap();
+        assert_eq!(card.front, "Hola<br>amigo");
+        assert_eq!(card.back, "Hello &amp; welcome");
+        assert_eq!(card.hint, "");
+        assert!(card.markup);
+        assert_eq!(display_text(card.front, true, Cloze::Keep), "Hola amigo");
+        assert_eq!(
+            display_text(card.back, true, Cloze::Keep),
+            "Hello & welcome"
+        );
+        let index = "SPAN|Spanish|TEXT\n";
+        let screen = build_flashcards_screen("id = \"FLASHCRD\"", "", index, tsv, 0, 0, true);
+        assert_eq!(screen.line2(), "Hello & welcome");
+    }
+
+    #[test]
+    fn reads_plain_tab_separated_cards() {
+        let tsv = "front\tback\thint # not a comment\nQ2\tA2\n\nbad line\n";
+        assert_eq!(card_count(tsv), 2);
+        let card = card_at(tsv, 0).unwrap();
+        assert_eq!(card.hint, "hint # not a comment");
+        assert_eq!(card_keys_for_topic(tsv, FlashcardsTopicKind::Text).len(), 2);
+        // pipe files keep their rules
+        assert!(tsv_layout("a|b|c\n").is_none());
+        assert!(tsv_layout("#separator:comma\na,b\n").is_none());
+    }
+
+    #[test]
+    fn shows_cloze_cards() {
+        let tsv = "#separator:tab\nThe {{c1::Ganges::river}} meets the {{c2::Bay of Bengal}}.\tExtra info\n";
+        let card = card_at(tsv, 0).unwrap();
+        assert!(card.is_cloze());
+        assert_eq!(
+            display_text(card.front, true, Cloze::Hide),
+            "The [river] meets the [...]."
+        );
+        assert_eq!(
+            display_text(card.front, true, Cloze::Reveal),
+            "The Ganges meets the Bay of Bengal."
+        );
+        let index = "GEO|Geography|TEXT\n";
+        let back = build_flashcards_screen("id = \"FLASHCRD\"", "", index, tsv, 0, 0, true);
+        assert_eq!(back.line3(), "Extra info");
+        let no_back = "#separator:tab\n{{c1::x}} y\t\n";
+        assert_eq!(card_count(no_back), 1);
+    }
+
+    #[test]
+    fn decodes_numeric_entities_and_keeps_unknown_ones() {
+        assert_eq!(
+            display_text("&#2361;&#x0947; &foo; a&b", true, Cloze::Keep),
+            "\u{939}\u{947} &foo; a&b"
+        );
+        assert_eq!(display_text("a<b>b</b>", false, Cloze::Keep), "a<b>b</b>");
     }
 }

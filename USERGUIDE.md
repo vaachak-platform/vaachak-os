@@ -253,7 +253,19 @@ Vaachak target?|Xteink X4|Device
 SD app root?|/VAACHAK/APPS
 ```
 
-The X4 reads the first 8 KB of `CARDS.TXT` and the first 2 KB of `INDEX.TXT`. Text cards use the X4's own font, which has Latin letters but no Indian scripts: use image cards for those.
+Instead of `CARDS.TXT`, a text topic can hold `CARDS.TSV`: a tab-separated file with front, back and an optional hint column. An Anki export works as it is: in Anki choose File > Export, "Notes in Plain Text", save it as `CARDS.TSV` in the topic folder, and add the topic to `INDEX.TXT`. The X4 skips Anki's header lines and its guid, note type, deck and tags columns, removes HTML formatting, and shows cloze cards (`{{c1::answer}}`) with the deletions hidden on the question side. When a topic has both files, `CARDS.TXT` is used.
+
+### Study with spaced repetition
+
+Opening a topic starts a study session with the SM-2 spaced-repetition schedule (the method Anki is based on): cards due today come first, then up to 20 new cards a day.
+
+1. Read the question and press OK (any button works) to show the answer.
+2. Grade how well you knew it: **Left** = Again (see it again this session), **Up** = Hard, **OK** or **Down** = Good, **Right** = Easy.
+3. When nothing is left, the screen shows when the next review is due. Press OK there to browse every card in order, or Back to return to the topics.
+
+Progress is saved after every card in the topic's `PROGRESS.TXT`, keyed by each card's text, so editing or reordering the cards keeps the progress of cards you did not change. Delete `PROGRESS.TXT` to start a topic over. Days come from the clock set by Date & Time. Without a synced clock, each time you open a topic counts as a new day.
+
+The X4 reads the first 8 KB of `CARDS.TXT` or `CARDS.TSV`, the first 16 KB of `PROGRESS.TXT` and the first 2 KB of `INDEX.TXT`. Text cards use the X4's own font, which has Latin letters but no Indian scripts: use image cards for those.
 
 The easiest way to make topics is the flashcards page at [vaachak.org/flashcards](https://vaachak.org/flashcards/). It imports Anki decks, TSV, CSV and JSON, and downloads a ZIP to unzip at the SD card root. It draws cards in any of the Indian languages above as image cards and splits large decks into several topics.
 
