@@ -41,7 +41,7 @@ Do not commit generated archives, extracted temporary folders, local build outpu
 ## Deferred
 
 - Broad app store or plugin ecosystem.
-- OPDS and cloud-only flows.
+- Cloud-only flows and accounts (BookOrbit, paid or sign-in catalogs). Free OPDS catalogs are in scope under Get books.
 - OTA hardening beyond the current app0/new-device artifact path.
 - Waveshare/S3 implementation.
 - Palm/Tern compatibility host.

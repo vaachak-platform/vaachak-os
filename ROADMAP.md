@@ -13,6 +13,13 @@
 
 ## Near-term work
 
+### Get books catalogs
+
+- Project Gutenberg, Standard Ebooks new releases and user-listed OPDS 1/2 catalogs (first version done).
+- Move Gutenberg to its OPDS 2 feed before the XML feed is retired in 2027.
+- Optional Standard Ebooks Patrons Circle sign-in for the full catalog.
+- Certificate checking for HTTPS catalogs once a small root store fits.
+
 ### Reader Home and Library polish
 
 - Improve Continue Reading.

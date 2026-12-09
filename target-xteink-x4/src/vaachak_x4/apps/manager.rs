@@ -54,7 +54,11 @@ macro_rules! with_app {
                 let $app = &mut *$mgr.settings;
                 $body
             }
-            AppId::Upload | AppId::TimeSync | AppId::WifiScan | AppId::BiscuitWifi => {
+            AppId::Upload
+            | AppId::TimeSync
+            | AppId::WifiScan
+            | AppId::BiscuitWifi
+            | AppId::Catalog => {
                 unreachable!("special modes are handled outside the app dispatch loop");
             }
         }
@@ -81,7 +85,11 @@ macro_rules! with_app_ref {
                 let $app = &*$mgr.settings;
                 $body
             }
-            AppId::Upload | AppId::TimeSync | AppId::WifiScan | AppId::BiscuitWifi => {
+            AppId::Upload
+            | AppId::TimeSync
+            | AppId::WifiScan
+            | AppId::BiscuitWifi
+            | AppId::Catalog => {
                 unreachable!("special modes are handled outside the app dispatch loop");
             }
         }
@@ -219,9 +227,11 @@ impl AppManager {
             AppId::Files => AppScreen::Browser,
             AppId::Reader => AppScreen::Reader,
             AppId::Settings => AppScreen::Settings,
-            AppId::Upload | AppId::TimeSync | AppId::WifiScan | AppId::BiscuitWifi => {
-                self.app_shell.screen()
-            }
+            AppId::Upload
+            | AppId::TimeSync
+            | AppId::WifiScan
+            | AppId::BiscuitWifi
+            | AppId::Catalog => self.app_shell.screen(),
         };
         self.app_shell.set_screen(next);
     }
@@ -601,9 +611,18 @@ impl AppManager {
         if let Some(nav) = self.launcher.apply(transition) {
             log::info!("app: {:?} -> {:?}", nav.from, nav.to);
 
+            if nav.from == AppId::Catalog {
+                // New books may be on the card; list them in Library.
+                k.invalidate_dir_cache();
+            }
+
             if !matches!(
                 nav.from,
-                AppId::Upload | AppId::TimeSync | AppId::WifiScan | AppId::BiscuitWifi
+                AppId::Upload
+                    | AppId::TimeSync
+                    | AppId::WifiScan
+                    | AppId::BiscuitWifi
+                    | AppId::Catalog
             ) {
                 if nav.from == AppId::Reader {
                     self.reader.persist_progress_records(k);
@@ -632,7 +651,11 @@ impl AppManager {
 
             if !matches!(
                 nav.to,
-                AppId::Upload | AppId::TimeSync | AppId::WifiScan | AppId::BiscuitWifi
+                AppId::Upload
+                    | AppId::TimeSync
+                    | AppId::WifiScan
+                    | AppId::BiscuitWifi
+                    | AppId::Catalog
             ) {
                 if nav.resume {
                     with_app!(nav.to, self, |app| {
@@ -683,7 +706,8 @@ impl AppManager {
             | AppId::Upload
             | AppId::TimeSync
             | AppId::WifiScan
-            | AppId::BiscuitWifi => {}
+            | AppId::BiscuitWifi
+            | AppId::Catalog => {}
         }
     }
 
@@ -1001,7 +1025,7 @@ impl AppLayer for AppManager {
     fn needs_special_mode(&self) -> bool {
         matches!(
             self.launcher.active(),
-            AppId::Upload | AppId::TimeSync | AppId::WifiScan | AppId::BiscuitWifi
+            AppId::Upload | AppId::TimeSync | AppId::WifiScan | AppId::BiscuitWifi | AppId::Catalog
         )
     }
 
@@ -1013,6 +1037,34 @@ impl AppLayer for AppManager {
         sd: &SdStorage,
     ) {
         match self.launcher.active() {
+            AppId::Catalog => {
+                // Safety: WIFI is not owned by any other driver. Network special
+                // modes run in isolation and tear down before returning.
+                let wifi = unsafe { esp_hal::peripherals::WIFI::steal() };
+                let wifi_cfg = self.wifi_config_for_special_mode(sd);
+                let source = crate::vaachak_x4::catalog::sources::Source::from_index(
+                    crate::vaachak_x4::catalog::mode::SELECTED_SOURCE
+                        .load(core::sync::atomic::Ordering::Relaxed),
+                );
+                let swap = self.settings.system_settings().swap_buttons;
+                let mut screen = crate::vaachak_x4::catalog::mode::CatalogScreen {
+                    epd,
+                    strip,
+                    delay,
+                    bumps: &*self.bumps,
+                };
+                // Boxed so the TLS state lives on the heap only while a
+                // catalog is open, not in the main task's static future.
+                alloc::boxed::Box::pin(crate::vaachak_x4::catalog::mode::run_catalog_mode(
+                    wifi,
+                    &mut screen,
+                    sd,
+                    &wifi_cfg,
+                    source,
+                    swap,
+                ))
+                .await;
+            }
             AppId::Upload => {
                 // Safety: WIFI is not owned by any other driver. Network special
                 // modes run in isolation and tear down before returning.
