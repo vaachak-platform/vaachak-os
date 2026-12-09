@@ -2319,7 +2319,13 @@ impl App<AppId> for HomeApp {
 
         if self.needs_load_lua_daily_mantra {
             self.load_lua_daily_mantra(k);
-            if self.state == HomeState::ShowLuaDailyMantra {
+            if self.state == HomeState::ShowLuaDailyMantra
+                && self.lua_daily_mantra_screen.source
+                    == crate::vaachak_x4::lua::daily_mantra_script::LuaDailyMantraSource::MissingManifest
+            {
+                // No MANTRA app on the card: use the built-in Daily Mantra.
+                self.open_daily_mantra(ctx);
+            } else if self.state == HomeState::ShowLuaDailyMantra {
                 ctx.request_full_redraw();
             }
         }
@@ -2333,7 +2339,13 @@ impl App<AppId> for HomeApp {
 
         if self.needs_load_lua_panchang {
             self.load_lua_panchang(k);
-            if self.state == HomeState::ShowLuaPanchang {
+            if self.state == HomeState::ShowLuaPanchang
+                && self.lua_panchang_screen.source
+                    == crate::vaachak_x4::lua::panchang_script::LuaPanchangSource::MissingManifest
+            {
+                // No PANCHANG app on the card: use the built-in Panchang.
+                self.open_panchang_lite(ctx);
+            } else if self.state == HomeState::ShowLuaPanchang {
                 ctx.request_full_redraw();
             }
         }

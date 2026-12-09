@@ -205,7 +205,9 @@ impl LuaGameStubScreen {
         screen.line1.set(primary);
         screen.line2.set(remediation);
         screen.line3.set("Use Back to return to Games.");
-        screen.footer.set("Canonical root: /VAACHAK/APPS");
+        screen
+            .footer
+            .set("App folders live in /VAACHAK/APPS on the SD card");
         screen
     }
 

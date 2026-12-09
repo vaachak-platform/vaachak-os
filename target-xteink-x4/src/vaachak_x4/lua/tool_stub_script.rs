@@ -139,7 +139,7 @@ impl LuaToolStubScreen {
             title: LuaToolText::from_str(app.display_name),
             line1: LuaToolText::from_str(app.detail),
             line2: LuaToolText::from_str("Copy this tool's folder again with Wi-Fi."),
-            line3: LuaToolText::from_str("Back exits safely to Tools."),
+            line3: LuaToolText::from_str("Press Back to return"),
             footer,
         }
     }
@@ -156,8 +156,10 @@ impl LuaToolStubScreen {
         screen.title.set(app.display_name);
         screen.line1.set(primary);
         screen.line2.set(remediation);
-        screen.line3.set("Back exits safely to Tools.");
-        screen.footer.set("Canonical root: /VAACHAK/APPS");
+        screen.line3.set("Press Back to return");
+        screen
+            .footer
+            .set("App folders live in /VAACHAK/APPS on the SD card");
         screen
     }
 

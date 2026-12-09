@@ -226,7 +226,9 @@ fn diagnostic_screen(
     screen.line1.set(primary);
     screen.line2.set(remediation);
     screen.line3.set("Back returns to Productivity");
-    screen.footer.set("Canonical root: /VAACHAK/APPS");
+    screen
+        .footer
+        .set("App folders live in /VAACHAK/APPS on the SD card");
     screen
 }
 

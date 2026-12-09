@@ -282,8 +282,10 @@ fn diagnostic_screen(
     screen.subtitle.set("Lua app SD files are incomplete");
     screen.line1.set(primary);
     screen.line2.set(remediation);
-    screen.line3.set("Back exits safely to Tools");
-    screen.footer.set("Canonical root: /VAACHAK/APPS");
+    screen.line3.set("Press Back to return");
+    screen
+        .footer
+        .set("App folders live in /VAACHAK/APPS on the SD card");
     screen
 }
 
