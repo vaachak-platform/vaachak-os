@@ -39,6 +39,21 @@ DEFAULT_GUJARATI_FONT_NAMES = [
     "NotoSansGujarati-Medium.ttf",
 ]
 
+# Scripts after Latin, Devanagari and Gujarati. Each entry:
+# key (CLI --<key>-font/-size), label, generator font id, file prefix, Unicode ranges,
+# static Noto file names, languages.
+EXTRA_SCRIPTS = (
+    ("bengali", "Bengali", 4, "B", ((0x0980, 0x09FF),), ["NotoSansBengali-Regular.ttf"], "Bengali, Assamese, Manipuri"),
+    ("gurmukhi", "Gurmukhi", 5, "U", ((0x0A00, 0x0A7F),), ["NotoSansGurmukhi-Regular.ttf"], "Punjabi"),
+    ("odia", "Odia", 6, "O", ((0x0B00, 0x0B7F),), ["NotoSansOriya-Regular.ttf", "NotoSansOdia-Regular.ttf"], "Odia"),
+    ("tamil", "Tamil", 7, "T", ((0x0B80, 0x0BFF), (0x11FC0, 0x11FFF)), ["NotoSansTamil-Regular.ttf"], "Tamil"),
+    ("telugu", "Telugu", 8, "E", ((0x0C00, 0x0C7F),), ["NotoSansTelugu-Regular.ttf"], "Telugu"),
+    ("kannada", "Kannada", 9, "K", ((0x0C80, 0x0CFF),), ["NotoSansKannada-Regular.ttf"], "Kannada"),
+    ("malayalam", "Malayalam", 10, "M", ((0x0D00, 0x0D7F),), ["NotoSansMalayalam-Regular.ttf"], "Malayalam"),
+    ("olchiki", "Ol Chiki", 11, "S", ((0x1C50, 0x1C7F),), ["NotoSansOlChiki-Regular.ttf"], "Santali"),
+    ("meeteimayek", "Meetei Mayek", 12, "N", ((0xABC0, 0xABFF), (0xAAE0, 0xAAFF)), ["NotoSansMeeteiMayek-Regular.ttf"], "Manipuri"),
+)
+
 CACHE_FORMAT_PAGE_LOCAL = 2
 PAGE_LOCAL_DIGITS = 5
 PAGE_LOCAL_CAPACITY = 36**PAGE_LOCAL_DIGITS
@@ -51,8 +66,9 @@ VFNT_BITMAP_INDEX_LEN = 16
 VRUN_HEADER_LEN = 20
 VRUN_RECORD_LEN = 20
 
-FONT_PREFIX = {1: "L", 2: "D", 3: "G"}
-FONT_LABEL = {1: "Latin", 2: "Devanagari", 3: "Gujarati"}
+FONT_PREFIX = {1: "L", 2: "D", 3: "G", **{e[2]: e[3] for e in EXTRA_SCRIPTS}}
+FONT_LABEL = {1: "Latin", 2: "Devanagari", 3: "Gujarati", **{e[2]: e[1] for e in EXTRA_SCRIPTS}}
+MAX_PAGE_FONTS = 3
 
 DEVANAGARI_RANGES = (
     (0x0900, 0x097F),
@@ -212,6 +228,8 @@ def audit_text(text: str) -> Counter[str]:
             counts["devanagari"] += 1
         elif in_ranges(ch, GUJARATI_RANGES):
             counts["gujarati"] += 1
+        elif extra := next((e[0] for e in EXTRA_SCRIPTS if in_ranges(ch, e[4])), None):
+            counts[extra] += 1
         elif ch.isspace():
             counts["whitespace"] += 1
         elif ch.isascii():
@@ -228,12 +246,18 @@ def print_script_audit(label: str, counts: Counter[str]) -> None:
     print(f"script_audit={label}")
     for key in ("characters", "utf8_bytes", "lines", "devanagari", "gujarati", "latin_ascii", "whitespace", "other"):
         print(f"  {key}={counts.get(key, 0)}")
+    for entry in EXTRA_SCRIPTS:
+        if counts.get(entry[0], 0):
+            print(f"  {entry[0]}={counts[entry[0]]}")
 
 
 def required_scripts(counts: Counter[str]) -> set[str]:
     scripts = {"latin", "devanagari"}
     if counts.get("gujarati", 0):
         scripts.add("gujarati")
+    for entry in EXTRA_SCRIPTS:
+        if counts.get(entry[0], 0):
+            scripts.add(entry[0])
     return scripts
 
 
@@ -290,6 +314,7 @@ def label_static_example(label: str) -> str:
         "latin": "NotoSans-Regular.ttf",
         "devanagari": "NotoSansDevanagari-Regular.ttf",
         "gujarati": "NotoSansGujarati-Regular.ttf",
+        **{e[0]: e[5][0] for e in EXTRA_SCRIPTS},
     }[label]
 
 
@@ -323,6 +348,8 @@ def run_prepared_txt_generator(
     latin_size: int,
     devanagari_size: int,
     gujarati_size: int,
+    extra_fonts: dict[str, Path],
+    extra_sizes: dict[str, int],
     line_height: int | None,
     page_width: int,
     page_height: int,
@@ -363,6 +390,8 @@ def run_prepared_txt_generator(
     ]
     if gujarati_font:
         cmd.extend(["--gujarati-font", str(gujarati_font)])
+    for key, path in extra_fonts.items():
+        cmd.extend([f"--{key}-font", str(path), f"--{key}-size", str(extra_sizes[key])])
     if title:
         cmd.extend(["--title", title])
     if line_height:
@@ -550,6 +579,8 @@ def validate_page_local_cache(cache_dir: Path, meta: dict[str, str]) -> int:
             if font_id not in FONT_PREFIX:
                 raise ValueError(f"{page_name} references unknown font slot {font_id}")
             refs_by_font[font_id].add(glyph_id)
+        if len(refs_by_font) > MAX_PAGE_FONTS:
+            raise ValueError(f"{page_name} needs {len(refs_by_font)} fonts; the X4 Reader loads at most {MAX_PAGE_FONTS}")
         for font_id, glyph_ids in refs_by_font.items():
             font_name = page_file(FONT_PREFIX[font_id], page, "VFN")
             font_path = cache_dir / font_name
@@ -564,7 +595,8 @@ def validate_page_local_cache(cache_dir: Path, meta: dict[str, str]) -> int:
     print(f"OK: page-local cache format={CACHE_FORMAT_PAGE_LOCAL} pages={page_count}")
     print(f"OK: largest page asset={largest_page[0]} bytes={largest_page[1]}")
     print(f"OK: largest page font={largest_font[0]} bytes={largest_font[1]}")
-    print("OK: script pages " + " ".join(f"{name}={script_pages.get(name, 0)}" for name in ("Latin", "Devanagari", "Gujarati")))
+    extra = " ".join(f"{e[1].replace(' ', '')}={script_pages[e[1]]}" for e in EXTRA_SCRIPTS if script_pages.get(e[1]))
+    print("OK: script pages " + " ".join(f"{name}={script_pages.get(name, 0)}" for name in ("Latin", "Devanagari", "Gujarati")) + (" " + extra if extra else ""))
     return 0
 
 
@@ -639,6 +671,19 @@ def print_upload_instructions(cache_dir: Path | None, book_id: str | None) -> No
         print(f"    ... {len(files) - 24} more page-local assets")
 
 
+def resolve_extra_fonts(args: argparse.Namespace, counts: Counter[str]) -> dict[str, Path]:
+    fonts: dict[str, Path] = {}
+    needed = required_scripts(counts)
+    for key, label, _font_id, _prefix, _ranges, names, languages in EXTRA_SCRIPTS:
+        if key not in needed:
+            continue
+        path = find_font(args.fonts_dir, getattr(args, f"{key}_font"), names, key, required=True)
+        assert path is not None
+        fonts[key] = require_static_font(path, key)
+        print(f"{key}_font={fonts[key]}  # {label}: {languages}")
+    return fonts
+
+
 def resolve_fonts(args: argparse.Namespace, counts: Counter[str]) -> tuple[Path, Path, Path | None]:
     latin = find_font(args.fonts_dir, args.latin_font, DEFAULT_LATIN_FONT_NAMES, "latin", required=True)
     devanagari = find_font(args.fonts_dir, args.devanagari_font, DEFAULT_DEVANAGARI_FONT_NAMES, "devanagari", required=True)
@@ -668,6 +713,7 @@ def run_prepare(args: argparse.Namespace, text_path: Path, text: str, title: str
     counts = audit_text(text)
     print_script_audit(text_path.name, counts)
     latin, devanagari, gujarati = resolve_fonts(args, counts)
+    extra_fonts = resolve_extra_fonts(args, counts)
     result = run_prepared_txt_generator(
         book=text_path,
         device_path=args.device_path,
@@ -679,6 +725,8 @@ def run_prepare(args: argparse.Namespace, text_path: Path, text: str, title: str
         latin_size=args.latin_size,
         devanagari_size=args.devanagari_size,
         gujarati_size=args.gujarati_size,
+        extra_fonts=extra_fonts,
+        extra_sizes={key: getattr(args, f"{key}_size") for key in extra_fonts},
         line_height=args.line_height,
         page_width=args.page_width,
         page_height=args.page_height,
@@ -746,6 +794,9 @@ def add_common_prepare_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--latin-font", type=Path, help="Path to NotoSans-Regular.ttf")
     parser.add_argument("--devanagari-font", type=Path, help="Path to NotoSansDevanagari-Regular.ttf")
     parser.add_argument("--gujarati-font", type=Path, help="Path to NotoSansGujarati-Regular.ttf when needed")
+    for key, label, _font_id, _prefix, _ranges, names, languages in EXTRA_SCRIPTS:
+        parser.add_argument(f"--{key}-font", type=Path, help=f"Path to {names[0]} for {label} ({languages}) when needed")
+        parser.add_argument(f"--{key}-size", type=int, default=22)
     parser.add_argument("--out", required=True, type=Path, help="Output FCACHE directory, e.g. /tmp/FCACHE")
     parser.add_argument("--title")
     parser.add_argument("--latin-size", type=int, default=18)
@@ -774,7 +825,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_common_prepare_args(epub)
     epub.set_defaults(func=command_epub)
 
-    audit = sub.add_parser("audit", help="Report Devanagari/Gujarati counts without generating a cache")
+    audit = sub.add_parser("audit", help="Report Indian-script character counts without generating a cache")
     audit.add_argument("--book", required=True, type=Path)
     audit.set_defaults(func=command_audit)
 

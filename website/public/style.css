@@ -57,6 +57,31 @@ main{max-width:1160px;margin:0 auto;padding:0 1.25rem}
 .text{font:400 var(--size)/1.75 var(--serif);margin:0;flex:1}
 .text[lang="hi"]{font-family:"Noto Serif Devanagari",var(--serif);line-height:1.9}
 .text[lang="gu"]{font-family:"Noto Serif Gujarati",var(--serif);line-height:1.9}
+.text[lang="mr"]{font-family:"Noto Serif Devanagari",var(--serif);line-height:1.9}
+.text[lang="bn"]{font-family:"Noto Serif Bengali",var(--serif);line-height:1.9}
+.text[lang="pa"]{font-family:"Noto Serif Gurmukhi",var(--serif);line-height:1.9}
+.text[lang="or"]{font-family:"Noto Serif Oriya",var(--serif);line-height:1.9}
+.text[lang="ta"]{font-family:"Noto Serif Tamil",var(--serif);line-height:1.9}
+.text[lang="te"]{font-family:"Noto Serif Telugu",var(--serif);line-height:1.9}
+.text[lang="kn"]{font-family:"Noto Serif Kannada",var(--serif);line-height:1.9}
+.text[lang="ml"]{font-family:"Noto Serif Malayalam",var(--serif);line-height:1.9}
+.text[lang="sat"]{font-family:"Noto Sans Ol Chiki",var(--serif);line-height:1.9}
+.text[lang="mni"]{font-family:"Noto Sans Meetei Mayek",var(--serif);line-height:1.9}
+.chapter[lang]:not([lang="en"]){letter-spacing:0;text-transform:none}
+.chapter[lang="hi"],#lang option[lang="hi"]{font-family:"Noto Serif Devanagari",var(--sans)}
+.chapter[lang="gu"],#lang option[lang="gu"]{font-family:"Noto Serif Gujarati",var(--sans)}
+.chapter[lang="mr"],#lang option[lang="mr"]{font-family:"Noto Serif Devanagari",var(--sans)}
+.chapter[lang="bn"],#lang option[lang="bn"]{font-family:"Noto Serif Bengali",var(--sans)}
+.chapter[lang="pa"],#lang option[lang="pa"]{font-family:"Noto Serif Gurmukhi",var(--sans)}
+.chapter[lang="or"],#lang option[lang="or"]{font-family:"Noto Serif Oriya",var(--sans)}
+.chapter[lang="ta"],#lang option[lang="ta"]{font-family:"Noto Serif Tamil",var(--sans)}
+.chapter[lang="te"],#lang option[lang="te"]{font-family:"Noto Serif Telugu",var(--sans)}
+.chapter[lang="kn"],#lang option[lang="kn"]{font-family:"Noto Serif Kannada",var(--sans)}
+.chapter[lang="ml"],#lang option[lang="ml"]{font-family:"Noto Serif Malayalam",var(--sans)}
+.chapter[lang="sat"],#lang option[lang="sat"]{font-family:"Noto Sans Ol Chiki",var(--sans)}
+.chapter[lang="mni"],#lang option[lang="mni"]{font-family:"Noto Sans Meetei Mayek",var(--sans)}
+.lang-pick select{font:500 .85rem var(--sans);padding:.4rem 2rem .4rem .8rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer;max-width:100%}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .pgfoot{display:flex;justify-content:space-between;gap:1rem;margin-top:1.4rem;padding-top:.7rem;border-top:1px solid color-mix(in srgb,var(--pg-mute) 40%,transparent);font:500 .75rem var(--sans);color:var(--pg-mute)}
 .cap{font-size:.8rem;color:var(--muted);margin:.6rem 0 0}
 

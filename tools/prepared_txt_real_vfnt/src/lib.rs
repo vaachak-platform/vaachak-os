@@ -8,17 +8,19 @@ const VFNT_HEADER_LEN: usize = 44;
 const VFNT_METRICS_LEN: usize = 16;
 const VFNT_BITMAP_LEN: usize = 16;
 const VFNT_ONE_BPP: u16 = 1;
+#[cfg(test)]
 const SCRIPT_LATIN: u16 = 1;
-const SCRIPT_DEVANAGARI: u16 = 2;
-const SCRIPT_GUJARATI: u16 = 3;
 
 const VRUN_MAGIC: &[u8; 4] = b"VRUN";
 const VRUN_VERSION: u16 = 1;
 const VRUN_HEADER_LEN: usize = 20;
 const VRUN_RECORD_LEN: usize = 20;
 
+#[cfg(test)]
 const FONT_LATIN: u32 = 1;
+#[cfg(test)]
 const FONT_DEVANAGARI: u32 = 2;
+#[cfg(test)]
 const FONT_GUJARATI: u32 = 3;
 
 const CACHE_FORMAT_PAGE_LOCAL: usize = 2;
@@ -27,15 +29,191 @@ const PAGE_LOCAL_CAPACITY: usize = 60_466_176; // 36^5
 const MAX_PAGE_GLYPHS: usize = 1024;
 const MAX_PAGE_BYTES: usize = 24 * 1024;
 const MAX_FONT_BYTES: usize = 24 * 1024;
+/// The X4 Reader keeps at most this many page-local fonts in memory for one page.
+pub const MAX_PAGE_FONTS: usize = 3;
+
+/// Scripts the cache can carry. The font id written to VRUN records is `index + 1`,
+/// and each script's page-local font file starts with its own letter (`L00000.VFN`, ...).
+/// Ids 1 to 3 are the original Latin, Devanagari and Gujarati slots.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Script {
+    Latin,
+    Devanagari,
+    Gujarati,
+    Bengali,
+    Gurmukhi,
+    Odia,
+    Tamil,
+    Telugu,
+    Kannada,
+    Malayalam,
+    OlChiki,
+    MeeteiMayek,
+}
+
+pub const SCRIPT_COUNT: usize = 12;
+
+pub const SCRIPTS: [Script; SCRIPT_COUNT] = [
+    Script::Latin,
+    Script::Devanagari,
+    Script::Gujarati,
+    Script::Bengali,
+    Script::Gurmukhi,
+    Script::Odia,
+    Script::Tamil,
+    Script::Telugu,
+    Script::Kannada,
+    Script::Malayalam,
+    Script::OlChiki,
+    Script::MeeteiMayek,
+];
+
+impl Script {
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    pub const fn font_id(self) -> u32 {
+        self as u32 + 1
+    }
+
+    pub fn from_font_id(font_id: u32) -> Option<Self> {
+        SCRIPTS.get((font_id as usize).checked_sub(1)?).copied()
+    }
+
+    /// First letter of this script's page-local font files. `P` is taken by page files.
+    pub const fn file_prefix(self) -> char {
+        match self {
+            Self::Latin => 'L',
+            Self::Devanagari => 'D',
+            Self::Gujarati => 'G',
+            Self::Bengali => 'B',
+            Self::Gurmukhi => 'U',
+            Self::Odia => 'O',
+            Self::Tamil => 'T',
+            Self::Telugu => 'E',
+            Self::Kannada => 'K',
+            Self::Malayalam => 'M',
+            Self::OlChiki => 'S',
+            Self::MeeteiMayek => 'N',
+        }
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Latin => "Latin",
+            Self::Devanagari => "Devanagari",
+            Self::Gujarati => "Gujarati",
+            Self::Bengali => "Bengali",
+            Self::Gurmukhi => "Gurmukhi",
+            Self::Odia => "Odia",
+            Self::Tamil => "Tamil",
+            Self::Telugu => "Telugu",
+            Self::Kannada => "Kannada",
+            Self::Malayalam => "Malayalam",
+            Self::OlChiki => "Ol Chiki",
+            Self::MeeteiMayek => "Meetei Mayek",
+        }
+    }
+
+    /// Option stem: `--<key>-font` and `--<key>-size`.
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Latin => "latin",
+            Self::Devanagari => "devanagari",
+            Self::Gujarati => "gujarati",
+            Self::Bengali => "bengali",
+            Self::Gurmukhi => "gurmukhi",
+            Self::Odia => "odia",
+            Self::Tamil => "tamil",
+            Self::Telugu => "telugu",
+            Self::Kannada => "kannada",
+            Self::Malayalam => "malayalam",
+            Self::OlChiki => "olchiki",
+            Self::MeeteiMayek => "meeteimayek",
+        }
+    }
+
+    /// Languages commonly written in this script, for messages and documentation.
+    pub const fn languages(self) -> &'static str {
+        match self {
+            Self::Latin => "English and other Latin-script languages",
+            Self::Devanagari => "Hindi, Marathi, Sanskrit, Nepali, Konkani, Maithili, Bodo, Dogri",
+            Self::Gujarati => "Gujarati",
+            Self::Bengali => "Bengali, Assamese, Manipuri",
+            Self::Gurmukhi => "Punjabi",
+            Self::Odia => "Odia",
+            Self::Tamil => "Tamil",
+            Self::Telugu => "Telugu",
+            Self::Kannada => "Kannada",
+            Self::Malayalam => "Malayalam",
+            Self::OlChiki => "Santali",
+            Self::MeeteiMayek => "Manipuri",
+        }
+    }
+
+    pub const fn default_size(self) -> f32 {
+        match self {
+            Self::Latin => 18.0,
+            _ => 22.0,
+        }
+    }
+
+    fn shaping_script(self) -> rustybuzz::Script {
+        match self {
+            Self::Latin => script::LATIN,
+            Self::Devanagari => script::DEVANAGARI,
+            Self::Gujarati => script::GUJARATI,
+            Self::Bengali => script::BENGALI,
+            Self::Gurmukhi => script::GURMUKHI,
+            Self::Odia => script::ORIYA,
+            Self::Tamil => script::TAMIL,
+            Self::Telugu => script::TELUGU,
+            Self::Kannada => script::KANNADA,
+            Self::Malayalam => script::MALAYALAM,
+            Self::OlChiki => script::OL_CHIKI,
+            Self::MeeteiMayek => script::MEETEI_MAYEK,
+        }
+    }
+
+    /// Script of a character by Unicode block. Everything else (spaces, digits,
+    /// punctuation, symbols) is laid out with the Latin font.
+    pub fn of_char(ch: char) -> Self {
+        match ch {
+            '\u{0900}'..='\u{097F}'
+            | '\u{1CD0}'..='\u{1CFF}'
+            | '\u{A8E0}'..='\u{A8FF}'
+            | '\u{11B00}'..='\u{11B5F}' => Self::Devanagari,
+            '\u{0980}'..='\u{09FF}' => Self::Bengali,
+            '\u{0A00}'..='\u{0A7F}' => Self::Gurmukhi,
+            '\u{0A80}'..='\u{0AFF}' => Self::Gujarati,
+            '\u{0B00}'..='\u{0B7F}' => Self::Odia,
+            '\u{0B80}'..='\u{0BFF}' | '\u{11FC0}'..='\u{11FFF}' => Self::Tamil,
+            '\u{0C00}'..='\u{0C7F}' => Self::Telugu,
+            '\u{0C80}'..='\u{0CFF}' => Self::Kannada,
+            '\u{0D00}'..='\u{0D7F}' => Self::Malayalam,
+            '\u{1C50}'..='\u{1C7F}' => Self::OlChiki,
+            '\u{ABC0}'..='\u{ABFF}' | '\u{AAE0}'..='\u{AAFF}' => Self::MeeteiMayek,
+            _ => Self::Latin,
+        }
+    }
+
+    /// Scripts that write the shared Devanagari danda (U+0964, U+0965) with their own font.
+    const fn borrows_danda(self) -> bool {
+        matches!(
+            self,
+            Self::Bengali | Self::Gurmukhi | Self::Odia | Self::OlChiki | Self::MeeteiMayek
+        )
+    }
+}
 
 /// Layout and naming options shared by the CLI and the WebAssembly build.
 #[derive(Clone, Debug)]
 pub struct Options {
     pub device_path: String,
     pub title: String,
-    pub latin_size: f32,
-    pub devanagari_size: f32,
-    pub gujarati_size: f32,
+    /// Pixel size per script, indexed by `Script::index()`.
+    pub sizes: [f32; SCRIPT_COUNT],
     pub line_height: Option<i16>,
     pub page_width: i16,
     pub page_height: i16,
@@ -43,16 +221,28 @@ pub struct Options {
     pub margin_y: i16,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum ScriptKind {
-    Latin,
-    Devanagari,
-    Gujarati,
+impl Options {
+    pub fn new(device_path: impl Into<String>) -> Self {
+        Self {
+            device_path: device_path.into(),
+            title: "Prepared TXT Smoke".to_string(),
+            sizes: SCRIPTS.map(Script::default_size),
+            line_height: None,
+            page_width: 464,
+            page_height: 730,
+            margin_x: 0,
+            margin_y: 4,
+        }
+    }
+
+    pub fn size(&self, script: Script) -> f32 {
+        self.sizes[script.index()]
+    }
 }
 
 #[derive(Clone, Debug)]
 struct TextRun<'a> {
-    script: ScriptKind,
+    script: Script,
     text: &'a str,
 }
 
@@ -99,11 +289,15 @@ struct MeasuredGlyph {
 #[derive(Clone, Debug, Default)]
 struct PageBudget {
     glyph_count: usize,
-    font_bytes: [usize; 3],
+    font_bytes: [usize; SCRIPT_COUNT],
     glyph_ids: BTreeSet<(u32, u32)>,
 }
 
 impl PageBudget {
+    fn font_count(&self) -> usize {
+        self.font_bytes.iter().filter(|bytes| **bytes > 0).count()
+    }
+
     fn projected(&self, resources: &[GlyphResource]) -> Result<Option<Self>, String> {
         let glyph_count = self
             .glyph_count
@@ -140,6 +334,9 @@ impl PageBudget {
                 }
             }
         }
+        if projected.font_count() > MAX_PAGE_FONTS {
+            return Ok(None);
+        }
         Ok(Some(projected))
     }
 
@@ -164,11 +361,17 @@ struct GlyphAsset {
     bitmap: Vec<u8>,
 }
 
-/// Glyph-font bytes for each script slot. Gujarati is needed only when the text has Gujarati.
+/// Font file bytes per script. Latin is always required; a script's font is
+/// required only when the text uses that script.
+#[derive(Clone, Copy, Default)]
 pub struct FontData<'a> {
-    pub latin: &'a [u8],
-    pub devanagari: &'a [u8],
-    pub gujarati: Option<&'a [u8]>,
+    pub fonts: [Option<&'a [u8]>; SCRIPT_COUNT],
+}
+
+impl<'a> FontData<'a> {
+    pub fn set(&mut self, script: Script, data: &'a [u8]) {
+        self.fonts[script.index()] = Some(data);
+    }
 }
 
 /// A complete `/FCACHE/<BOOKID>/` cache held in memory, files in write order.
@@ -177,9 +380,8 @@ pub struct PreparedCache {
     pub book_id: String,
     pub files: Vec<(String, Vec<u8>)>,
     pub pages: usize,
-    pub latin_pages: usize,
-    pub devanagari_pages: usize,
-    pub gujarati_pages: usize,
+    /// Pages that use each script, indexed by `Script::index()`.
+    pub script_pages: [usize; SCRIPT_COUNT],
     pub resource_split_pages: usize,
     pub max_page_bytes: usize,
     pub max_font_bytes: usize,
@@ -188,17 +390,62 @@ pub struct PreparedCache {
 impl PreparedCache {
     /// The `key=value` lines printed after a successful build.
     pub fn summary_lines(&self) -> String {
-        format!(
-            "cache_format={CACHE_FORMAT_PAGE_LOCAL}\npages={}\nlatin_pages={}\ndevanagari_pages={}\ngujarati_pages={}\nresource_split_pages={}\nmax_page_bytes={}\nmax_font_bytes={}\n",
-            self.pages,
-            self.latin_pages,
-            self.devanagari_pages,
-            self.gujarati_pages,
-            self.resource_split_pages,
-            self.max_page_bytes,
-            self.max_font_bytes
-        )
+        let mut out = format!(
+            "cache_format={CACHE_FORMAT_PAGE_LOCAL}\npages={}\n",
+            self.pages
+        );
+        for script in SCRIPTS {
+            let pages = self.script_pages[script.index()];
+            // The first three are always printed, as before; the rest only when used.
+            if script.font_id() <= 3 || pages > 0 {
+                out.push_str(&format!("{}_pages={pages}\n", script.key()));
+            }
+        }
+        out.push_str(&format!(
+            "resource_split_pages={}\nmax_page_bytes={}\nmax_font_bytes={}\n",
+            self.resource_split_pages, self.max_page_bytes, self.max_font_bytes
+        ));
+        out
     }
+}
+
+/// Scripts used by the text, in `SCRIPTS` order (Latin is always included).
+pub fn scripts_in_text(text: &str) -> Vec<Script> {
+    let mut used = [false; SCRIPT_COUNT];
+    used[Script::Latin.index()] = true;
+    for ch in text.chars() {
+        used[Script::of_char(ch).index()] = true;
+    }
+    SCRIPTS.into_iter().filter(|s| used[s.index()]).collect()
+}
+
+struct ScriptFonts<'a> {
+    faces: Vec<Option<Face<'a>>>,
+    rasters: Vec<Option<Font>>,
+}
+
+impl ScriptFonts<'_> {
+    fn face(&self, script: Script) -> Result<&Face<'_>, String> {
+        self.faces[script.index()]
+            .as_ref()
+            .ok_or_else(|| missing_font(script))
+    }
+
+    fn raster(&self, font_id: u32) -> Result<&Font, String> {
+        let script =
+            Script::from_font_id(font_id).ok_or_else(|| format!("unknown font slot: {font_id}"))?;
+        self.rasters[script.index()]
+            .as_ref()
+            .ok_or_else(|| missing_font(script))
+    }
+}
+
+fn missing_font(script: Script) -> String {
+    format!(
+        "book contains {} text; pass --{}-font <TTF>",
+        script.name(),
+        script.key()
+    )
 }
 
 /// Shape, paginate and rasterize `text` into page-local VRUN/VFNT assets plus META.TXT.
@@ -207,43 +454,28 @@ pub fn prepare_cache(
     fonts: &FontData<'_>,
     args: &Options,
 ) -> Result<PreparedCache, String> {
-    let mut latin_face =
-        Face::from_slice(fonts.latin, 0).ok_or("parse Latin font with rustybuzz")?;
-    latin_face.set_points_per_em(Some(args.latin_size));
-    let mut devanagari_face =
-        Face::from_slice(fonts.devanagari, 0).ok_or("parse Devanagari font with rustybuzz")?;
-    devanagari_face.set_points_per_em(Some(args.devanagari_size));
-    let gujarati_face = match fonts.gujarati {
-        Some(data) => {
-            let mut face = Face::from_slice(data, 0).ok_or("parse Gujarati font with rustybuzz")?;
-            face.set_points_per_em(Some(args.gujarati_size));
-            Some(face)
-        }
-        None => None,
-    };
-
-    let latin_font = Font::from_bytes(fonts.latin, FontSettings::default())
-        .map_err(|err| format!("parse Latin font for rasterization: {err}"))?;
-    let devanagari_font = Font::from_bytes(fonts.devanagari, FontSettings::default())
-        .map_err(|err| format!("parse Devanagari font for rasterization: {err}"))?;
-    let gujarati_font = match fonts.gujarati {
-        Some(data) => Some(
+    let used = scripts_in_text(text);
+    let mut faces: Vec<Option<Face<'_>>> = (0..SCRIPT_COUNT).map(|_| None).collect();
+    let mut rasters: Vec<Option<Font>> = (0..SCRIPT_COUNT).map(|_| None).collect();
+    for script in SCRIPTS {
+        let Some(data) = fonts.fonts[script.index()] else {
+            if used.contains(&script) {
+                return Err(missing_font(script));
+            }
+            continue;
+        };
+        let mut face = Face::from_slice(data, 0)
+            .ok_or_else(|| format!("parse {} font with rustybuzz", script.name()))?;
+        face.set_points_per_em(Some(args.size(script)));
+        faces[script.index()] = Some(face);
+        rasters[script.index()] = Some(
             Font::from_bytes(data, FontSettings::default())
-                .map_err(|err| format!("parse Gujarati font for rasterization: {err}"))?,
-        ),
-        None => None,
-    };
+                .map_err(|err| format!("parse {} font for rasterization: {err}", script.name()))?,
+        );
+    }
+    let fonts = ScriptFonts { faces, rasters };
 
-    let mut layout = layout_text(
-        args,
-        text,
-        &latin_face,
-        &devanagari_face,
-        gujarati_face.as_ref(),
-        &latin_font,
-        &devanagari_font,
-        gujarati_font.as_ref(),
-    )?;
+    let mut layout = layout_text(args, text, &used, &fonts)?;
     while layout.pages.len() > 1
         && layout
             .pages
@@ -266,9 +498,7 @@ pub fn prepare_cache(
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
     let mut max_page_bytes = 0usize;
     let mut max_font_bytes = 0usize;
-    let mut latin_pages = 0usize;
-    let mut devanagari_pages = 0usize;
-    let mut gujarati_pages = 0usize;
+    let mut script_pages = [0usize; SCRIPT_COUNT];
 
     for (index, page) in layout.pages.iter().enumerate() {
         if page.glyphs.len() > MAX_PAGE_GLYPHS {
@@ -288,52 +518,32 @@ pub fn prepare_cache(
         max_page_bytes = max_page_bytes.max(page_data.len());
         files.push((page_name, page_data));
 
-        let latin_ids = write_page_font(
-            &mut files,
-            page,
-            index,
-            FONT_LATIN,
-            'L',
-            SCRIPT_LATIN,
-            &latin_font,
-            args.latin_size,
-            &mut max_font_bytes,
-        )?;
-        if !latin_ids.is_empty() {
-            latin_pages += 1;
+        let mut page_fonts = 0usize;
+        let mut ids_by_script: Vec<BTreeSet<u32>> = Vec::with_capacity(SCRIPT_COUNT);
+        for script in SCRIPTS {
+            let ids = glyph_ids_for_font(page, script.font_id());
+            if !ids.is_empty() {
+                write_page_font_ids(
+                    &mut files,
+                    index,
+                    script.file_prefix(),
+                    script.font_id() as u16,
+                    fonts.raster(script.font_id())?,
+                    args.size(script),
+                    &ids,
+                    &mut max_font_bytes,
+                )?;
+                script_pages[script.index()] += 1;
+                page_fonts += 1;
+            }
+            ids_by_script.push(ids);
         }
-        let devanagari_ids = write_page_font(
-            &mut files,
-            page,
-            index,
-            FONT_DEVANAGARI,
-            'D',
-            SCRIPT_DEVANAGARI,
-            &devanagari_font,
-            args.devanagari_size,
-            &mut max_font_bytes,
-        )?;
-        if !devanagari_ids.is_empty() {
-            devanagari_pages += 1;
+        if page_fonts > MAX_PAGE_FONTS {
+            return Err(format!(
+                "page {index} needs {page_fonts} fonts; the X4 Reader loads at most {MAX_PAGE_FONTS}"
+            ));
         }
-        let gujarati_ids = glyph_ids_for_font(page, FONT_GUJARATI);
-        if !gujarati_ids.is_empty() {
-            let font = gujarati_font.as_ref().ok_or_else(|| {
-                "book contains Gujarati text; pass --gujarati-font <TTF>".to_string()
-            })?;
-            write_page_font_ids(
-                &mut files,
-                index,
-                'G',
-                SCRIPT_GUJARATI,
-                font,
-                args.gujarati_size,
-                &gujarati_ids,
-                &mut max_font_bytes,
-            )?;
-            gujarati_pages += 1;
-        }
-        validate_page_references(page, &latin_ids, &devanagari_ids, &gujarati_ids)?;
+        validate_page_references(page, &ids_by_script)?;
     }
 
     files.push((
@@ -351,19 +561,13 @@ pub fn prepare_cache(
         book_id,
         files,
         pages: layout.pages.len(),
-        latin_pages,
-        devanagari_pages,
-        gujarati_pages,
+        script_pages,
         resource_split_pages: layout.resource_split_pages,
         max_page_bytes,
         max_font_bytes,
     })
 }
 
-/// True when the text has Gujarati characters, so a Gujarati font is required.
-pub fn needs_gujarati(text: &str) -> bool {
-    text.chars().any(is_gujarati)
-}
 struct LayoutResult {
     pages: Vec<PreparedPage>,
     resource_split_pages: usize,
@@ -372,20 +576,20 @@ struct LayoutResult {
 fn layout_text(
     args: &Options,
     text: &str,
-    latin_face: &Face<'_>,
-    devanagari_face: &Face<'_>,
-    gujarati_face: Option<&Face<'_>>,
-    latin_font: &Font,
-    devanagari_font: &Font,
-    gujarati_font: Option<&Font>,
+    used: &[Script],
+    fonts: &ScriptFonts<'_>,
 ) -> Result<LayoutResult, String> {
     let line_height = args.line_height.unwrap_or_else(|| {
-        (args
-            .latin_size
-            .max(args.devanagari_size)
-            .max(args.gujarati_size)
-            .ceil() as i16)
-            .saturating_add(8)
+        // Latin, Devanagari and Gujarati sizes always count (the original rule);
+        // other scripts count when the book uses them.
+        let mut size = args
+            .size(Script::Latin)
+            .max(args.size(Script::Devanagari))
+            .max(args.size(Script::Gujarati));
+        for script in used {
+            size = size.max(args.size(*script));
+        }
+        (size.ceil() as i16).saturating_add(8)
     });
     let baseline_start = args.margin_y + line_height;
     let mut pages = vec![PreparedPage { glyphs: Vec::new() }];
@@ -394,37 +598,22 @@ fn layout_text(
     let mut resource_split_pages = 0usize;
     let mut x = args.margin_x;
     let mut baseline = baseline_start;
+    let has_glyph = |script: Script, ch: char| {
+        fonts.faces[script.index()]
+            .as_ref()
+            .and_then(|face| face.glyph_index(ch))
+            .is_some()
+    };
 
     for line in text.split('\n') {
-        for run in split_script_runs(line) {
-            let shaped = match run.script {
-                ScriptKind::Latin => shape_run(
-                    run.text,
-                    ScriptKind::Latin,
-                    latin_face,
-                    args.latin_size,
-                    FONT_LATIN,
-                )?,
-                ScriptKind::Devanagari => shape_run(
-                    run.text,
-                    ScriptKind::Devanagari,
-                    devanagari_face,
-                    args.devanagari_size,
-                    FONT_DEVANAGARI,
-                )?,
-                ScriptKind::Gujarati => {
-                    let face = gujarati_face.ok_or_else(|| {
-                        "book contains Gujarati text; pass --gujarati-font <TTF>".to_string()
-                    })?;
-                    shape_run(
-                        run.text,
-                        ScriptKind::Gujarati,
-                        face,
-                        args.gujarati_size,
-                        FONT_GUJARATI,
-                    )?
-                }
-            };
+        for run in split_script_runs(line, &has_glyph) {
+            let shaped = shape_run(
+                run.text,
+                run.script,
+                fonts.face(run.script)?,
+                args.size(run.script),
+                run.script.font_id(),
+            )?;
             let mut cluster_start = 0usize;
             while cluster_start < shaped.len() {
                 let cluster_id = shaped[cluster_start].cluster;
@@ -432,13 +621,7 @@ fn layout_text(
                 while cluster_end < shaped.len() && shaped[cluster_end].cluster == cluster_id {
                     cluster_end += 1;
                 }
-                let measured = measure_cluster(
-                    &shaped[cluster_start..cluster_end],
-                    args,
-                    latin_font,
-                    devanagari_font,
-                    gujarati_font,
-                )?;
+                let measured = measure_cluster(&shaped[cluster_start..cluster_end], args, fonts)?;
                 let cluster_advance = measured.iter().fold(0i16, |advance, glyph| {
                     advance.saturating_add(glyph.shaped.advance_x)
                 });
@@ -526,19 +709,16 @@ fn layout_text(
 fn measure_cluster(
     shaped: &[ShapedGlyph],
     args: &Options,
-    latin_font: &Font,
-    devanagari_font: &Font,
-    gujarati_font: Option<&Font>,
+    fonts: &ScriptFonts<'_>,
 ) -> Result<Vec<MeasuredGlyph>, String> {
     let mut out = Vec::with_capacity(shaped.len());
     for glyph in shaped {
-        let (metrics, _) = font_metrics_for(
-            glyph.font_id,
+        let script = Script::from_font_id(glyph.font_id)
+            .ok_or_else(|| format!("unknown font slot: {}", glyph.font_id))?;
+        let (metrics, _) = rasterize_one(
+            fonts.raster(glyph.font_id)?,
+            args.size(script),
             glyph.glyph_id,
-            args,
-            latin_font,
-            devanagari_font,
-            gujarati_font,
         )?;
         out.push(MeasuredGlyph {
             shaped: *glyph,
@@ -558,34 +738,9 @@ fn one_bpp_bitmap_len(metrics: &Metrics) -> usize {
 }
 
 fn font_budget_slot(font_id: u32) -> Result<usize, String> {
-    match font_id {
-        FONT_LATIN => Ok(0),
-        FONT_DEVANAGARI => Ok(1),
-        FONT_GUJARATI => Ok(2),
-        _ => Err(format!("unknown font slot: {font_id}")),
-    }
-}
-
-fn font_metrics_for(
-    font_id: u32,
-    glyph_id: u32,
-    args: &Options,
-    latin_font: &Font,
-    devanagari_font: &Font,
-    gujarati_font: Option<&Font>,
-) -> Result<(Metrics, Vec<u8>), String> {
-    let (font, size) = match font_id {
-        FONT_LATIN => (latin_font, args.latin_size),
-        FONT_DEVANAGARI => (devanagari_font, args.devanagari_size),
-        FONT_GUJARATI => (
-            gujarati_font.ok_or_else(|| {
-                "book contains Gujarati text; pass --gujarati-font <TTF>".to_string()
-            })?,
-            args.gujarati_size,
-        ),
-        _ => return Err(format!("unknown font slot: {font_id}")),
-    };
-    rasterize_one(font, size, glyph_id)
+    Script::from_font_id(font_id)
+        .map(Script::index)
+        .ok_or_else(|| format!("unknown font slot: {font_id}"))
 }
 
 fn next_line(
@@ -623,7 +778,7 @@ fn next_page(
 
 fn shape_run(
     text: &str,
-    script_kind: ScriptKind,
+    script_kind: Script,
     face: &Face<'_>,
     px: f32,
     font_id: u32,
@@ -631,11 +786,7 @@ fn shape_run(
     let mut buffer = UnicodeBuffer::new();
     buffer.push_str(text);
     buffer.set_direction(Direction::LeftToRight);
-    buffer.set_script(match script_kind {
-        ScriptKind::Latin => script::LATIN,
-        ScriptKind::Devanagari => script::DEVANAGARI,
-        ScriptKind::Gujarati => script::GUJARATI,
-    });
+    buffer.set_script(script_kind.shaping_script());
     let shaped = rustybuzz::shape(face, &[], buffer);
     let scale = px / face.units_per_em() as f32;
     let infos = shaped.glyph_infos();
@@ -655,13 +806,26 @@ fn shape_run(
     Ok(out)
 }
 
-fn split_script_runs(input: &str) -> Vec<TextRun<'_>> {
+/// Split a line into same-script runs. Joiners (ZWJ, ZWNJ) stay in the run they
+/// join, and Bengali, Gurmukhi, Odia, Ol Chiki and Meetei Mayek runs keep the
+/// shared danda when their font has it.
+fn split_script_runs<'a>(
+    input: &'a str,
+    has_glyph: &dyn Fn(Script, char) -> bool,
+) -> Vec<TextRun<'a>> {
     let mut runs = Vec::new();
     let mut start = 0usize;
-    let mut current = None;
+    let mut current: Option<Script> = None;
     for (index, ch) in input.char_indices() {
-        let script = script_for_char(ch);
+        let mut script = Script::of_char(ch);
         if let Some(active) = current {
+            let joiner = matches!(ch, '\u{200C}' | '\u{200D}');
+            let danda = matches!(ch, '\u{0964}' | '\u{0965}');
+            if (joiner && active != Script::Latin)
+                || (danda && active.borrows_danda() && has_glyph(active, ch))
+            {
+                script = active;
+            }
             if active != script {
                 runs.push(TextRun {
                     script: active,
@@ -684,28 +848,9 @@ fn split_script_runs(input: &str) -> Vec<TextRun<'_>> {
     runs
 }
 
-fn script_for_char(ch: char) -> ScriptKind {
-    if is_devanagari(ch) {
-        ScriptKind::Devanagari
-    } else if is_gujarati(ch) {
-        ScriptKind::Gujarati
-    } else {
-        ScriptKind::Latin
-    }
-}
-
-fn is_devanagari(ch: char) -> bool {
-    matches!(
-        ch,
-        '\u{0900}'..='\u{097F}'
-            | '\u{1CD0}'..='\u{1CFF}'
-            | '\u{A8E0}'..='\u{A8FF}'
-            | '\u{11B00}'..='\u{11B5F}'
-    )
-}
-
-fn is_gujarati(ch: char) -> bool {
-    ('\u{0A80}'..='\u{0AFF}').contains(&ch)
+#[cfg(test)]
+fn script_for_char(ch: char) -> Script {
+    Script::of_char(ch)
 }
 
 fn rasterize_used_glyphs<I>(font: &Font, px: f32, glyph_ids: I) -> Result<Vec<GlyphAsset>, String>
@@ -758,34 +903,6 @@ fn glyph_ids_for_font(page: &PreparedPage, font_id: u32) -> BTreeSet<u32> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn write_page_font(
-    files: &mut Vec<(String, Vec<u8>)>,
-    page: &PreparedPage,
-    page_index: usize,
-    font_id: u32,
-    prefix: char,
-    script_code: u16,
-    font: &Font,
-    size: f32,
-    max_font_bytes: &mut usize,
-) -> Result<BTreeSet<u32>, String> {
-    let ids = glyph_ids_for_font(page, font_id);
-    if !ids.is_empty() {
-        write_page_font_ids(
-            files,
-            page_index,
-            prefix,
-            script_code,
-            font,
-            size,
-            &ids,
-            max_font_bytes,
-        )?;
-    }
-    Ok(ids)
-}
-
-#[allow(clippy::too_many_arguments)]
 fn write_page_font_ids(
     files: &mut Vec<(String, Vec<u8>)>,
     page_index: usize,
@@ -811,6 +928,20 @@ fn write_page_font_ids(
     *max_font_bytes = (*max_font_bytes).max(vfnt.len());
     let file_name = page_local_file_name(prefix, page_index, "VFN")?;
     files.push((file_name, vfnt));
+    Ok(())
+}
+
+fn validate_page_references(
+    page: &PreparedPage,
+    ids_by_script: &[BTreeSet<u32>],
+) -> Result<(), String> {
+    for glyph in &page.glyphs {
+        let script = Script::from_font_id(glyph.font_id)
+            .ok_or_else(|| format!("VRN references unknown font slot {}", glyph.font_id))?;
+        if !ids_by_script[script.index()].contains(&glyph.glyph_id) {
+            return Err(format!("VRN references missing glyph {}", glyph.glyph_id));
+        }
+    }
     Ok(())
 }
 
@@ -917,31 +1048,6 @@ fn build_vrun(page: &PreparedPage, width: u16, height: u16) -> Result<Vec<u8>, S
         put_u32(&mut out, glyph.cluster);
     }
     Ok(out)
-}
-
-fn validate_page_references(
-    page: &PreparedPage,
-    latin_ids: &BTreeSet<u32>,
-    devanagari_ids: &BTreeSet<u32>,
-    gujarati_ids: &BTreeSet<u32>,
-) -> Result<(), String> {
-    for glyph in &page.glyphs {
-        match glyph.font_id {
-            FONT_LATIN if latin_ids.contains(&glyph.glyph_id) => {}
-            FONT_DEVANAGARI if devanagari_ids.contains(&glyph.glyph_id) => {}
-            FONT_GUJARATI if gujarati_ids.contains(&glyph.glyph_id) => {}
-            FONT_LATIN | FONT_DEVANAGARI | FONT_GUJARATI => {
-                return Err(format!("VRN references missing glyph {}", glyph.glyph_id));
-            }
-            _ => {
-                return Err(format!(
-                    "VRN references unknown font slot {}",
-                    glyph.font_id
-                ))
-            }
-        }
-    }
-    Ok(())
 }
 
 fn validate_vfnt(data: &[u8]) -> Result<(), String> {
@@ -1061,22 +1167,22 @@ mod tests {
 
     #[test]
     fn splits_latin_and_devanagari_runs() {
-        let runs = split_script_runs("Om ॐ नमः");
-        assert_eq!(runs[0].script, ScriptKind::Latin);
-        assert_eq!(runs[1].script, ScriptKind::Devanagari);
+        let runs = split_script_runs("Om ॐ नमः", &|_, _| false);
+        assert_eq!(runs[0].script, Script::Latin);
+        assert_eq!(runs[1].script, Script::Devanagari);
     }
 
     #[test]
     fn splits_devanagari_and_gujarati_runs() {
-        let runs = split_script_runs("नमः ગુજરાતી");
-        assert!(runs.iter().any(|run| run.script == ScriptKind::Devanagari));
-        assert!(runs.iter().any(|run| run.script == ScriptKind::Gujarati));
+        let runs = split_script_runs("नमः ગુજરાતી", &|_, _| false);
+        assert!(runs.iter().any(|run| run.script == Script::Devanagari));
+        assert!(runs.iter().any(|run| run.script == Script::Gujarati));
     }
 
     #[test]
     fn classifies_vedic_marks_as_devanagari() {
-        assert_eq!(script_for_char('\u{1CD0}'), ScriptKind::Devanagari);
-        assert_eq!(script_for_char('\u{A8E0}'), ScriptKind::Devanagari);
+        assert_eq!(script_for_char('\u{1CD0}'), Script::Devanagari);
+        assert_eq!(script_for_char('\u{A8E0}'), Script::Devanagari);
     }
 
     #[test]
@@ -1174,5 +1280,88 @@ mod tests {
         assert_eq!(&data[0..4], VRUN_MAGIC);
         assert_eq!(read_u32(&data, 8).unwrap(), 2);
         assert_eq!(data.len(), VRUN_HEADER_LEN + 2 * VRUN_RECORD_LEN);
+    }
+
+    #[test]
+    fn classifies_every_supported_indic_script() {
+        for (ch, script) in [
+            ('অ', Script::Bengali),
+            ('ਪ', Script::Gurmukhi),
+            ('ଓ', Script::Odia),
+            ('த', Script::Tamil),
+            ('త', Script::Telugu),
+            ('ಕ', Script::Kannada),
+            ('മ', Script::Malayalam),
+            ('ᱚ', Script::OlChiki),
+            ('ꯃ', Script::MeeteiMayek),
+            ('A', Script::Latin),
+            ('1', Script::Latin),
+        ] {
+            assert_eq!(script_for_char(ch), script, "{ch}");
+        }
+    }
+
+    #[test]
+    fn font_ids_and_prefixes_are_stable_and_unique() {
+        assert_eq!(Script::Latin.font_id(), FONT_LATIN);
+        assert_eq!(Script::Devanagari.font_id(), FONT_DEVANAGARI);
+        assert_eq!(Script::Gujarati.font_id(), FONT_GUJARATI);
+        let mut prefixes = SCRIPTS.map(Script::file_prefix).to_vec();
+        prefixes.sort_unstable();
+        prefixes.dedup();
+        assert_eq!(prefixes.len(), SCRIPT_COUNT);
+        assert!(!prefixes.contains(&'P'));
+        for script in SCRIPTS {
+            assert_eq!(Script::from_font_id(script.font_id()), Some(script));
+        }
+        assert_eq!(Script::from_font_id(0), None);
+        assert_eq!(Script::from_font_id(SCRIPT_COUNT as u32 + 1), None);
+    }
+
+    #[test]
+    fn bengali_keeps_danda_when_its_font_has_it() {
+        let runs = split_script_runs("আমি। ok", &|_, _| true);
+        assert_eq!(runs[0].script, Script::Bengali);
+        assert_eq!(runs[0].text, "আমি।");
+        let runs = split_script_runs("আমি।", &|_, _| false);
+        assert_eq!(runs[1].script, Script::Devanagari);
+        // Gujarati keeps the original behaviour: the danda uses the Devanagari font.
+        let runs = split_script_runs("હું।", &|_, _| true);
+        assert_eq!(runs[1].script, Script::Devanagari);
+    }
+
+    #[test]
+    fn joiners_stay_inside_the_indic_run() {
+        let runs = split_script_runs("क्\u{200D}ष", &|_, _| false);
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].script, Script::Devanagari);
+    }
+
+    #[test]
+    fn page_budget_starts_new_page_before_a_fourth_font() {
+        let mut budget = PageBudget::default();
+        for script in [Script::Latin, Script::Tamil, Script::Telugu] {
+            let resource = GlyphResource {
+                font_id: script.font_id(),
+                glyph_id: 5,
+                bitmap_bytes: 4,
+            };
+            assert!(budget.add(&[resource]).unwrap());
+        }
+        let fourth = GlyphResource {
+            font_id: Script::Kannada.font_id(),
+            glyph_id: 5,
+            bitmap_bytes: 4,
+        };
+        assert!(!budget.add(&[fourth]).unwrap());
+        assert_eq!(budget.font_count(), MAX_PAGE_FONTS);
+    }
+
+    #[test]
+    fn lists_scripts_used_by_text() {
+        assert_eq!(
+            scripts_in_text("Hi नमस्ते வணக்கம்"),
+            vec![Script::Latin, Script::Devanagari, Script::Tamil]
+        );
     }
 }

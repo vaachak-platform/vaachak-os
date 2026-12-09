@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hindi and Gujarati EPUB converter for the X4 · Vaachak</title>
-<meta name="description" content="Prepare Hindi, Gujarati and English EPUB or TXT books for the Xteink X4 running Vaachak OS. Shaping and rendering run in your browser; your book is never uploaded.">
+<title>Indian-language EPUB converter for the X4 · Vaachak</title>
+<meta name="description" content="Prepare EPUB or TXT books in Hindi, Marathi, Sanskrit, Nepali, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali, Manipuri and English for the Xteink X4 running Vaachak OS. Runs in your browser; your book is never uploaded.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&family=Noto+Sans+Gujarati&family=Noto+Sans+Bengali&family=Noto+Sans+Gurmukhi&family=Noto+Sans+Oriya&family=Noto+Sans+Tamil&family=Noto+Sans+Telugu&family=Noto+Sans+Kannada&family=Noto+Sans+Malayalam&family=Noto+Sans+Ol+Chiki&family=Noto+Sans+Meetei+Mayek&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../style.css">
 <link rel="stylesheet" href="../assets/tools.css">
 </head>
@@ -27,8 +27,31 @@
 <main id="main">
 <section class="tool-hero">
   <p class="eyebrow">Device Vaachak · Xteink X4</p>
-  <h1>Hindi and Gujarati books for the X4</h1>
+  <h1>Books in Indian languages for the X4</h1>
   <p class="lede">The X4 does not shape Indian scripts on the device. This page does the shaping for it: it lays out your EPUB or TXT book into ready-to-draw pages that the X4 Reader opens from the SD card.</p>
+  <ul class="langs" aria-label="Supported languages">
+    <li lang="hi">Hindi <span>हिन्दी</span></li>
+    <li lang="mr">Marathi <span>मराठी</span></li>
+    <li lang="sa">Sanskrit <span>संस्कृतम्</span></li>
+    <li lang="ne">Nepali <span>नेपाली</span></li>
+    <li lang="kok">Konkani <span>कोंकणी</span></li>
+    <li lang="mai">Maithili <span>मैथिली</span></li>
+    <li lang="brx">Bodo <span>बड़ो</span></li>
+    <li lang="doi">Dogri <span>डोगरी</span></li>
+    <li lang="gu">Gujarati <span>ગુજરાતી</span></li>
+    <li lang="bn">Bengali <span>বাংলা</span></li>
+    <li lang="as">Assamese <span>অসমীয়া</span></li>
+    <li lang="pa">Punjabi <span>ਪੰਜਾਬੀ</span></li>
+    <li lang="or">Odia <span>ଓଡ଼ିଆ</span></li>
+    <li lang="ta">Tamil <span>தமிழ்</span></li>
+    <li lang="te">Telugu <span>తెలుగు</span></li>
+    <li lang="kn">Kannada <span>ಕನ್ನಡ</span></li>
+    <li lang="ml">Malayalam <span>മലയാളം</span></li>
+    <li lang="sat">Santali <span>ᱥᱟᱱᱛᱟᱲᱤ</span></li>
+    <li lang="mni">Manipuri <span>ꯃꯤꯇꯩꯂꯣꯟ</span></li>
+    <li lang="en">English</li>
+  </ul>
+  <p class="hint">Urdu, Kashmiri and Sindhi in Perso-Arabic script are not supported yet, because the X4 Reader lays out text left to right. Kashmiri and Sindhi in Devanagari work.</p>
   <p class="privacy">Runs in your browser. Your book is never uploaded.</p>
 </section>
 
@@ -61,12 +84,12 @@
 
     <details class="more">
       <summary>Fonts</summary>
-      <p class="hint">Noto Sans, Noto Sans Devanagari and Noto Sans Gujarati (static Regular faces, SIL Open Font License) are included. To use another face, choose a static <code>.ttf</code> or <code>.otf</code> file; variable fonts are not supported.</p>
+      <p class="hint">A static Noto Sans Regular face is included for every script (SIL Open Font License). To use another face, pick the script and choose a static <code>.ttf</code> or <code>.otf</code> file; variable fonts are not supported.</p>
       <div class="grid-fields">
-        <div><label class="field" for="font-latin">Latin</label><input type="file" id="font-latin" accept=".ttf,.otf"></div>
-        <div><label class="field" for="font-devanagari">Devanagari</label><input type="file" id="font-devanagari" accept=".ttf,.otf"></div>
-        <div><label class="field" for="font-gujarati">Gujarati</label><input type="file" id="font-gujarati" accept=".ttf,.otf"></div>
+        <div><label class="field" for="font-script">Script</label><select id="font-script"></select></div>
+        <div><label class="field" for="font-file">Font file</label><input type="file" id="font-file" accept=".ttf,.otf"></div>
       </div>
+      <ul class="hint" id="custom-fonts"></ul>
     </details>
 
     <details class="more">
@@ -74,8 +97,7 @@
       <p class="hint">Defaults match <code>prepare_book.py</code> and the X4 Reader page. Sizes are in pixels.</p>
       <div class="grid-fields">
         <div><label class="field" for="latin-size">Latin size</label><input type="number" id="latin-size" value="18" min="8" max="64" step="1"></div>
-        <div><label class="field" for="devanagari-size">Devanagari size</label><input type="number" id="devanagari-size" value="22" min="8" max="64" step="1"></div>
-        <div><label class="field" for="gujarati-size">Gujarati size</label><input type="number" id="gujarati-size" value="22" min="8" max="64" step="1"></div>
+        <div><label class="field" for="indic-size">Indian script size</label><input type="number" id="indic-size" value="22" min="8" max="64" step="1"></div>
         <div><label class="field" for="line-height">Line height</label><input type="number" id="line-height" placeholder="auto" min="8" max="120" step="1"></div>
         <div><label class="field" for="page-width">Page width</label><input type="number" id="page-width" value="464" min="100" max="800" step="1"></div>
         <div><label class="field" for="page-height">Page height</label><input type="number" id="page-height" value="730" min="100" max="800" step="1"></div>
@@ -124,10 +146,10 @@
     <p class="sub">This is the same generator as <code>tools/font_prepare/prepare_book.py</code> in vaachak-os, compiled to WebAssembly. Text is shaped with rustybuzz and drawn with fontdue, so the cache is byte-for-byte what the command line makes.</p>
     <ol class="steps">
       <li>Reads the EPUB spine and pulls out the text, the same way the Python tool does.</li>
-      <li>Splits Latin, Devanagari and Gujarati runs and shapes each with its font, keeping conjuncts and matras together.</li>
-      <li>Paginates to the X4 Reader page and writes one page file plus small page-local fonts per page, within the X4's memory limits.</li>
+      <li>Splits the text into runs by script (Latin, Devanagari, Gujarati, Bengali, Gurmukhi, Odia, Tamil, Telugu, Kannada, Malayalam, Ol Chiki, Meetei Mayek) and shapes each with its font, keeping conjuncts and vowel signs together.</li>
+      <li>Paginates to the X4 Reader page and writes one page file plus small page-local fonts per page, within the X4's memory limits (at most three fonts on one page).</li>
     </ol>
-    <p class="hint">Images, tables and styling are not kept: prepared books are text only. For very large books, keep this tab open until it finishes.</p>
+    <p class="hint">Images, tables and styling are not kept: prepared books are text only. For very large books, keep this tab open until it finishes. Books in Bengali, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali or Manipuri need X4 firmware with multi-script support (this release or later).</p>
   </section>
 </div>
 </div>
@@ -135,7 +157,7 @@
 
 <footer>
   <p>© <span id="yr">2026</span> Vaachak Platform contributors</p>
-  <p>Fonts: Noto Sans family, SIL Open Font License 1.1 (<a href="../fonts/noto/OFL.txt">license</a>)</p>
+  <p>Fonts: Noto Sans family, SIL Open Font License 1.1 (<a href="../fonts/noto/OFL.txt">license</a>, <a href="../fonts/noto/FONTS.txt">fonts</a>)</p>
 </footer>
 <script src="../assets/theme.js"></script>
 <script type="module" src="convert.js"></script>

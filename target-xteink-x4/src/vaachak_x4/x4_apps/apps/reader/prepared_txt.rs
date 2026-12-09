@@ -34,6 +34,13 @@ const MAX_GLYPHS: usize = 1024;
 const FONT_LATIN: u32 = 1;
 const FONT_DEVANAGARI: u32 = 2;
 const FONT_GUJARATI: u32 = 3;
+/// Page-local font file prefix for each font id, starting at id 1. Ids 1 to 3 are the
+/// original Latin, Devanagari and Gujarati slots; the rest follow
+/// `tools/prepared_txt_real_vfnt`: Bengali, Gurmukhi, Odia, Tamil, Telugu, Kannada,
+/// Malayalam, Ol Chiki, Meetei Mayek.
+const FONT_PREFIXES: [char; 12] = ['L', 'D', 'G', 'B', 'U', 'O', 'T', 'E', 'K', 'M', 'S', 'N'];
+/// Fonts resident for one page. The host generator never puts more on a page.
+const MAX_PAGE_FONTS: usize = 3;
 
 const VFNT_MAGIC: [u8; 4] = *b"VFNT";
 const VFNT_VERSION: u16 = 1;
@@ -99,19 +106,53 @@ impl PreparedGlyphRecord {
     }
 }
 
+/// Distinct font ids used by one page, in first-use order.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct RequiredFonts {
-    latin: bool,
-    devanagari: bool,
-    gujarati: bool,
+    ids: [u32; MAX_PAGE_FONTS],
+    count: usize,
 }
 
 impl RequiredFonts {
     const fn empty() -> Self {
         Self {
-            latin: false,
-            devanagari: false,
-            gujarati: false,
+            ids: [0; MAX_PAGE_FONTS],
+            count: 0,
+        }
+    }
+
+    fn contains(&self, font_id: u32) -> bool {
+        self.ids[..self.count].contains(&font_id)
+    }
+
+    fn insert(&mut self, font_id: u32) -> Result<(), PreparedTxtError> {
+        if self.contains(font_id) {
+            return Ok(());
+        }
+        if self.count == MAX_PAGE_FONTS {
+            return Err(PreparedTxtError::TooLarge);
+        }
+        self.ids[self.count] = font_id;
+        self.count += 1;
+        Ok(())
+    }
+
+    fn as_slice(&self) -> &[u32] {
+        &self.ids[..self.count]
+    }
+}
+
+/// One resident VFNT font and the VRUN font id it serves.
+struct LoadedFont {
+    font_id: u32,
+    data: Vec<u8>,
+}
+
+impl LoadedFont {
+    const fn empty() -> Self {
+        Self {
+            font_id: 0,
+            data: Vec::new(),
         }
     }
 }
@@ -122,9 +163,7 @@ pub(super) struct PreparedTxtState {
     book_id: String,
     page_count: usize,
     legacy_page_files: [String; LEGACY_MAX_PAGES],
-    latin_font: Vec<u8>,
-    devanagari_font: Vec<u8>,
-    gujarati_font: Vec<u8>,
+    fonts: [LoadedFont; MAX_PAGE_FONTS],
     glyphs: [PreparedGlyphRecord; MAX_GLYPHS],
     glyph_count: usize,
 }
@@ -137,9 +176,7 @@ impl PreparedTxtState {
             book_id: String::new(),
             page_count: 0,
             legacy_page_files: [const { String::new() }; LEGACY_MAX_PAGES],
-            latin_font: Vec::new(),
-            devanagari_font: Vec::new(),
-            gujarati_font: Vec::new(),
+            fonts: [const { LoadedFont::empty() }; MAX_PAGE_FONTS],
             glyphs: [PreparedGlyphRecord::empty(); MAX_GLYPHS],
             glyph_count: 0,
         }
@@ -158,9 +195,10 @@ impl PreparedTxtState {
     }
 
     fn clear_fonts(&mut self) {
-        self.latin_font.clear();
-        self.devanagari_font.clear();
-        self.gujarati_font.clear();
+        for font in &mut self.fonts {
+            font.font_id = 0;
+            font.data.clear();
+        }
     }
 
     pub(super) fn is_active(&self) -> bool {
@@ -233,16 +271,19 @@ impl PreparedTxtState {
             return Err(PreparedTxtError::InvalidIndex);
         }
 
-        self.latin_font = read_cache_file(k, book_id, fonts.latin, MAX_FONT_BYTES)?;
-        if let Some(devanagari) = fonts.devanagari {
-            self.devanagari_font = read_cache_file(k, book_id, devanagari, MAX_FONT_BYTES)?;
+        let legacy = [
+            (FONT_LATIN, Some(fonts.latin)),
+            (FONT_DEVANAGARI, fonts.devanagari),
+            (FONT_GUJARATI, fonts.gujarati),
+        ];
+        for (slot, (font_id, file)) in legacy.into_iter().enumerate() {
+            let Some(file) = file else {
+                continue;
+            };
+            self.fonts[slot].font_id = font_id;
+            self.fonts[slot].data = read_cache_file(k, book_id, file, MAX_FONT_BYTES)?;
+            validate_loaded_font(&self.fonts[slot].data)?;
         }
-        if let Some(gujarati) = fonts.gujarati {
-            self.gujarati_font = read_cache_file(k, book_id, gujarati, MAX_FONT_BYTES)?;
-        }
-        validate_loaded_font(&self.latin_font)?;
-        validate_optional_loaded_font(&self.devanagari_font)?;
-        validate_optional_loaded_font(&self.gujarati_font)?;
         Ok(())
     }
 
@@ -267,12 +308,7 @@ impl PreparedTxtState {
             self.load_page_local_fonts(k, page, required)?;
         }
 
-        validate_glyph_references(
-            &self.latin_font,
-            &self.devanagari_font,
-            &self.gujarati_font,
-            &self.glyphs[..count],
-        )?;
+        validate_glyph_references(&self.fonts, &self.glyphs[..count])?;
 
         self.glyph_count = count;
         Ok(())
@@ -287,20 +323,11 @@ impl PreparedTxtState {
         self.clear_fonts();
         let book_id = self.book_id.clone();
 
-        if required.latin {
-            let name = page_local_font_file_name(FONT_LATIN, page)?;
-            self.latin_font = read_cache_file(k, &book_id, &name, MAX_FONT_BYTES)?;
-            validate_loaded_font(&self.latin_font)?;
-        }
-        if required.devanagari {
-            let name = page_local_font_file_name(FONT_DEVANAGARI, page)?;
-            self.devanagari_font = read_cache_file(k, &book_id, &name, MAX_FONT_BYTES)?;
-            validate_loaded_font(&self.devanagari_font)?;
-        }
-        if required.gujarati {
-            let name = page_local_font_file_name(FONT_GUJARATI, page)?;
-            self.gujarati_font = read_cache_file(k, &book_id, &name, MAX_FONT_BYTES)?;
-            validate_loaded_font(&self.gujarati_font)?;
+        for (slot, &font_id) in required.as_slice().iter().enumerate() {
+            let name = page_local_font_file_name(font_id, page)?;
+            self.fonts[slot].font_id = font_id;
+            self.fonts[slot].data = read_cache_file(k, &book_id, &name, MAX_FONT_BYTES)?;
+            validate_loaded_font(&self.fonts[slot].data)?;
         }
         Ok(())
     }
@@ -310,18 +337,10 @@ impl PreparedTxtState {
             return;
         }
 
-        let latin = VfntView::parse(&self.latin_font).ok();
-        let devanagari = VfntView::parse(&self.devanagari_font).ok();
-        let gujarati = VfntView::parse(&self.gujarati_font).ok();
+        let views = font_views(&self.fonts);
 
         for glyph in &self.glyphs[..self.glyph_count] {
-            let font = match glyph.font_id {
-                FONT_LATIN => latin,
-                FONT_DEVANAGARI => devanagari,
-                FONT_GUJARATI => gujarati,
-                _ => None,
-            };
-            let Some(font) = font else {
+            let Some(font) = view_for(&views, glyph.font_id) else {
                 continue;
             };
             let Ok(bitmap) = font.glyph(glyph.glyph_id) else {
@@ -523,32 +542,35 @@ fn validate_loaded_font(data: &[u8]) -> Result<(), PreparedTxtError> {
         .map_err(|_| PreparedTxtError::InvalidFont)
 }
 
-fn validate_optional_loaded_font(data: &[u8]) -> Result<(), PreparedTxtError> {
-    if data.is_empty() {
-        Ok(())
-    } else {
-        validate_loaded_font(data)
-    }
+type FontViews<'a> = [Option<(u32, VfntView<'a>)>; MAX_PAGE_FONTS];
+
+fn font_views(fonts: &[LoadedFont; MAX_PAGE_FONTS]) -> FontViews<'_> {
+    core::array::from_fn(|slot| {
+        let font = &fonts[slot];
+        if font.font_id == 0 || font.data.is_empty() {
+            return None;
+        }
+        VfntView::parse(&font.data)
+            .ok()
+            .map(|view| (font.font_id, view))
+    })
+}
+
+fn view_for<'a>(views: &FontViews<'a>, font_id: u32) -> Option<VfntView<'a>> {
+    views
+        .iter()
+        .flatten()
+        .find(|(id, _)| *id == font_id)
+        .map(|(_, view)| *view)
 }
 
 fn validate_glyph_references(
-    latin_data: &[u8],
-    devanagari_data: &[u8],
-    gujarati_data: &[u8],
+    fonts: &[LoadedFont; MAX_PAGE_FONTS],
     glyphs: &[PreparedGlyphRecord],
 ) -> Result<(), PreparedTxtError> {
-    let latin = VfntView::parse(latin_data).ok();
-    let devanagari = VfntView::parse(devanagari_data).ok();
-    let gujarati = VfntView::parse(gujarati_data).ok();
-
+    let views = font_views(fonts);
     for glyph in glyphs {
-        let font = match glyph.font_id {
-            FONT_LATIN => latin,
-            FONT_DEVANAGARI => devanagari,
-            FONT_GUJARATI => gujarati,
-            _ => return Err(PreparedTxtError::MissingFont),
-        }
-        .ok_or(PreparedTxtError::MissingFont)?;
+        let font = view_for(&views, glyph.font_id).ok_or(PreparedTxtError::MissingFont)?;
         font.glyph(glyph.glyph_id)
             .map_err(|_| PreparedTxtError::InvalidPage)?;
     }
@@ -558,14 +580,17 @@ fn validate_glyph_references(
 fn required_fonts(glyphs: &[PreparedGlyphRecord]) -> Result<RequiredFonts, PreparedTxtError> {
     let mut out = RequiredFonts::empty();
     for glyph in glyphs {
-        match glyph.font_id {
-            FONT_LATIN => out.latin = true,
-            FONT_DEVANAGARI => out.devanagari = true,
-            FONT_GUJARATI => out.gujarati = true,
-            _ => return Err(PreparedTxtError::MissingFont),
+        if font_prefix(glyph.font_id).is_none() {
+            return Err(PreparedTxtError::MissingFont);
         }
+        out.insert(glyph.font_id)?;
     }
     Ok(out)
+}
+
+fn font_prefix(font_id: u32) -> Option<char> {
+    let index = usize::try_from(font_id).ok()?.checked_sub(1)?;
+    FONT_PREFIXES.get(index).copied()
 }
 
 fn parse_meta(input: &str) -> Result<ParsedMeta<'_>, PreparedTxtError> {
@@ -696,12 +721,7 @@ fn page_local_file_name(
 }
 
 fn page_local_font_file_name(font_id: u32, page: usize) -> Result<String, PreparedTxtError> {
-    let prefix = match font_id {
-        FONT_LATIN => 'L',
-        FONT_DEVANAGARI => 'D',
-        FONT_GUJARATI => 'G',
-        _ => return Err(PreparedTxtError::MissingFont),
-    };
+    let prefix = font_prefix(font_id).ok_or(PreparedTxtError::MissingFont)?;
     page_local_file_name(prefix, page, "VFN")
 }
 
@@ -929,9 +949,71 @@ mod tests {
             },
         ];
         let required = required_fonts(&glyphs).unwrap();
-        assert!(required.latin);
-        assert!(!required.devanagari);
-        assert!(required.gujarati);
+        assert!(required.contains(FONT_LATIN));
+        assert!(!required.contains(FONT_DEVANAGARI));
+        assert!(required.contains(FONT_GUJARATI));
+    }
+
+    #[test]
+    fn names_page_fonts_for_every_indic_script() {
+        let expected = [
+            "L00002.VFN",
+            "D00002.VFN",
+            "G00002.VFN",
+            "B00002.VFN",
+            "U00002.VFN",
+            "O00002.VFN",
+            "T00002.VFN",
+            "E00002.VFN",
+            "K00002.VFN",
+            "M00002.VFN",
+            "S00002.VFN",
+            "N00002.VFN",
+        ];
+        for (index, name) in expected.iter().enumerate() {
+            assert_eq!(
+                page_local_font_file_name(index as u32 + 1, 2).unwrap(),
+                *name
+            );
+        }
+        assert_eq!(
+            page_local_font_file_name(0, 0).unwrap_err(),
+            PreparedTxtError::MissingFont
+        );
+        assert_eq!(
+            page_local_font_file_name(13, 0).unwrap_err(),
+            PreparedTxtError::MissingFont
+        );
+    }
+
+    #[test]
+    fn page_with_tamil_and_telugu_needs_two_fonts() {
+        let glyph = |font_id| PreparedGlyphRecord {
+            font_id,
+            glyph_id: 7,
+            x: 0,
+            y: 0,
+        };
+        let required = required_fonts(&[glyph(7), glyph(1), glyph(8), glyph(7)]).unwrap();
+        assert_eq!(required.as_slice(), &[7, 1, 8]);
+    }
+
+    #[test]
+    fn rejects_page_needing_more_fonts_than_fit_in_memory() {
+        let glyph = |font_id| PreparedGlyphRecord {
+            font_id,
+            glyph_id: 7,
+            x: 0,
+            y: 0,
+        };
+        assert_eq!(
+            required_fonts(&[glyph(1), glyph(4), glyph(5), glyph(6)]).unwrap_err(),
+            PreparedTxtError::TooLarge
+        );
+        assert_eq!(
+            required_fonts(&[glyph(42)]).unwrap_err(),
+            PreparedTxtError::MissingFont
+        );
     }
 
     #[test]

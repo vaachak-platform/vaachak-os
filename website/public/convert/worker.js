@@ -20,14 +20,24 @@ function put(w, bytes) {
 }
 
 self.onmessage = async (event) => {
-  const { text, latin, devanagari, gujarati, options } = event.data;
+  const { text, fonts, options } = event.data;
   try {
     const w = await load();
     const enc = new TextEncoder();
     const optText = Object.entries(options).map(([k, v]) => `${k}=${String(v).replace(/[\r\n]+/g, " ")}`).join("\n");
-    const inputs = [enc.encode(text), new Uint8Array(latin), new Uint8Array(devanagari), gujarati ? new Uint8Array(gujarati) : new Uint8Array(0), enc.encode(optText)];
+    // fonts blob: u8 font id, u32 length, bytes; repeated
+    const total = fonts.reduce((n, [, b]) => n + 5 + b.byteLength, 0);
+    const blob = new Uint8Array(total);
+    let o = 0;
+    for (const [id, buf] of fonts) {
+      blob[o] = id;
+      new DataView(blob.buffer).setUint32(o + 1, buf.byteLength, true);
+      blob.set(new Uint8Array(buf), o + 5);
+      o += 5 + buf.byteLength;
+    }
+    const inputs = [enc.encode(text), blob, enc.encode(optText)];
     const ptrs = inputs.map((b) => put(w, b));
-    const status = w.vx_prepare(ptrs[0], inputs[0].length, ptrs[1], inputs[1].length, ptrs[2], inputs[2].length, ptrs[3], inputs[3].length, ptrs[4], inputs[4].length);
+    const status = w.vx_prepare(ptrs[0], inputs[0].length, ptrs[1], inputs[1].length, ptrs[2], inputs[2].length);
     ptrs.forEach((p, i) => w.vx_free(p, inputs[i].length));
     const out = new Uint8Array(w.memory.buffer, w.vx_result_ptr(), w.vx_result_len()).slice();
     w.vx_result_clear();

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vaachak</title>
-<meta name="claude:search" content="Project site for Vaachak, an open-source, privacy-first reading ecosystem for Android and e-ink devices. It has a live reader preview where you switch paper, e-ink and night modes, text size, and English, Hindi or Gujarati sample text, plus product status, principles, repositories and how to contribute. Quiet paper-and-ink look with light and dark themes.">
+<meta name="claude:search" content="Project site for Vaachak, an open-source, privacy-first reading ecosystem for Android and e-ink devices. It has a live reader preview where you switch paper, e-ink and night modes, text size, and sample text in English and twelve Indian languages (Hindi, Marathi, Gujarati, Bengali, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali and Manipuri), plus Device Vaachak for the Xteink X4 with its multi-script reader, the in-browser EPUB converter and flashcards tools, product status, principles, repositories and how to contribute. Quiet paper-and-ink look with light and dark themes.">
 <meta name="description" content="Vaachak is an open-source reading ecosystem for calm, focused, privacy-first reading on modern devices, with offline-first apps, encrypted sync and Indian-language support.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&family=Noto+Serif+Gujarati:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&family=Noto+Serif+Gujarati:wght@400;600&family=Noto+Serif+Bengali&family=Noto+Serif+Gurmukhi&family=Noto+Serif+Oriya&family=Noto+Serif+Tamil&family=Noto+Serif+Telugu&family=Noto+Serif+Kannada&family=Noto+Serif+Malayalam&family=Noto+Sans+Ol+Chiki&family=Noto+Sans+Meetei+Mayek&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -45,11 +45,23 @@
         <button type="button" role="radio" aria-checked="false" data-mode="eink">E-ink</button>
         <button type="button" role="radio" aria-checked="false" data-mode="night">Night</button>
       </div>
-      <div class="seg" role="radiogroup" aria-label="Sample language" id="lang">
-        <button type="button" role="radio" aria-checked="true" data-lang="en">English</button>
-        <button type="button" role="radio" aria-checked="false" data-lang="hi">हिन्दी</button>
-        <button type="button" role="radio" aria-checked="false" data-lang="gu">ગુજરાતી</button>
-      </div>
+      <label class="lang-pick"><span class="sr-only">Sample language</span>
+        <select id="lang">
+          <option value="en" lang="en" selected>English</option>
+          <option value="hi" lang="hi">हिन्दी · Hindi</option>
+          <option value="mr" lang="mr">मराठी · Marathi</option>
+          <option value="gu" lang="gu">ગુજરાતી · Gujarati</option>
+          <option value="bn" lang="bn">বাংলা · Bengali</option>
+          <option value="pa" lang="pa">ਪੰਜਾਬੀ · Punjabi</option>
+          <option value="or" lang="or">ଓଡ଼ିଆ · Odia</option>
+          <option value="ta" lang="ta">தமிழ் · Tamil</option>
+          <option value="te" lang="te">తెలుగు · Telugu</option>
+          <option value="kn" lang="kn">ಕನ್ನಡ · Kannada</option>
+          <option value="ml" lang="ml">മലയാളം · Malayalam</option>
+          <option value="sat" lang="sat">ᱥᱟᱱᱛᱟᱲᱤ · Santali</option>
+          <option value="mni" lang="mni">ꯃꯩꯇꯩꯂꯣꯟ · Manipuri</option>
+        </select>
+      </label>
       <div class="seg" role="group" aria-label="Text size">
         <button type="button" id="smaller" aria-label="Smaller text">A−</button>
         <button type="button" id="larger" aria-label="Larger text">A+</button>
@@ -60,7 +72,7 @@
       <p class="text" id="sample"></p>
       <footer class="pgfoot"><span id="pg">Sample text written for this preview</span><span id="prog">12%</span></footer>
     </article>
-    <p class="cap">Interactive preview of reading styles. It is not a screenshot of the app.</p>
+    <p class="cap">Interactive preview of reading styles. It is not a screenshot of the app. Device Vaachak&rsquo;s X4 Reader draws every one of these scripts.</p>
   </div>
 </section>
 
@@ -73,7 +85,7 @@
     <article><h3>Attention</h3><p>Leisure reading and study or work reading have different needs, so they live in separate apps instead of one crowded screen.</p></article>
     <article><h3>Hardware</h3><p>Built with e-ink readers and low-distraction devices in mind, with an interface that respects slow screens.</p></article>
     <article><h3>Data ownership</h3><p>Offline-first design and zero-knowledge sync, so the server relays encrypted metadata and cannot read it.</p></article>
-    <article><h3>Language diversity</h3><p>A long-term goal of better Indian-language support in reading and text-to-speech, starting with Hindi and Gujarati where the device provides it.</p></article>
+    <article><h3>Language diversity</h3><p>Indian languages are first-class. The X4 Reader shows books in English and eleven Indian scripts: Devanagari (Hindi, Marathi, Sanskrit, Nepali), Gujarati, Bengali (Bengali, Assamese), Gurmukhi (Punjabi), Odia, Tamil, Telugu, Kannada, Malayalam, Ol Chiki (Santali) and Meetei Mayek (Manipuri).</p></article>
   </div>
 </section>
 
@@ -93,7 +105,7 @@
     <li data-s="now"><span class="badge now">Available now</span><h3>Vaachak Sync Server</h3><p>A privacy-preserving relay for encrypted reading metadata and sync state, with a serverless, edge-native backend.</p><a href="https://github.com/vaachak-platform/vaachak-sync-server">vaachak-sync-server</a></li>
     <li data-s="now"><span class="badge now">Available now</span><h3>Vaachak Text Reader</h3><p>A lightweight Android app that pulls text from a plain file or the clipboard and reads it aloud with the native text-to-speech engine.</p><a href="https://github.com/vaachak-platform/vaachak-textreader">vaachak-textreader</a></li>
     <li data-s="dev"><span class="badge dev">In development</span><h3>Study Vaachak</h3><p>A reading app designed to help with study and work reading.</p><a href="https://github.com/vaachak-platform/vaachak-study">vaachak-study</a></li>
-    <li data-s="dev"><span class="badge dev">In development</span><h3>Device Vaachak</h3><p>A shared-core operating system for ESP32-family e-paper devices, written in Rust.</p><a href="https://github.com/vaachak-platform/vaachak-os">vaachak-os</a></li>
+    <li data-s="dev"><span class="badge dev">In development</span><h3>Device Vaachak</h3><p>A shared-core operating system for ESP32-family e-paper devices, written in Rust. On the Xteink X4 it has a Reader for EPUB and text books in English and eleven Indian scripts, a Flashcards app and a home screen of small apps.</p><a href="https://github.com/vaachak-platform/vaachak-os">vaachak-os</a></li>
     <li data-s="dev"><span class="badge plan">Planned</span><h3>PDF and iOS</h3><p>PDF support in Leisure Vaachak, and an iOS version of the app.</p><a href="https://github.com/orgs/vaachak-platform/projects">Project board</a></li>
   </ul>
 </section>
@@ -105,8 +117,8 @@
     <p class="sub">Two free tools for Device Vaachak on the Xteink X4. Both run in your browser, so your books and decks never leave your computer.</p>
   </div>
   <ul class="products tools-list">
-    <li><span class="badge now">In your browser</span><h3>Hindi and Gujarati EPUB converter</h3><p>Shapes Devanagari and Gujarati text and lays out pages the X4 Reader can draw. Drop in an EPUB or TXT, then copy one folder to the SD card.</p><a href="convert/">Open the converter</a></li>
-    <li><span class="badge now">In your browser</span><h3>Flashcards</h3><p>Make decks, import Anki decks, study them here, and export topics for the X4 Flashcards app. Hindi and Gujarati cards export as pictures.</p><a href="flashcards/">Open flashcards</a></li>
+    <li><span class="badge now">In your browser</span><h3>EPUB converter for Indian languages</h3><p>Shapes and lays out pages the X4 Reader can draw, for Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali and Manipuri, mixed with English. Drop in an EPUB or TXT, then copy one folder to the SD card.</p><a href="convert/">Open the converter</a></li>
+    <li><span class="badge now">In your browser</span><h3>Flashcards</h3><p>Make decks, import Anki decks, study them here, and export topics for the X4 Flashcards app. Cards in any of those Indian languages export as pictures.</p><a href="flashcards/">Open flashcards</a></li>
   </ul>
 </section>
 
@@ -122,7 +134,7 @@
       <tr><td><a href="https://github.com/vaachak-platform/vaachak-mobile">vaachak-mobile</a></td><td>Kotlin</td><td>Flagship app, built with Jetpack Compose, Room and Readium, on a Kotlin Multiplatform-ready core.</td></tr>
       <tr><td><a href="https://github.com/vaachak-platform/vaachak-sync-server">vaachak-sync-server</a></td><td>TypeScript</td><td>Relay for encrypted reading metadata and sync state.</td></tr>
       <tr><td><a href="https://github.com/vaachak-platform/vaachak-study">vaachak-study</a></td><td>Python</td><td>Study-focused reading app.</td></tr>
-      <tr><td><a href="https://github.com/vaachak-platform/vaachak-os">vaachak-os</a></td><td>Rust</td><td>Shared-core system for ESP32-family e-paper devices.</td></tr>
+      <tr><td><a href="https://github.com/vaachak-platform/vaachak-os">vaachak-os</a></td><td>Rust</td><td>Shared-core system for ESP32-family e-paper devices, with a multi-script reader for Indian languages.</td></tr>
       <tr><td><a href="https://github.com/vaachak-platform/vaachak-textreader">vaachak-textreader</a></td><td>Kotlin</td><td>Read plain text aloud with Android text-to-speech.</td></tr>
       <tr><td><a href="https://github.com/vaachak-platform/.github">.github</a></td><td>None</td><td>Shared workflows, templates and repository defaults.</td></tr>
     </tbody>

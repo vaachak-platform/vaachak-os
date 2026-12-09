@@ -5,6 +5,7 @@
 // whether it is prepared on the command line or on vaachak.org.
 
 import { openZip } from "../assets/zip.js";
+import { SCRIPTS, scriptOf } from "../assets/scripts.js";
 
 // Python's `\s` and str.strip() whitespace for Unicode strings (JS `\s` differs: it adds U+FEFF
 // and lacks U+001C..U+001F and U+0085).
@@ -194,25 +195,23 @@ export async function extractEpubText(buffer, fallbackTitle) {
   return { text: chunks.join("\n\n") + "\n", title: title || fallbackTitle };
 }
 
-const RANGES = {
-  devanagari: [[0x0900, 0x097f], [0x1cd0, 0x1cff], [0xa8e0, 0xa8ff], [0x11b00, 0x11b5f]],
-  gujarati: [[0x0a80, 0x0aff]],
-};
-const inRanges = (cp, ranges) => ranges.some(([a, b]) => cp >= a && cp <= b);
 const PY_SPACE = new RegExp("^[" + PY_WS + "]$");
 
-/** Port of prepare_book.audit_text. */
+/** Port of prepare_book.audit_text, with a count for every supported script. */
 export function auditText(text) {
-  const c = { characters: 0, utf8_bytes: new TextEncoder().encode(text).length, lines: 0, devanagari: 0, gujarati: 0, latin_ascii: 0, whitespace: 0, other: 0 };
+  const c = { characters: 0, utf8_bytes: new TextEncoder().encode(text).length, lines: 0, latin_ascii: 0, whitespace: 0, other: 0, scripts: {} };
+  for (const s of SCRIPTS) if (s.id !== 1) c.scripts[s.key] = 0;
   for (const ch of text) {
     const cp = ch.codePointAt(0);
     c.characters++;
-    if (inRanges(cp, RANGES.devanagari)) c.devanagari++;
-    else if (inRanges(cp, RANGES.gujarati)) c.gujarati++;
+    const script = scriptOf(cp);
+    if (script) c.scripts[script.key]++;
     else if (PY_SPACE.test(ch)) c.whitespace++;
     else if (cp < 128) c.latin_ascii++;
     else c.other++;
   }
+  c.devanagari = c.scripts.devanagari;
+  c.gujarati = c.scripts.gujarati;
   c.lines = (text.match(/\n/g) || []).length + (text ? 1 : 0);
   return c;
 }

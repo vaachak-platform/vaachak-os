@@ -5,6 +5,8 @@
 //                         read up to 8192 bytes; '#' starts a comment anywhere on a line
 //   X4B1 images: 12-byte header, 480x800, 1 bit per pixel, MSB first, 1 = black.
 
+import { SCRIPTS, scriptOf } from "../assets/scripts.js";
+
 export const INDEX_LIMIT = 2048;
 export const CARDS_LIMIT = 8192;
 const FIELD_LIMIT = 384;      // FlashcardsText<384> for question and answer lines
@@ -70,9 +72,12 @@ export function textModeProblem(card) {
   const bad = unsupportedChars(all);
   if (bad.length) {
     const scripts = [];
-    if (bad.some((c) => /[\u0900-\u097f]/.test(c))) scripts.push("Devanagari");
-    if (bad.some((c) => /[\u0a80-\u0aff]/.test(c))) scripts.push("Gujarati");
-    const other = bad.filter((c) => !/[\u0900-\u097f\u0a80-\u0aff]/.test(c));
+    const other = [];
+    for (const c of bad) {
+      const sc = scriptOf(c.codePointAt(0));
+      if (sc) { if (!scripts.includes(sc.name)) scripts.push(sc.name); }
+      else other.push(c);
+    }
     if (other.length) scripts.push(other.slice(0, 5).join(" "));
     return `uses characters the X4 text font lacks (${scripts.join(", ")})`;
   }
@@ -96,15 +101,11 @@ export function safeFolder(s) {
 let fontsReady = null;
 export function loadCardFonts(base = "../fonts/noto/") {
   if (fontsReady) return fontsReady;
-  const faces = [
-    new FontFace("X4 Card Latin", `url(${base}NotoSans-Regular.ttf)`),
-    new FontFace("X4 Card Devanagari", `url(${base}NotoSansDevanagari-Regular.ttf)`),
-    new FontFace("X4 Card Gujarati", `url(${base}NotoSansGujarati-Regular.ttf)`),
-  ];
+  const faces = SCRIPTS.map((sc) => new FontFace(`X4 Card ${sc.name}`, `url(${base}${sc.file})`));
   fontsReady = Promise.all(faces.map((f) => f.load().then((ff) => document.fonts.add(ff)).catch(() => null)));
   return fontsReady;
 }
-const STACK = `"X4 Card Latin", "X4 Card Devanagari", "X4 Card Gujarati", "Noto Sans", sans-serif`;
+const STACK = `${SCRIPTS.map((sc) => `"X4 Card ${sc.name}"`).join(", ")}, "Noto Sans", sans-serif`;
 
 const segmenter = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
 const graphemes = (s) => (segmenter ? [...segmenter.segment(s)].map((g) => g.segment) : [...s]);

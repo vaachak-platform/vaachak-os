@@ -58,9 +58,26 @@ Provisioning seeds missing default files only. Existing user files are preserved
 
 When opening EPUB books, Vaachak shows loading and cache progress such as `Cache 1/33` while the current chapter is prepared. The reader yields between bounded work units so Back can leave the reader during a long open or resume.
 
-## Read Devanagari and Gujarati EPUB books
+## Read books in Indian languages
 
-Indic shaping is prepared on a computer so the X4 can render Hindi, Sanskrit, Vedic-mark, and Gujarati text without running a large shaping engine on-device.
+Indic shaping is prepared on a computer so the X4 can render Indian-language books without running a large shaping engine on-device. Supported languages, by script:
+
+| Script | Languages | Noto font file | Cache prefix | Command-line option |
+| --- | --- | --- | --- | --- |
+| Latin | English | `NotoSans-Regular.ttf` | `L` | `--latin-font` (always needed) |
+| Devanagari | Hindi, Marathi, Sanskrit, Nepali, Konkani, Maithili, Bodo, Dogri, Vedic marks | `NotoSansDevanagari-Regular.ttf` | `D` | `--devanagari-font` |
+| Gujarati | Gujarati | `NotoSansGujarati-Regular.ttf` | `G` | `--gujarati-font` |
+| Bengali | Bengali, Assamese, Manipuri (Bengali script) | `NotoSansBengali-Regular.ttf` | `B` | `--bengali-font` |
+| Gurmukhi | Punjabi | `NotoSansGurmukhi-Regular.ttf` | `U` | `--gurmukhi-font` |
+| Odia | Odia | `NotoSansOriya-Regular.ttf` | `O` | `--odia-font` |
+| Tamil | Tamil | `NotoSansTamil-Regular.ttf` | `T` | `--tamil-font` |
+| Telugu | Telugu | `NotoSansTelugu-Regular.ttf` | `E` | `--telugu-font` |
+| Kannada | Kannada | `NotoSansKannada-Regular.ttf` | `K` | `--kannada-font` |
+| Malayalam | Malayalam | `NotoSansMalayalam-Regular.ttf` | `M` | `--malayalam-font` |
+| Ol Chiki | Santali | `NotoSansOlChiki-Regular.ttf` | `S` | `--olchiki-font` |
+| Meetei Mayek | Manipuri (Meitei) | `NotoSansMeeteiMayek-Regular.ttf` | `N` | `--meeteimayek-font` |
+
+English can be mixed with any of them. Urdu, Kashmiri and Sindhi in Perso-Arabic script are not supported yet.
 
 The simplest way is the converter at [vaachak.org/convert](https://vaachak.org/convert/). Drop in the EPUB or TXT book, check the X4 file name it suggests, and download the ZIP. Unzip it at the SD card root: it holds `/FCACHE/<BOOKID>/` and the book under that file name. The page runs in the browser, includes the Noto fonts, and writes the same files as the command below.
 
@@ -80,7 +97,7 @@ Copy the generated book directory to:
 /FCACHE/<BOOKID>/
 ```
 
-Keep the original book at the exact `--device-path`. New caches use page-local 8.3-safe assets (`P00000.VRN`, `L00000.VFN`, `D00000.VFN`, and optional `G00000.VFN`). Gujarati font assets are generated only for pages that use Gujarati glyphs. Host pagination also starts a new page before a shaped cluster would exceed a firmware-safe page budget, so dense Sanskrit or Gujarati pages do not overflow the device loader.
+Keep the original book at the exact `--device-path`. New caches use page-local 8.3-safe assets (`P00000.VRN`, plus one `.VFN` font file per script the page uses, named by the prefix in the table, such as `L00000.VFN`, `D00000.VFN` or `T00000.VFN`). A page holds at most three scripts. Host pagination also starts a new page before a shaped cluster would exceed a firmware-safe page budget, so dense Sanskrit, Tamil or Malayalam pages do not overflow the device loader.
 
 ## Get books from catalogs
 
@@ -236,9 +253,9 @@ Vaachak target?|Xteink X4|Device
 SD app root?|/VAACHAK/APPS
 ```
 
-The X4 reads the first 8 KB of `CARDS.TXT` and the first 2 KB of `INDEX.TXT`. Text cards use the X4's own font, which has Latin letters but no Devanagari or Gujarati: use image cards for those.
+The X4 reads the first 8 KB of `CARDS.TXT` and the first 2 KB of `INDEX.TXT`. Text cards use the X4's own font, which has Latin letters but no Indian scripts: use image cards for those.
 
-The easiest way to make topics is the flashcards page at [vaachak.org/flashcards](https://vaachak.org/flashcards/). It imports Anki decks, TSV, CSV and JSON, and downloads a ZIP to unzip at the SD card root. It draws Hindi and Gujarati cards as image cards and splits large decks into several topics.
+The easiest way to make topics is the flashcards page at [vaachak.org/flashcards](https://vaachak.org/flashcards/). It imports Anki decks, TSV, CSV and JSON, and downloads a ZIP to unzip at the SD card root. It draws cards in any of the Indian languages above as image cards and splits large decks into several topics.
 
 Image topic example:
 
