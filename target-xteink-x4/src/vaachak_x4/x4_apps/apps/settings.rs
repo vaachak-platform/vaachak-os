@@ -257,11 +257,11 @@ const SYSTEM_ROWS: [SettingsRow; 12] = [
         kind: SettingsRowKind::Section("About"),
     },
     SettingsRow {
-        label: "Vaachak",
+        label: "Firmware",
         kind: SettingsRowKind::AboutOs,
     },
     SettingsRow {
-        label: "Xteink X4",
+        label: "Device",
         kind: SettingsRowKind::AboutDevice,
     },
     SettingsRow {
@@ -269,7 +269,7 @@ const SYSTEM_ROWS: [SettingsRow; 12] = [
         kind: SettingsRowKind::AboutBuild,
     },
     SettingsRow {
-        label: "Storage Layout",
+        label: "Data folder",
         kind: SettingsRowKind::AboutStorage,
     },
 ];
@@ -885,7 +885,7 @@ impl SettingsApp {
                 let _ = write!(buf, "Coming soon");
             }
             SettingsRowKind::AboutOs => {
-                let _ = write!(buf, "Vaachak");
+                let _ = write!(buf, "Vaachak {}", env!("CARGO_PKG_VERSION"));
             }
             SettingsRowKind::AboutDevice => {
                 let _ = write!(
@@ -902,7 +902,7 @@ impl SettingsApp {
                 );
             }
             SettingsRowKind::AboutStorage => {
-                let _ = write!(buf, "VAACHAK + TITLES.BIN");
+                let _ = write!(buf, "/VAACHAK");
             }
         }
     }
@@ -1047,7 +1047,7 @@ impl SettingsApp {
             SCREEN_W.saturating_sub(HEADER_TEXT_X + STATUS_W + 16),
             HEADER_H.saturating_sub(10),
         );
-        BitmapLabel::new(title_region, "Settings", self.ui_fonts.heading)
+        BitmapLabel::new(title_region, "Preferences", fonts::ui_heading_font_fixed())
             .alignment(Alignment::CenterLeft)
             .semibold()
             .draw(strip)
@@ -1071,9 +1071,10 @@ impl SettingsApp {
             .draw(strip)
             .unwrap();
 
+        // Heavy inset rule under the title, as on Home and every page.
         draw_region_fill(
             strip,
-            Region::new(PAGE_X, TAB_Y.saturating_sub(1), PAGE_W, 1),
+            Region::new(16, TAB_Y.saturating_sub(3), PAGE_W.saturating_sub(32), 2),
             BinaryColor::On,
         );
         self.draw_tab_bar(strip);
