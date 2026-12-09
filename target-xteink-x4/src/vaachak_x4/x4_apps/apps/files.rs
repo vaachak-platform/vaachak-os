@@ -282,9 +282,12 @@ impl FilesApp {
     fn load_reader_tab_state(&mut self, k: &mut KernelHandle<'_>) {
         self.recent_records = Self::load_recent_list(k);
         if self.recent_records.is_empty() {
-            // Cards from before the Recent list: the last book only.
+            // Cards from before the Recent list: the last book first.
             self.recent_records.extend(Self::load_recent_record(k));
         }
+        // Then the other books with a saved reading position, most
+        // recently read first, so Recent is full from the first day.
+        append_recent_from_positions(k, &mut self.recent_records);
         for rec in self.recent_records.iter_mut() {
             rec.display_title = k.book_title(&rec.source_path, &rec.display_title);
         }
@@ -1180,6 +1183,37 @@ pub fn append_last_read_positions(
             slot.chapter,
             slot.byte_offset,
         ));
+    }
+}
+
+/// Adds books from the reading-position slots (newest first) that are not
+/// on the Recent list yet, up to its size.
+fn append_recent_from_positions(
+    k: &mut KernelHandle<'_>,
+    records: &mut Vec<reader_state::RecentBookRecord>,
+) {
+    use crate::vaachak_x4::library::order::RECENT_MAX;
+    use crate::vaachak_x4::x4_kernel::kernel::bookmarks::{BmListEntry, SLOTS};
+    let mut list = [BmListEntry::EMPTY; SLOTS];
+    let n = k.bookmark_cache().load_all(&mut list);
+    for item in &list[..n] {
+        if records.len() >= RECENT_MAX {
+            break;
+        }
+        let name = item.filename_str();
+        if name.is_empty() || name == "?" {
+            continue;
+        }
+        let already = records.iter().any(|r| {
+            let base = r.source_path.rsplit('/').next().unwrap_or("");
+            base.eq_ignore_ascii_case(name) || r.source_path.eq_ignore_ascii_case(name)
+        });
+        if already {
+            continue;
+        }
+        let mut rec = reader_state::RecentBookRecord::from_path(name);
+        rec.chapter = item.chapter;
+        records.push(rec);
     }
 }
 

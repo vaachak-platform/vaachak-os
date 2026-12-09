@@ -614,6 +614,12 @@ where
 
         match handle_upload(&mut socket, sd, target_dir, boundary, initial_body).await {
             Ok((name_buf, name_len)) => {
+                if target_dir.is_none_or(|d| d.trim_matches('/').is_empty()) {
+                    // A book in the card root: list it first in Library.
+                    if let Ok(name) = core::str::from_utf8(&name_buf[..name_len as usize]) {
+                        let _ = storage::note_added(sd, name);
+                    }
+                }
                 let _ = socket.write_all(HTTP_200_TEXT).await;
                 let _ = socket.write_all(b"OK").await;
                 let _ = socket.flush().await;

@@ -94,7 +94,7 @@ Connections to HTTPS catalogs are encrypted with TLS 1.3, but the reader does no
 
 ## Library order
 
-Library lists the newest books first. The X4 has no battery-backed clock, so it dates the files it saves with the time it gets over Wi-Fi (Get books, Wi-Fi Transfer or Sync Date & Time) since it was switched on. Books copied with a computer keep the computer's date. Files saved before the clock was set have no date and are listed after the dated ones, by name. The Recent tab lists the last 12 books you opened, last opened first.
+Library lists the newest books first. Books the X4 adds itself, from Get books or Wi-Fi Transfer into the card root, are recorded in `/VAACHAK/ADDED.TXT` and come first, the latest on top. Books downloaded with Get books before this list existed are added to it from `CATALOG.TSV`. Other files follow, newest file date first, then by name. The Recent tab lists the last 12 books you opened, last opened first, followed by other books you have a reading position for.
 
 ## Wi-Fi Transfer
 

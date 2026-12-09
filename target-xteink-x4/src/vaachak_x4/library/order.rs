@@ -45,3 +45,54 @@ pub fn fat_time_key(year: u8, month: u8, day: u8, hour: u8, minute: u8, second: 
         | (u32::from(minute.min(63)) << 5)
         | u32::from((second / 2).min(31))
 }
+
+/// Books added to the card by the X4 itself (Get books, Wi-Fi Transfer),
+/// one file name per line, oldest first, in the VAACHAK folder.
+pub const ADDED_FILE: &str = "ADDED.TXT";
+/// The added list is cut back to about this many bytes (newest kept).
+pub const ADDED_KEEP_BYTES: usize = 2048;
+
+/// The file names in a Get books ledger (CATALOG.TSV: id, title, author,
+/// file), oldest first. Seeds the added list on cards from before it.
+pub fn ledger_files(tsv: &str) -> String {
+    let mut out = String::new();
+    for line in tsv.lines() {
+        if let Some(file) = line.split('\t').nth(3) {
+            let file = file.trim();
+            if !file.is_empty() {
+                out.push_str(file);
+                out.push('\n');
+            }
+        }
+    }
+    out
+}
+
+/// The newest part of an added list that has grown past twice
+/// `ADDED_KEEP_BYTES`, starting at a whole line; None while it is small.
+pub fn trimmed_added(list: &str) -> Option<&str> {
+    if list.len() <= ADDED_KEEP_BYTES * 2 {
+        return None;
+    }
+    let mut cut = list.len() - ADDED_KEEP_BYTES;
+    while !list.is_char_boundary(cut) {
+        cut += 1;
+    }
+    let rest = &list[cut..];
+    Some(match rest.find('\n') {
+        Some(nl) => &rest[nl + 1..],
+        None => "",
+    })
+}
+
+/// Sort key for a book on the added list: above every dated file, later
+/// lines higher. `line` counts from 0.
+pub fn added_rank(line: usize) -> u32 {
+    0x8000_0000 | (line as u32 + 1).min(0x7FFF_FFFF)
+}
+
+/// Sort key for a file not on the added list: its card date, kept below
+/// every added-list key.
+pub fn dated_rank(fat_key: u32) -> u32 {
+    fat_key >> 1
+}

@@ -1030,6 +1030,7 @@ impl Session<'_> {
             Ok(()) => {
                 let clipped = shelf::clip_title(&entry.title, shelf::TITLE_BYTES);
                 let _ = storage::save_title(sd, &file, clipped);
+                let _ = storage::note_added(sd, &file);
                 let line = shelf::ledger_line(&entry.id, &entry.title, &entry.author, &file);
                 let _ = storage::append_file_in_dir(
                     sd,

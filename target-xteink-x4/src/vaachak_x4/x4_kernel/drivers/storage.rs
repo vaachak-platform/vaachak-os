@@ -7,6 +7,7 @@
 // returns the unified Error type (re-exported as StorageError for
 // backward compat); apps receive it through KernelHandle
 
+use alloc::string::String;
 use core::ops::ControlFlow;
 
 use embedded_sdmmc::{Mode, RawDirectory};
@@ -1020,7 +1021,9 @@ pub fn list_root_files(
                         size: entry.size,
                         title: [0u8; TITLE_CAP],
                         title_len: 0,
-                        added: added_key(&entry.ctime),
+                        added: crate::vaachak_x4::library::order::dated_rank(added_key(
+                            &entry.ctime,
+                        )),
                     };
                     count += 1;
                 }
@@ -1077,7 +1080,9 @@ pub fn list_root_entries(
                         size: entry.size,
                         title: [0u8; TITLE_CAP],
                         title_len: 0,
-                        added: added_key(&entry.ctime),
+                        added: crate::vaachak_x4::library::order::dated_rank(added_key(
+                            &entry.ctime,
+                        )),
                     };
                     count += 1;
                 }
@@ -1141,7 +1146,9 @@ pub fn list_dir_entries(
                         size: entry.size,
                         title: [0u8; TITLE_CAP],
                         title_len: 0,
-                        added: added_key(&entry.ctime),
+                        added: crate::vaachak_x4::library::order::dated_rank(added_key(
+                            &entry.ctime,
+                        )),
                     };
                     count += 1;
                 }
@@ -1218,7 +1225,9 @@ pub fn list_subdir_entries(
                             size: entry.size,
                             title: [0u8; TITLE_CAP],
                             title_len: 0,
-                            added: added_key(&entry.ctime),
+                            added: crate::vaachak_x4::library::order::dated_rank(added_key(
+                                &entry.ctime,
+                            )),
                         };
                         count += 1;
                     }
@@ -1279,7 +1288,9 @@ pub fn list_path_entries(
                         size: entry.size,
                         title: [0u8; TITLE_CAP],
                         title_len: 0,
-                        added: added_key(&entry.ctime),
+                        added: crate::vaachak_x4::library::order::dated_rank(added_key(
+                            &entry.ctime,
+                        )),
                     };
                     count += 1;
                 }
@@ -2552,6 +2563,39 @@ pub fn write_at_in_x4(
 // title mapping
 
 // append a title line to /VAACHAK/TITLES.BIN
+/// Records that `name` (a file in the card root) was just added by the X4,
+/// so Library lists it first. Seeds the list from the Get books ledger the
+/// first time, and keeps it short.
+pub fn note_added(sd: &SdStorage, name: &str) -> crate::vaachak_x4::x4_kernel::error::Result<()> {
+    use crate::vaachak_x4::library::order;
+    if file_size_in_x4(sd, order::ADDED_FILE).is_err() {
+        let mut seed = String::new();
+        if let Ok(size) = file_size_in_x4(sd, "CATALOG.TSV") {
+            let mut buf = alloc::vec![0u8; (size as usize).min(16 * 1024)];
+            if let Ok(n) = read_chunk_in_x4(sd, "CATALOG.TSV", 0, &mut buf) {
+                seed = order::ledger_files(core::str::from_utf8(&buf[..n]).unwrap_or(""));
+            }
+        }
+        write_in_x4(sd, order::ADDED_FILE, seed.as_bytes())?;
+    }
+    let mut line = String::with_capacity(name.len() + 1);
+    line.push_str(name.trim());
+    line.push('\n');
+    append_in_x4(sd, order::ADDED_FILE, line.as_bytes())?;
+
+    let size = file_size_in_x4(sd, order::ADDED_FILE)? as usize;
+    if size > order::ADDED_KEEP_BYTES * 2 {
+        let mut buf = alloc::vec![0u8; size.min(order::ADDED_KEEP_BYTES * 4)];
+        let n = read_chunk_in_x4(sd, order::ADDED_FILE, 0, &mut buf)?;
+        let text = core::str::from_utf8(&buf[..n]).unwrap_or("");
+        if let Some(kept) = order::trimmed_added(text) {
+            let kept = String::from(kept);
+            write_in_x4(sd, order::ADDED_FILE, kept.as_bytes())?;
+        }
+    }
+    Ok(())
+}
+
 pub fn save_title(
     sd: &SdStorage,
     filename: &str,
