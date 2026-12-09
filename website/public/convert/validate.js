@@ -6,8 +6,9 @@ const MAX_FONT_BYTES = 24 * 1024;
 const MAX_PAGE_GLYPHS = 1024;
 const VFNT_HEADER_LEN = 44, VFNT_METRICS_LEN = 16, VFNT_BITMAP_INDEX_LEN = 16;
 const VRUN_HEADER_LEN = 20, VRUN_RECORD_LEN = 20;
-const FONT_PREFIX = { 1: "L", 2: "D", 3: "G" };
-const FONT_LABEL = { 1: "Latin", 2: "Devanagari", 3: "Gujarati" };
+import { SCRIPTS, byId } from "../assets/scripts.js";
+
+const MAX_PAGE_FONTS = 3;
 
 const ascii = (b, s, e) => String.fromCharCode(...b.subarray(s, e));
 function dv(b) { return new DataView(b.buffer, b.byteOffset, b.byteLength); }
@@ -81,7 +82,7 @@ export function validateCache(files, devicePath) {
   const pageCount = Number(meta.page_count || 0);
   if (!(pageCount > 0 && pageCount <= 36 ** 5)) throw new Error(`invalid page_count=${pageCount}`);
   let largestPage = ["", 0], largestFont = ["", 0];
-  const scriptPages = { Latin: 0, Devanagari: 0, Gujarati: 0 };
+  const scriptPages = Object.fromEntries(SCRIPTS.map((s) => [s.name, 0]));
   for (let page = 0; page < pageCount; page++) {
     const pageName = `P${base36(page)}.VRN`;
     const data = files.get(pageName);
@@ -90,19 +91,20 @@ export function validateCache(files, devicePath) {
     if (data.length > largestPage[1]) largestPage = [pageName, data.length];
     const byFont = new Map();
     for (const [font, glyph] of refs) {
-      if (!FONT_PREFIX[font]) throw new Error(`${pageName} references unknown font slot ${font}`);
+      if (!byId.has(font)) throw new Error(`${pageName} references unknown font slot ${font}`);
       if (!byFont.has(font)) byFont.set(font, new Set());
       byFont.get(font).add(glyph);
     }
+    if (byFont.size > MAX_PAGE_FONTS) throw new Error(`${pageName} needs ${byFont.size} fonts; the X4 Reader loads at most ${MAX_PAGE_FONTS}`);
     for (const [font, glyphs] of byFont) {
-      const fontName = `${FONT_PREFIX[font]}${base36(page)}.VFN`;
+      const fontName = `${byId.get(font).prefix}${base36(page)}.VFN`;
       const fdata = files.get(fontName);
       if (!fdata) throw new Error(`${pageName} requires missing page font: ${fontName}`);
       const available = validateVfnt(fontName, fdata);
       let missing = 0;
       for (const g of glyphs) if (!available.has(g)) missing++;
       if (missing) throw new Error(`${pageName} references ${missing} glyph(s) absent from ${fontName}`);
-      scriptPages[FONT_LABEL[font]]++;
+      scriptPages[byId.get(font).name]++;
       if (fdata.length > largestFont[1]) largestFont = [fontName, fdata.length];
     }
   }
@@ -110,6 +112,6 @@ export function validateCache(files, devicePath) {
     `OK: page-local cache format=2 pages=${pageCount}`,
     `OK: largest page asset=${largestPage[0]} bytes=${largestPage[1]}`,
     `OK: largest page font=${largestFont[0]} bytes=${largestFont[1]}`,
-    `OK: script pages Latin=${scriptPages.Latin} Devanagari=${scriptPages.Devanagari} Gujarati=${scriptPages.Gujarati}`,
+    "OK: script pages " + SCRIPTS.filter((s) => s.id <= 3 || scriptPages[s.name]).map((s) => `${s.name.replace(" ", "")}=${scriptPages[s.name]}`).join(" "),
   ];
 }

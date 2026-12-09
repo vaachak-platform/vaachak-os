@@ -13,7 +13,7 @@
 
 Vaachak OS is open Rust firmware for small e-ink readers. It runs on the Xteink X4 (ESP32-C3, 800 × 480) and builds for the Seeed reTerminal Sticky (ESP32-S3). It is part of the Vaachak platform alongside [Leisure Vaachak](https://github.com/vaachak-platform/vaachak-mobile) for Android and [Vaachak Study](https://github.com/vaachak-platform/vaachak-study).
 
-Vaachak includes a reader, Wi-Fi transfer, first-boot SD provisioning, custom fonts, dictionary data, flashcards, random sleep images, and an SD-loaded Lua app model. Host-prepared EPUB caches add properly shaped Hindi, Sanskrit, and Gujarati book rendering without running a large Indic shaping engine on the device. The interface uses Atkinson Hyperlegible Next, sized per device, with one consistent e-ink design across Home, Library, Reader, Settings and apps.
+Vaachak includes a reader, Wi-Fi transfer, first-boot SD provisioning, custom fonts, dictionary data, flashcards, random sleep images, and an SD-loaded Lua app model. Host-prepared EPUB caches add properly shaped books in Indian languages (Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali and Manipuri) without running a large Indic shaping engine on the device. The interface uses Atkinson Hyperlegible Next, sized per device, with one consistent e-ink design across Home, Library, Reader, Settings and apps.
 
 **Documentation:** [user guide](USERGUIDE.md) · [development and flashing](docs/DEVELOPMENT.md) · [UI design system](docs/UI_DESIGN.md) · [quality gates](docs/QUALITY_GATES.md) · [architecture](ARCHITECTURE.md) · [scope](SCOPE.md) · [roadmap](ROADMAP.md) · [screenshots](SCREENSHOTS.md) · [security](SECURITY.md) · [contributing](CONTRIBUTING.md)
 
@@ -22,7 +22,7 @@ Vaachak includes a reader, Wi-Fi transfer, first-boot SD provisioning, custom fo
 - ESP32-C3 Rust firmware target for Xteink X4.
 - SSD1677 display path for the 800 × 480 e-paper panel.
 - X4/CrossPoint-compatible partition table.
-- Reader with recent books, bookmarks, TXT/EPUB support, cache progress, reader settings, and host-prepared Devanagari/Gujarati EPUB caches.
+- Reader with recent books, bookmarks, TXT/EPUB support, cache progress, reader settings, and host-prepared EPUB caches for English and eleven Indian scripts.
 - Wi-Fi Transfer for SD-card access without removing the card.
 - Get books: browse, search and download from Project Gutenberg, Standard Ebooks' new releases, or any OPDS catalog you list on the card.
 - First-boot SD setup under `/VAACHAK`.
@@ -59,14 +59,33 @@ Vaachak creates and uses this SD-card root:
 /FCACHE/<BOOKID>/P00000.VRN
 /FCACHE/<BOOKID>/L00000.VFN
 /FCACHE/<BOOKID>/D00000.VFN
-/FCACHE/<BOOKID>/G00000.VFN   # optional, for Gujarati pages
+/FCACHE/<BOOKID>/G00000.VFN   # optional, one per script on the page: G B U O T E K M S N (see below)
 ```
 
 First boot seeds missing default files only. User files are preserved.
 
-## Hindi and Gujarati EPUB support
+## Indian-language EPUB support
 
-Vaachak supports host-prepared EPUB caches for Devanagari and Gujarati text. This covers Hindi, Sanskrit, Devanagari extensions, Vedic marks, Gujarati, and mixed-script pages. Complex shaping is performed on a computer with Rustybuzz; the X4 loads compact page-local assets from the SD card.
+Vaachak supports host-prepared EPUB and TXT caches for English and eleven Indian scripts, including mixed-script pages:
+
+| Script | Languages | Noto font file | Cache prefix | Command-line option |
+| --- | --- | --- | --- | --- |
+| Latin | English | `NotoSans-Regular.ttf` | `L` | `--latin-font` (always needed) |
+| Devanagari | Hindi, Marathi, Sanskrit, Nepali, Konkani, Maithili, Bodo, Dogri, Vedic marks | `NotoSansDevanagari-Regular.ttf` | `D` | `--devanagari-font` |
+| Gujarati | Gujarati | `NotoSansGujarati-Regular.ttf` | `G` | `--gujarati-font` |
+| Bengali | Bengali, Assamese, Manipuri (Bengali script) | `NotoSansBengali-Regular.ttf` | `B` | `--bengali-font` |
+| Gurmukhi | Punjabi | `NotoSansGurmukhi-Regular.ttf` | `U` | `--gurmukhi-font` |
+| Odia | Odia | `NotoSansOriya-Regular.ttf` | `O` | `--odia-font` |
+| Tamil | Tamil | `NotoSansTamil-Regular.ttf` | `T` | `--tamil-font` |
+| Telugu | Telugu | `NotoSansTelugu-Regular.ttf` | `E` | `--telugu-font` |
+| Kannada | Kannada | `NotoSansKannada-Regular.ttf` | `K` | `--kannada-font` |
+| Malayalam | Malayalam | `NotoSansMalayalam-Regular.ttf` | `M` | `--malayalam-font` |
+| Ol Chiki | Santali | `NotoSansOlChiki-Regular.ttf` | `S` | `--olchiki-font` |
+| Meetei Mayek | Manipuri (Meitei) | `NotoSansMeeteiMayek-Regular.ttf` | `N` | `--meeteimayek-font` |
+
+Complex shaping is performed on a computer with Rustybuzz; the X4 loads compact page-local assets from the SD card. A page can use up to three scripts (for example English, Hindi and Sanskrit); the generator starts a new page before a fourth would be needed, so the reader's memory use does not grow with the number of languages.
+
+The easiest way to prepare a book is the converter at [vaachak.org/convert](https://vaachak.org/convert/), which runs in the browser and includes all the fonts. The command line below writes the same files.
 
 Use static Noto TTF files and the exact FAT 8.3 filename shown by the X4 file browser as `--device-path`. Generate caches directly into the top-level `/FCACHE` directory on the mounted SD card:
 
@@ -80,13 +99,16 @@ python3 tools/font_prepare/prepare_book.py epub \
   --clean
 ```
 
-For a Gujarati EPUB, add:
+For other scripts, add the matching option from the table, for example:
 
 ```bash
-  --gujarati-font "/path/to/NotoSansGujarati-Regular.ttf"
+  --gujarati-font "/path/to/NotoSansGujarati-Regular.ttf" \
+  --tamil-font "/path/to/NotoSansTamil-Regular.ttf"
 ```
 
-Keep the renamed `.EPU` source book on the SD card and preserve the generated `/FCACHE/<BOOKID>` directory. The cache generator emits FAT 8.3-safe page-local files and cleans macOS AppleDouble sidecars before validation. Full preparation instructions are in [`USERGUIDE.md`](USERGUIDE.md#read-devanagari-and-gujarati-epub-books).
+Or pass `--fonts-dir` with a folder that holds the Noto files, and the tool picks the ones the book needs.
+
+Keep the renamed `.EPU` source book on the SD card and preserve the generated `/FCACHE/<BOOKID>` directory. The cache generator emits FAT 8.3-safe page-local files and cleans macOS AppleDouble sidecars before validation. Full preparation instructions are in [`USERGUIDE.md`](USERGUIDE.md#read-books-in-indian-languages).
 
 Validated device screenshots:
 

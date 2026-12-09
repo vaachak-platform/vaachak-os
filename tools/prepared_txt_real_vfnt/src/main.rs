@@ -1,4 +1,4 @@
-use prepared_txt_real_vfnt::{prepare_cache, FontData, Options};
+use prepared_txt_real_vfnt::{prepare_cache, FontData, Options, Script, SCRIPTS, SCRIPT_COUNT};
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
@@ -6,9 +6,8 @@ use std::path::{Path, PathBuf};
 
 struct Args {
     book: PathBuf,
-    latin_font: PathBuf,
-    devanagari_font: PathBuf,
-    gujarati_font: Option<PathBuf>,
+    /// Font file per script, indexed by `Script::index()`; Latin is required.
+    font_paths: [Option<PathBuf>; SCRIPT_COUNT],
     out: PathBuf,
     options: Options,
 }
@@ -24,23 +23,23 @@ fn run() -> Result<(), String> {
     let args = parse_args()?;
     let text =
         fs::read_to_string(&args.book).map_err(|err| format!("read book as UTF-8: {err}"))?;
-    let latin_data = read_required_file(&args.latin_font, "Latin font")?;
-    let devanagari_data = read_required_file(&args.devanagari_font, "Devanagari font")?;
-    let gujarati_data = args
-        .gujarati_font
-        .as_ref()
-        .map(|path| read_required_file(path, "Gujarati font"))
-        .transpose()?;
+    let mut font_bytes: Vec<Option<Vec<u8>>> = Vec::with_capacity(SCRIPT_COUNT);
+    for script in SCRIPTS {
+        font_bytes.push(
+            args.font_paths[script.index()]
+                .as_ref()
+                .map(|path| read_required_file(path, &format!("{} font", script.name())))
+                .transpose()?,
+        );
+    }
+    let mut fonts = FontData::default();
+    for script in SCRIPTS {
+        if let Some(data) = font_bytes[script.index()].as_deref() {
+            fonts.set(script, data);
+        }
+    }
 
-    let prepared = prepare_cache(
-        &text,
-        &FontData {
-            latin: &latin_data,
-            devanagari: &devanagari_data,
-            gujarati: gujarati_data.as_deref(),
-        },
-        &args.options,
-    )?;
+    let prepared = prepare_cache(&text, &fonts, &args.options)?;
 
     let book_id = &prepared.book_id;
     let final_cache_dir = args.out.join(book_id);
@@ -113,29 +112,60 @@ fn parse_args() -> Result<Args, String> {
         .get("--title")
         .cloned()
         .unwrap_or_else(|| "Prepared TXT Smoke".to_string());
+    let mut options = Options::new(required_string(&values, "--device-path")?);
+    options.title = title;
+    for script in SCRIPTS {
+        let key = format!("--{}-size", script.key());
+        options.sizes[script.index()] = optional_f32(&values, &key, script.default_size())?;
+    }
+    options.line_height = optional_i16(&values, "--line-height")?;
+    options.page_width = optional_i16(&values, "--page-width")?.unwrap_or(464);
+    options.page_height = optional_i16(&values, "--page-height")?.unwrap_or(730);
+    options.margin_x = optional_i16(&values, "--margin-x")?.unwrap_or(0);
+    options.margin_y = optional_i16(&values, "--margin-y")?.unwrap_or(4);
+
+    let mut font_paths: [Option<PathBuf>; SCRIPT_COUNT] = Default::default();
+    font_paths[Script::Latin.index()] = Some(required_path(&values, "--latin-font")?);
+    for script in SCRIPTS.into_iter().skip(1) {
+        font_paths[script.index()] = optional_path(&values, &format!("--{}-font", script.key()));
+    }
+    for key in values.keys() {
+        let known = matches!(
+            key.as_str(),
+            "--book"
+                | "--device-path"
+                | "--out"
+                | "--title"
+                | "--line-height"
+                | "--page-width"
+                | "--page-height"
+                | "--margin-x"
+                | "--margin-y"
+        ) || SCRIPTS.iter().any(|s| {
+            *key == format!("--{}-font", s.key()) || *key == format!("--{}-size", s.key())
+        });
+        if !known {
+            return Err(format!("unknown option {key}\n{}", usage()));
+        }
+    }
     Ok(Args {
         book,
-        latin_font: required_path(&values, "--latin-font")?,
-        devanagari_font: required_path(&values, "--devanagari-font")?,
-        gujarati_font: optional_path(&values, "--gujarati-font"),
+        font_paths,
         out: required_path(&values, "--out")?,
-        options: Options {
-            device_path: required_string(&values, "--device-path")?,
-            title,
-            latin_size: optional_f32(&values, "--latin-size", 18.0)?,
-            devanagari_size: optional_f32(&values, "--devanagari-size", 22.0)?,
-            gujarati_size: optional_f32(&values, "--gujarati-size", 22.0)?,
-            line_height: optional_i16(&values, "--line-height")?,
-            page_width: optional_i16(&values, "--page-width")?.unwrap_or(464),
-            page_height: optional_i16(&values, "--page-height")?.unwrap_or(730),
-            margin_x: optional_i16(&values, "--margin-x")?.unwrap_or(0),
-            margin_y: optional_i16(&values, "--margin-y")?.unwrap_or(4),
-        },
+        options,
     })
 }
 
 fn usage() -> String {
-    "usage: prepared-txt-real-vfnt --book <TXT> --device-path <PATH> --latin-font <TTF> --devanagari-font <TTF> [--gujarati-font <TTF>] --out <FCACHE>".to_string()
+    let scripts: Vec<String> = SCRIPTS
+        .iter()
+        .skip(1)
+        .map(|s| format!("--{}-font", s.key()))
+        .collect();
+    format!(
+        "usage: prepared-txt-real-vfnt --book <TXT> --device-path <PATH> --latin-font <TTF> --out <FCACHE>\n  plus a font for each script the book uses: {}\n  optional sizes: --<script>-size <PX>",
+        scripts.join(", ")
+    )
 }
 
 fn required_path(values: &BTreeMap<String, String>, key: &str) -> Result<PathBuf, String> {

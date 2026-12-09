@@ -2,14 +2,10 @@
 import { extractEpubText, auditText } from "./extract.js";
 import { validateCache, isFat83, base36 } from "./validate.js";
 import { makeZip, download } from "../assets/zip.js";
+import { SCRIPTS, FONT_BASE, byKey } from "../assets/scripts.js";
 
 const $ = (id) => document.getElementById(id);
-const FONT_BASE = "../fonts/noto/";
-const DEFAULT_FONTS = {
-  latin: "NotoSans-Regular.ttf",
-  devanagari: "NotoSansDevanagari-Regular.ttf",
-  gujarati: "NotoSansGujarati-Regular.ttf",
-};
+const customFonts = new Map(); // script key -> File
 const VARIABLE_MARKERS = ["variablefont", "[wght]", "[wdth]", "-vf.", "-vf_"];
 
 let book = null;   // { file, bytes, text, title, audit, kind }
@@ -77,20 +73,20 @@ async function loadBook(file) {
     book = { file, bytes, text, title, audit, kind };
     $("book").hidden = false;
     $("book-name").textContent = `${file.name} · ${(file.size / 1024).toFixed(0)} KB`;
-    const chips = $("audit");
-    chips.replaceChildren(
-      chip("Devanagari", audit.devanagari, audit.devanagari > 0),
-      chip("Gujarati", audit.gujarati, audit.gujarati > 0),
+    const used = usedScripts(audit);
+    $("audit").replaceChildren(
+      ...used.map((s) => chip(`${s.languages.join(", ")} (${s.name})`, audit.scripts[s.key], true)),
       chip("Latin", audit.latin_ascii, false),
       chip("Other", audit.other, false),
       chip("Lines", audit.lines, false),
     );
     $("device-path").value = suggestDeviceName(file.name, kind);
     $("title").value = title;
-    const scripts = [audit.devanagari && "Devanagari", audit.gujarati && "Gujarati"].filter(Boolean);
-    setStatus($("load-status"), scripts.length
-      ? `Found ${scripts.join(" and ")} text. Ready to prepare.`
-      : "No Devanagari or Gujarati text found. The X4 can open this book without preparing it, but preparing still works.", scripts.length ? "ok" : "");
+    const names = used.map((s) => s.name);
+    const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
+    setStatus($("load-status"), used.length
+      ? `Found ${list} text. Ready to prepare.`
+      : "No Indian-script text found. The X4 can open this book without preparing it, but preparing still works.", used.length ? "ok" : "");
   } catch (err) {
     book = null;
     $("book").hidden = true;
@@ -99,19 +95,23 @@ async function loadBook(file) {
   checkDeviceName();
 }
 
-async function fontBytes(slot) {
-  const input = $("font-" + slot);
-  const custom = input.files && input.files[0];
+/** Non-Latin scripts found in the book, in table order. */
+function usedScripts(audit) {
+  return SCRIPTS.filter((s) => s.id !== 1 && audit.scripts[s.key] > 0);
+}
+
+async function fontBytes(script) {
+  const custom = customFonts.get(script.key);
   if (custom) {
     const lowered = custom.name.toLowerCase();
     if (VARIABLE_MARKERS.some((m) => lowered.includes(m))) {
-      throw new Error(`${custom.name} looks like a variable font. Choose a static face such as ${DEFAULT_FONTS[slot]}.`);
+      throw new Error(`${custom.name} looks like a variable font. Choose a static face such as ${script.file}.`);
     }
-    return { name: custom.name, bytes: await custom.arrayBuffer() };
+    return { script, name: custom.name, bytes: await custom.arrayBuffer() };
   }
-  const res = await fetch(FONT_BASE + DEFAULT_FONTS[slot]);
-  if (!res.ok) throw new Error(`Could not load ${DEFAULT_FONTS[slot]} (${res.status}).`);
-  return { name: DEFAULT_FONTS[slot], bytes: await res.arrayBuffer() };
+  const res = await fetch(FONT_BASE + script.file);
+  if (!res.ok) throw new Error(`Could not load ${script.file} (${res.status}).`);
+  return { script, name: script.file, bytes: await res.arrayBuffer() };
 }
 
 function numberOption(id) {
@@ -139,17 +139,15 @@ async function prepare() {
   $("result").hidden = true;
   const started = performance.now();
   try {
-    const needsGujarati = book.audit.gujarati > 0;
+    const scripts = [byKey.get("latin"), ...usedScripts(book.audit)];
     setStatus($("prep-status"), "Loading fonts…");
-    const [latin, devanagari, gujarati] = await Promise.all([
-      fontBytes("latin"), fontBytes("devanagari"), needsGujarati ? fontBytes("gujarati") : null,
-    ]);
+    const fonts = await Promise.all(scripts.map(fontBytes));
+    const indicSize = numberOption("indic-size") ?? 22;
     const options = {
       "device-path": devicePath,
       title: $("title").value.trim() || book.title,
       "latin-size": numberOption("latin-size") ?? 18,
-      "devanagari-size": numberOption("devanagari-size") ?? 22,
-      "gujarati-size": numberOption("gujarati-size") ?? 22,
+      ...Object.fromEntries(SCRIPTS.filter((s) => s.id !== 1).map((s) => [`${s.key}-size`, indicSize])),
       "page-width": numberOption("page-width") ?? 464,
       "page-height": numberOption("page-height") ?? 730,
       "margin-x": numberOption("margin-x") ?? 0,
@@ -159,10 +157,7 @@ async function prepare() {
     if (lh !== null) options["line-height"] = lh;
 
     setStatus($("prep-status"), "Shaping and laying out pages. Large books can take a minute…");
-    const res = await runWorker({
-      text: book.text, latin: latin.bytes, devanagari: devanagari.bytes,
-      gujarati: gujarati ? gujarati.bytes : null, options,
-    });
+    const res = await runWorker({ text: book.text, fonts: fonts.map((f) => [f.script.id, f.bytes]), options });
     if (!res.ok) throw new Error(res.error);
 
     const files = new Map(res.files);
@@ -172,7 +167,8 @@ async function prepare() {
     const log = [
       `script_audit=${book.kind === "txt" ? book.file.name : "BOOK.TXT"}`,
       ...["characters", "utf8_bytes", "lines", "devanagari", "gujarati", "latin_ascii", "whitespace", "other"].map((k) => `  ${k}=${a[k]}`),
-      `latin_font=${latin.name}`, `devanagari_font=${devanagari.name}`, `gujarati_font=${gujarati ? gujarati.name : "not-required"}`,
+      ...usedScripts(a).filter((s) => s.id > 3).map((s) => `  ${s.key}=${a.scripts[s.key]}`),
+      ...fonts.map((f) => `${f.script.key}_font=${f.name}`),
       res.summary.trim(),
       ...okLines,
       `elapsed_ms=${Math.round(performance.now() - started)}`,
@@ -200,8 +196,7 @@ function showResult() {
   for (const d of result.files.values()) bytes += d.length;
   $("stats").replaceChildren(
     stat("Pages", Number(s.pages).toLocaleString()),
-    stat("Hindi pages", Number(s.devanagari_pages).toLocaleString()),
-    stat("Gujarati pages", Number(s.gujarati_pages).toLocaleString()),
+    ...SCRIPTS.filter((x) => x.id !== 1 && Number(s[`${x.key}_pages`]) > 0).map((x) => stat(`${x.name} pages`, Number(s[`${x.key}_pages`]).toLocaleString())),
     stat("Cache size", (bytes / 1024 / 1024).toFixed(1) + " MB"),
     stat("Book ID", result.bookId),
   );
@@ -249,9 +244,9 @@ function drawPreview() {
   const img = ctx.createImageData(width, height);
   img.data.fill(255);
   const fonts = {};
-  for (const [slot, prefix] of [[1, "L"], [2, "D"], [3, "G"]]) {
-    const f = result.files.get(`${prefix}${base36(previewPage)}.VFN`);
-    if (f) fonts[slot] = { data: f, glyphs: parseVfnt(f) };
+  for (const sc of SCRIPTS) {
+    const f = result.files.get(`${sc.prefix}${base36(previewPage)}.VFN`);
+    if (f) fonts[sc.id] = { data: f, glyphs: parseVfnt(f) };
   }
   const count = v.getUint32(8, true);
   for (let i = 0; i < count; i++) {
@@ -285,6 +280,31 @@ $("prepare").addEventListener("click", prepare);
 $("download").addEventListener("click", downloadZip);
 $("include-book").addEventListener("change", () => { $("out-book-line").hidden = !$("include-book").checked; });
 $("prev-page").addEventListener("click", () => { previewPage--; drawPreview(); });
+
+// Custom fonts: pick a script, then a static TTF/OTF for it.
+const fontScript = $("font-script");
+for (const sc of SCRIPTS) {
+  const o = document.createElement("option");
+  o.value = sc.key;
+  o.textContent = `${sc.name} (${sc.languages.join(", ")})`;
+  fontScript.append(o);
+}
+function renderCustomFonts() {
+  $("custom-fonts").replaceChildren(...[...customFonts].map(([key, file]) => {
+    const li = document.createElement("li");
+    li.textContent = `${byKey.get(key).name}: ${file.name} `;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn small"; b.textContent = "Use the included font";
+    b.addEventListener("click", () => { customFonts.delete(key); renderCustomFonts(); });
+    li.append(b);
+    return li;
+  }));
+}
+$("font-file").addEventListener("change", (e) => {
+  const f = e.target.files[0];
+  if (f) { customFonts.set(fontScript.value, f); renderCustomFonts(); }
+  e.target.value = "";
+});
 $("next-page").addEventListener("click", () => { previewPage++; drawPreview(); });
 
 // Test hook: lets an automated check compare output with the command-line tool.

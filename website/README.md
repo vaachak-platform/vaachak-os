@@ -5,7 +5,7 @@ Static site served by Cloudflare Workers static assets (`wrangler.jsonc`, `publi
 | Path | What it is |
 |------|------------|
 | `public/index.html` | Project home page |
-| `public/convert/` | Hindi and Gujarati EPUB/TXT converter for the X4 (in-browser replacement for `tools/font_prepare/prepare_book.py`) |
+| `public/convert/` | EPUB/TXT converter for the X4 in English and eleven Indian scripts (Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali, Manipuri) (in-browser replacement for `tools/font_prepare/prepare_book.py`) |
 | `public/flashcards/` | Flashcard maker and study page that exports topics for the X4 Flashcards app |
 | `public/assets/` | Shared ZIP reader/writer, theme toggle and tool-page styles |
 
@@ -16,7 +16,7 @@ Everything runs in the visitor's browser. Nothing is uploaded and there is no se
 Two kinds of files are generated and not committed:
 
 - `public/convert/prepared_txt_wasm.wasm`: `tools/prepared_txt_real_vfnt` compiled to WebAssembly through `tools/prepared_txt_wasm`. The converter page produces the same bytes as the command line generator.
-- `public/fonts/noto/`: static Noto Sans, Noto Sans Devanagari and Noto Sans Gujarati Regular faces with their SIL Open Font License, downloaded from the upstream Noto repository and checked against pinned SHA-256 sums.
+- `public/fonts/noto/`: static Noto Sans Regular faces for Latin, Devanagari, Gujarati, Bengali, Gurmukhi, Odia, Tamil, Telugu, Kannada, Malayalam, Ol Chiki and Meetei Mayek, with their SIL Open Font License and a `FONTS.txt` notice, downloaded from the upstream Noto repository and checked against pinned SHA-256 sums.
 
 ```bash
 scripts/build_website.sh
@@ -37,4 +37,4 @@ cd website && npx wrangler deploy                          # publish to vaachak.
 
 ## Flashcards details
 
-`flashcards/x4.js` writes `VAACHAK/APPS/FLASHCRD/TOPICS/INDEX.TXT` and one folder per topic, within the limits the firmware reads (2 KB index, 8 KB per `CARDS.TXT`, larger decks split into numbered topics). Decks whose text the X4 UI font cannot draw, such as Hindi or Gujarati, are drawn as 480 × 800 one-bit `X4B1` image cards. `flashcards/anki.js` reads Anki `.apkg`/`.colpkg` files with a small built-in SQLite reader; the newest Anki format (`collection.anki21b`) needs a browser with zstd decompression, otherwise export from Anki with "Support older Anki versions".
+`flashcards/x4.js` writes `VAACHAK/APPS/FLASHCRD/TOPICS/INDEX.TXT` and one folder per topic, within the limits the firmware reads (2 KB index, 8 KB per `CARDS.TXT`, larger decks split into numbered topics). Decks whose text the X4 UI font cannot draw, such as any Indian script, are drawn as 480 × 800 one-bit `X4B1` image cards. `flashcards/anki.js` reads Anki `.apkg`/`.colpkg` files with a small built-in SQLite reader; the newest Anki format (`collection.anki21b`) needs a browser with zstd decompression, otherwise export from Anki with "Support older Anki versions".

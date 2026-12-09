@@ -45,7 +45,7 @@
   body>*:not(.print-sheet){display:none!important}
   .print-sheet{display:block}
   .print-row{display:grid;grid-template-columns:1fr 1fr;border:1px dashed #888;break-inside:avoid;min-height:2.2in}
-  .print-row div{padding:.25in;font:14pt/1.4 "Noto Sans","Noto Sans Devanagari","Noto Sans Gujarati",sans-serif;white-space:pre-wrap}
+  .print-row div{padding:.25in;font:14pt/1.4 "X4 Card Latin","X4 Card Devanagari","X4 Card Gujarati","X4 Card Bengali","X4 Card Gurmukhi","X4 Card Odia","X4 Card Tamil","X4 Card Telugu","X4 Card Kannada","X4 Card Malayalam","X4 Card Ol Chiki","X4 Card Meetei Mayek","Noto Sans",sans-serif;white-space:pre-wrap}
   .print-row div+div{border-left:1px dashed #888}
   .print-row small{display:block;color:#555;font-size:9pt;margin-bottom:.1in;text-transform:uppercase;letter-spacing:.08em}
 }
