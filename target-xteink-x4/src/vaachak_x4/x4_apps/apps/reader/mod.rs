@@ -1964,6 +1964,79 @@ impl ReaderApp {
         }
     }
 
+    /// True while a page is on screen; the global button labels then make
+    /// way for the progress footer.
+    pub fn shows_progress_footer(&self) -> bool {
+        self.state == State::Ready && self.error.is_none()
+    }
+
+    // Footer from the design: a thin progress bar, "Ch 6 of 20 · page 3 of
+    // 14" on the left and the whole-book percentage on the right.
+    fn draw_progress_footer(&self, strip: &mut StripBuffer, font: Option<&'static BitmapFont>) {
+        let w = self.reader_logical_width();
+        let h = self.reader_logical_height();
+        let top = h.saturating_sub(BUTTON_BAR_H);
+        let area = Region::new(0, top, w, BUTTON_BAR_H);
+        if !area.intersects(strip.logical_window()) {
+            return;
+        }
+        area.to_rect()
+            .into_styled(PrimitiveStyle::with_fill(BinaryColor::Off))
+            .draw(strip)
+            .unwrap();
+
+        let pct = self.progress_pct();
+        let bar_x = MARGIN + 8;
+        let bar_w = w.saturating_sub(bar_x * 2);
+        let bar = Region::new(bar_x, top + 6, bar_w, 6);
+        bar.to_rect()
+            .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1))
+            .draw(strip)
+            .unwrap();
+        let fill_w = (u32::from(bar_w) * u32::from(pct) / 100) as u16;
+        if fill_w > 0 {
+            Region::new(bar_x, top + 6, fill_w, 6)
+                .to_rect()
+                .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+                .draw(strip)
+                .unwrap();
+        }
+
+        let mut left = StackFmt::<64>::new();
+        if self.is_epub && self.epub.spine.len() > 1 && !self.prepared_txt.is_active() {
+            let _ = write!(
+                left,
+                "Ch {} of {} \u{00B7} ",
+                self.epub.chapter + 1,
+                self.epub.spine.len()
+            );
+        }
+        if self.pg.fully_indexed && self.pg.total_pages > 0 {
+            let _ = write!(left, "page {} of {}", self.pg.page + 1, self.pg.total_pages);
+        } else {
+            let _ = write!(left, "page {}", self.pg.page + 1);
+        }
+        let text_y = top + 16;
+        let text_h = BUTTON_BAR_H.saturating_sub(18);
+        draw_chrome_text(
+            strip,
+            Region::new(bar_x, text_y, bar_w.saturating_sub(64), text_h),
+            left.as_str(),
+            Alignment::CenterLeft,
+            font,
+        );
+        let mut right = StackFmt::<8>::new();
+        let _ = write!(right, "{}%", pct);
+        draw_chrome_text(
+            strip,
+            Region::new(bar_x + bar_w.saturating_sub(64), text_y, 64, text_h),
+            right.as_str(),
+            Alignment::CenterRight,
+            font,
+        );
+    }
+
+    #[allow(dead_code)]
     fn write_reader_status_label<const N: usize>(&self, out: &mut StackFmt<N>) {
         if self.prepared_txt.is_active() {
             let _ = write!(out, "Prep ");
@@ -3595,13 +3668,34 @@ impl App<AppId> for ReaderApp {
 
         let header_title =
             crate::vaachak_x4::x4_apps::apps::reader_state::friendly_title(self.display_name());
+        let mut header_region = self.reader_header_region();
+        if self.state != State::ShowToc && self.state != State::ShowBookmarks {
+            // Reading: the title gets the whole header; position and
+            // progress live in the footer (design).
+            header_region.w = self
+                .reader_logical_width()
+                .saturating_sub(MARGIN.saturating_mul(2));
+        }
         draw_chrome_text(
             strip,
-            self.reader_header_region(),
+            header_region,
             header_title.as_str(),
             Alignment::CenterLeft,
             header_font,
         );
+        let rule = Region::new(
+            MARGIN,
+            HEADER_Y + HEADER_H + 1,
+            self.reader_logical_width()
+                .saturating_sub(MARGIN.saturating_mul(2)),
+            1,
+        );
+        if rule.intersects(strip.logical_window()) {
+            rule.to_rect()
+                .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+                .draw(strip)
+                .unwrap();
+        }
 
         if self.state == State::ShowToc {
             draw_chrome_text(
@@ -3626,20 +3720,13 @@ impl App<AppId> for ReaderApp {
                 Alignment::CenterRight,
                 status_font,
             );
-        } else if self.show_progress_chrome
+        } else if self.state == State::Ready
+            && self.show_progress_chrome
             && (self.prepared_txt.is_active()
                 || self.file_size > 0
                 || (self.is_epub && !self.epub.spine.is_empty()))
         {
-            let mut sbuf = StackFmt::<64>::new();
-            self.write_reader_status_label(&mut sbuf);
-            draw_chrome_text(
-                strip,
-                self.reader_status_region(),
-                sbuf.as_str(),
-                Alignment::CenterRight,
-                status_font,
-            );
+            self.draw_progress_footer(strip, status_font);
         }
 
         if let Some(e) = self.error {

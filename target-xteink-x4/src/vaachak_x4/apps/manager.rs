@@ -733,8 +733,16 @@ impl AppManager {
             self.quick_menu.draw(strip);
         }
 
-        self.bumps
-            .draw_with_reader_quick_menu(strip, active == AppId::Reader && self.quick_menu.open);
+        // While a page is on screen the Reader draws its own progress
+        // footer in place of the button labels (design).
+        let reading =
+            active == AppId::Reader && !self.quick_menu.open && self.reader.shows_progress_footer();
+        if !reading {
+            self.bumps.draw_with_reader_quick_menu(
+                strip,
+                active == AppId::Reader && self.quick_menu.open,
+            );
+        }
     }
 
     pub fn propagate_fonts(&mut self) {
