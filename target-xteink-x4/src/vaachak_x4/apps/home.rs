@@ -350,6 +350,7 @@ pub struct HomeApp {
     time_cache: time_status::TimeCache,
     time_status_loaded: bool,
     resume_date_time_after_sync: bool,
+    resume_to_category: bool,
     time_uptime_secs: u32,
     home_battery_mv: u16,
     needs_load_time_status: bool,
@@ -458,6 +459,7 @@ impl HomeApp {
             time_cache: time_status::TimeCache::default(),
             time_status_loaded: false,
             resume_date_time_after_sync: false,
+            resume_to_category: false,
             time_uptime_secs: 0,
             home_battery_mv: 0,
             needs_load_time_status: false,
@@ -2192,10 +2194,16 @@ impl App<AppId> for HomeApp {
             self.resume_date_time_after_sync = false;
             self.state = HomeState::ShowDateTime;
             self.return_target = ReturnTarget::CategoryItems;
+        } else if self.resume_to_category {
+            self.state = HomeState::ShowCategoryItems;
+            self.selected = self
+                .selected
+                .min(Self::category_item_count(self.active_category).saturating_sub(1));
         } else {
             self.state = HomeState::Menu;
             self.selected = 0;
         }
+        self.resume_to_category = false;
         self.needs_load_recent = true;
         self.needs_load_bookmarks = true;
         self.needs_load_time_status = true;
@@ -3463,6 +3471,14 @@ impl HomeApp {
     }
 
     fn open_category_item(&mut self, ctx: &mut AppContext) -> Transition {
+        let transition = self.open_category_item_inner(ctx);
+        // Apps pushed from a list (Preferences, Wi-Fi networks, Library,
+        // Wi-Fi Transfer) come back to that list, not to the dashboard.
+        self.resume_to_category = matches!(transition, Transition::Push(_));
+        transition
+    }
+
+    fn open_category_item_inner(&mut self, ctx: &mut AppContext) -> Transition {
         match (self.active_category, self.selected) {
             // Library
             (0, 0) => self.open_reader_entry(ctx),
@@ -3489,18 +3505,22 @@ impl HomeApp {
                 self.open_calendar(ctx);
                 Transition::None
             }
+            (2, 1) => {
+                self.open_lua_panchang(ctx);
+                Transition::None
+            }
+            (2, 2) => {
+                self.open_lua_daily_mantra(ctx);
+                Transition::None
+            }
             (2, _) => {
                 self.open_lua_flashcards(ctx);
                 Transition::None
             }
 
             // Tools
-            (3, 0) => {
-                self.open_lua_tool_stub(0, ctx);
-                Transition::None
-            }
-            (3, _) => {
-                self.open_lua_tool_stub(1, ctx);
+            (3, idx) => {
+                self.open_lua_tool_stub(idx.min(2), ctx);
                 Transition::None
             }
 
@@ -4553,8 +4573,8 @@ impl HomeApp {
         match idx {
             0 => "Books, files, bookmarks",
             1 => "Catalogs and transfer",
-            2 => "Calendar, Flashcards",
-            3 => "Dictionary, converter",
+            2 => "Calendar, Panchang, Mantra",
+            3 => "Dictionary, converter, Gita",
             4 => "Puzzles and board games",
             5 => "Wi-Fi, time, device",
             _ => "",
@@ -4565,8 +4585,8 @@ impl HomeApp {
         match category {
             0 => 3,
             1 => 5,
-            2 => 2,
-            3 => 2,
+            2 => 4,
+            3 => 3,
             4 => 7,
             5 => 6,
             _ => 0,
@@ -4584,9 +4604,12 @@ impl HomeApp {
             (1, 3) => "ManyBooks",
             (1, 4) => "Wi-Fi Transfer",
             (2, 0) => "Calendar",
-            (2, 1) => "Flashcards",
+            (2, 1) => "Panchang",
+            (2, 2) => "Daily Mantra",
+            (2, 3) => "Flashcards",
             (3, 0) => "Dictionary",
             (3, 1) => "Unit Converter",
+            (3, 2) => "Daily Gita Quote",
             (4, 0) => "Sudoku",
             (4, 1) => "Minesweeper",
             (4, 2) => "FreeCell",
@@ -4615,7 +4638,9 @@ impl HomeApp {
             (1, 3) => "Free classics and indie titles",
             (1, 4) => "Send files from a browser on your computer",
             (2, 0) => "Month view and SD events",
-            (2, 1) => "Study cards from the SD card",
+            (2, 1) => "Tithi, paksha and the day's mantra",
+            (2, 2) => "A mantra for each weekday",
+            (2, 3) => "Study cards from the SD card",
             (3, 0) => "Look up words offline",
             (3, 1) => "Convert units offline",
             (4, 0) => "Number grid puzzle",
