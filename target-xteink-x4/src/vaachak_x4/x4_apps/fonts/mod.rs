@@ -26,7 +26,11 @@ pub const READER_FONT_SOURCE_COUNT: u8 = 4;
 pub const READER_FONT_SOURCE_NAMES: &[&str] = &["Bookerly", "Charis", "Bitter", "Lexend"];
 
 pub const UI_FONT_SOURCE_COUNT: u8 = 3;
-pub const UI_FONT_SOURCE_NAMES: &[&str] = &["Inter", "Inter", "Inter"];
+pub const UI_FONT_SOURCE_NAMES: &[&str] = &[
+    UI_FONT_FAMILY_NAME,
+    UI_FONT_FAMILY_NAME,
+    UI_FONT_FAMILY_NAME,
+];
 
 #[inline]
 pub fn reader_font_source_name(idx: u8) -> &'static str {
@@ -41,7 +45,7 @@ pub fn ui_font_source_name(idx: u8) -> &'static str {
     UI_FONT_SOURCE_NAMES
         .get(idx as usize)
         .copied()
-        .unwrap_or("Inter")
+        .unwrap_or(UI_FONT_FAMILY_NAME)
 }
 
 #[derive(Clone, Copy)]
@@ -203,60 +207,75 @@ fn inter_bold_body_font(idx: u8) -> &'static BitmapFont {
     )
 }
 
-// OS chrome sizes, one tier larger than the original CrossInk set so the
-// UI reads comfortably at arm's length on both the X4 and the Sticky:
-//   body 23 px, heading 27 px, chrome/footer 19 px, lists 28 px.
-// Row strides in ui::crossink_internal and ui::page_shell are sized for
-// these tiers.
+// OS chrome uses Atkinson Hyperlegible Next, rasterised by build.rs at one
+// pixel size per role and board:
+//   X4      chrome 19, body 23, heading 27, list 28 px
+//   Sticky  chrome 22, body 26, heading 31, list 32 px
+// The Sticky packs the same pixels into a smaller panel, so its chrome is
+// a step larger. If the family is missing, every role falls back to the
+// Inter tier with the X4 size. Row strides in ui::ui_metrics follow these
+// sizes.
 pub const UI_BODY_SIZE_IDX: u8 = 2;
 pub const UI_HEADING_SIZE_IDX: u8 = 1;
 pub const UI_CHROME_SIZE_IDX: u8 = 1;
-
-// CrossInk internal list pages use a larger Inter tier than compact
-// chrome. Settings, Tools, Games, general internal lists and the reader
-// tab lists use LARGE; their row strides keep the text footer-safe.
 pub const UI_LIST_SIZE_IDX: u8 = 3;
 pub const UI_READER_LIST_SIZE_IDX: u8 = 3;
+
+pub const UI_FONT_FAMILY_NAME: &str = "Atkinson Hyperlegible Next";
+
+#[inline]
+fn inter_or_body(idx: u8) -> &'static BitmapFont {
+    usable_or_fallback(inter_body_font(idx), body_font(idx))
+}
 
 #[inline]
 pub fn ui_body_font_fixed() -> &'static BitmapFont {
     usable_or_fallback(
-        inter_body_font(UI_BODY_SIZE_IDX),
-        body_font(UI_BODY_SIZE_IDX),
+        &font_data::ATKUI_REGULAR_BODY,
+        inter_or_body(UI_BODY_SIZE_IDX),
     )
 }
 
 #[inline]
 pub fn ui_heading_font_fixed() -> &'static BitmapFont {
     usable_or_fallback(
-        inter_heading_font(UI_HEADING_SIZE_IDX),
-        heading_font(UI_HEADING_SIZE_IDX),
+        &font_data::ATKUI_REGULAR_HEADING,
+        usable_or_fallback(
+            inter_heading_font(UI_HEADING_SIZE_IDX),
+            heading_font(UI_HEADING_SIZE_IDX),
+        ),
     )
 }
 
 #[inline]
 pub fn ui_section_font_fixed() -> &'static BitmapFont {
-    usable_or_fallback(inter_bold_body_font(UI_BODY_SIZE_IDX), ui_body_font_fixed())
+    usable_or_fallback(
+        &font_data::ATKUI_BOLD_BODY,
+        usable_or_fallback(inter_bold_body_font(UI_BODY_SIZE_IDX), ui_body_font_fixed()),
+    )
 }
 
 #[inline]
 pub fn ui_list_font_fixed() -> &'static BitmapFont {
     usable_or_fallback(
-        inter_body_font(UI_LIST_SIZE_IDX),
-        body_font(UI_LIST_SIZE_IDX),
+        &font_data::ATKUI_REGULAR_LIST,
+        inter_or_body(UI_LIST_SIZE_IDX),
     )
 }
 
 #[inline]
 pub fn ui_list_section_font_fixed() -> &'static BitmapFont {
-    usable_or_fallback(inter_bold_body_font(UI_LIST_SIZE_IDX), ui_list_font_fixed())
+    usable_or_fallback(
+        &font_data::ATKUI_BOLD_LIST,
+        usable_or_fallback(inter_bold_body_font(UI_LIST_SIZE_IDX), ui_list_font_fixed()),
+    )
 }
 
 #[inline]
 pub fn ui_reader_list_font_fixed() -> &'static BitmapFont {
     usable_or_fallback(
-        inter_body_font(UI_READER_LIST_SIZE_IDX),
-        body_font(UI_READER_LIST_SIZE_IDX),
+        &font_data::ATKUI_REGULAR_LIST,
+        inter_or_body(UI_READER_LIST_SIZE_IDX),
     )
 }
 
@@ -308,8 +327,8 @@ pub fn ui_heading_font(_source: u8, _idx: u8) -> &'static BitmapFont {
 
 pub fn chrome_font() -> &'static BitmapFont {
     usable_or_fallback(
-        inter_body_font(UI_CHROME_SIZE_IDX),
-        body_font(UI_CHROME_SIZE_IDX),
+        &font_data::ATKUI_REGULAR_CHROME,
+        inter_or_body(UI_CHROME_SIZE_IDX),
     )
 }
 

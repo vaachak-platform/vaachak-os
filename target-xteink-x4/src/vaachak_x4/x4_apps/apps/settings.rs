@@ -24,10 +24,10 @@ use crate::vaachak_x4::x4_kernel::kernel::config::{
     self, ReaderPreferences, SystemSettings, WifiConfig, parse_settings_txt, write_settings_txt,
 };
 
-const ROW_H: u16 = 48;
+const ROW_H: u16 = crate::vaachak_x4::ui::ui_metrics::by_board(48, 56);
 const ROW_GAP: u16 = 0;
 const ROW_STRIDE: u16 = ROW_H + ROW_GAP;
-const FIXED_INTERFACE_FONT_LABEL: &str = "Inter";
+const FIXED_INTERFACE_FONT_LABEL: &str = "Atkinson";
 pub const SETTINGS_CROSSINK_VISUAL_MARKER: &str = "crossink-visual-parity-vaachak-ok";
 pub const SETTINGS_CROSSINK_RENDERER_MARKER: &str = "crossink-settings-renderer-vaachak-ok";
 pub const SETTINGS_CROSSINK_VISUAL_PARITY_MARKER: &str =

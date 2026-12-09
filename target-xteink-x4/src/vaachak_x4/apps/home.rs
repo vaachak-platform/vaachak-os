@@ -179,7 +179,7 @@ const DAILY_MANTRA_ENGLISH: [&str; 7] = [
 
 // bookmark list layout (matches Files app)
 // Group same-book bookmarks under one title to avoid row clipping.
-const BM_ROW_H: u16 = 60;
+const BM_ROW_H: u16 = crate::vaachak_x4::ui::ui_metrics::by_board(60, 68);
 const BM_ROW_GAP: u16 = 4;
 const BM_ROW_STRIDE: u16 = BM_ROW_H + BM_ROW_GAP;
 const BM_TITLE_Y: u16 = CONTENT_TOP + TITLE_Y_OFFSET;
@@ -6600,7 +6600,7 @@ impl HomeApp {
         y = self.draw_system_info_row(strip, y, "Device", "Xteink X4");
         y = self.draw_system_info_row(strip, y, "MCU", "ESP32-C3");
         y = self.draw_system_info_row(strip, y, "Display", "800x480 SSD1677");
-        y = self.draw_system_info_row(strip, y, "UI Font", "Inter e-ink tuned");
+        y = self.draw_system_info_row(strip, y, "UI Font", "Atkinson Next");
         y = self.draw_system_info_row(strip, y, "Home", "Biscuit launcher");
         y = self.draw_system_info_row(strip, y, "Internal UI", "CrossInk style");
         y = self.draw_system_info_row(strip, y, "Reader", "Footer-safe page");
