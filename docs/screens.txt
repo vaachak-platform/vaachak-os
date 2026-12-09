@@ -1,0 +1,248 @@
+# Release-notes screenshot tour for tools/x4_screenshot.py
+#
+#   tools/x4_screenshot.py run docs/screens.txt --out screenshots/release
+#
+# Before running:
+#   - X4 on the Home dashboard, default (right-handed) button layout
+#   - SD card with at least one book that has been opened (Continue reading),
+#     a bookmark, flashcard topics and the Lua apps installed
+#   - close any serial monitor; only one program can hold the USB port
+#
+# Buttons are the physical ones: up/down are the side buttons, left/right
+# are the two front arrow buttons, ok and back the other two front buttons.
+# On Home, right/left step through the tiles in reading order; in a list,
+# down/up move the row and ok opens it; back returns to the list.
+#
+# Not covered: Wi-Fi Transfer and Wi-Fi networks run in their own screen
+# loop, so USB screenshots can't reach them yet. Capture those with Power + Down
+# on the device, or take the Wi-Fi Transfer web page from the browser.
+
+# ---------------------------------------------------------------- Home
+key left 7                  # select the Continue reading card
+wait 1
+shot 01-home
+
+# ---------------------------------------------------------------- Library
+key right 1                 # Library tile
+key ok
+wait 1.5
+shot 02-library
+
+key ok                      # Continue reading
+wait 4
+shot 03-reader-page
+key power                   # quick menu
+wait 1
+shot 04-reader-quick-menu
+key back                    # close the menu
+wait 1
+key back                    # leave the book, back to the Library list
+wait 2
+
+key down                    # Books and files (opens on the Files tab)
+key ok
+wait 2.5
+shot 05-library-files
+key right                   # Saved
+wait 1.5
+shot 06-library-saved
+key right                   # Recent
+wait 1.5
+shot 07-library-recent
+key right                   # Books
+wait 1.5
+shot 08-library-books
+key right                   # back to Files, so later runs start the same way
+wait 1
+key back
+wait 2
+
+key down                    # Bookmarks
+key ok
+wait 2
+shot 09-bookmarks
+key back
+wait 1.5
+key back                    # Library list -> Home
+wait 1.5
+
+# ---------------------------------------------------------------- Get books
+key right                   # Get books tile
+key ok
+wait 1.5
+shot 10-get-books
+key back
+wait 1.5
+
+# ---------------------------------------------------------------- Productivity
+key right                   # Productivity tile
+key ok
+wait 1.5
+shot 11-productivity
+
+key ok                      # Calendar
+wait 3
+shot 12-calendar
+key back
+wait 1.5
+
+key down                    # Panchang
+key ok
+wait 3
+shot 13-panchang
+key back
+wait 1.5
+
+key down                    # Daily Mantra
+key ok
+wait 3
+shot 14-daily-mantra
+key back
+wait 1.5
+
+key down                    # Flashcards
+key ok
+wait 3
+shot 15-flashcards
+key back
+wait 1.5
+key back                    # Productivity list -> Home
+wait 1.5
+
+# ---------------------------------------------------------------- Tools
+key right                   # Tools tile
+key ok
+wait 1.5
+shot 16-tools
+
+key ok                      # Dictionary
+wait 3
+shot 17-dictionary
+key back
+wait 1.5
+
+key down                    # Unit Converter
+key ok
+wait 3
+shot 18-unit-converter
+key back
+wait 1.5
+
+key down                    # Daily Gita Quote
+key ok
+wait 3
+shot 19-gita-quote
+key back
+wait 1.5
+key back                    # Tools list -> Home
+wait 1.5
+
+# ---------------------------------------------------------------- Games
+key right                   # Games tile
+key ok
+wait 1.5
+shot 20-games
+
+key ok                      # Sudoku
+wait 3
+shot 21-sudoku
+key back
+wait 1.5
+
+key down                    # Minesweeper
+key ok
+wait 3
+shot 22-minesweeper
+key back
+wait 1.5
+
+key down                    # FreeCell
+key ok
+wait 3
+shot 23-freecell
+key back
+wait 1.5
+
+key down                    # Memory Cards
+key ok
+wait 3
+shot 24-memory-cards
+key back
+wait 1.5
+
+key down                    # Solitaire
+key ok
+wait 3
+shot 25-solitaire
+key back
+wait 1.5
+
+key down                    # Ludo
+key ok
+wait 3
+shot 26-ludo
+key back
+wait 1.5
+
+key down                    # Snakes and Ladders
+key ok
+wait 3
+shot 27-snakes-and-ladders
+key back
+wait 1.5
+key back                    # Games list -> Home
+wait 1.5
+
+# ---------------------------------------------------------------- Settings
+key right                   # Settings tile
+key ok
+wait 1.5
+shot 28-settings
+
+key ok                      # Preferences (Display tab)
+wait 2
+shot 29-preferences-display
+key right                   # Reading
+wait 1.5
+shot 30-preferences-reading
+key right                   # Buttons
+wait 1.5
+shot 31-preferences-buttons
+key right                   # Device
+wait 1.5
+shot 32-preferences-device
+key right                   # back to Display for the next run
+wait 1
+key back
+wait 2
+
+key down 2                  # skip Wi-Fi networks; Date and time
+key ok
+wait 3
+shot 33-date-and-time
+key back
+wait 1.5
+
+key down                    # Network status
+key ok
+wait 3
+shot 34-network-status
+key back
+wait 1.5
+
+key down                    # Sleep images
+key ok
+wait 3
+shot 35-sleep-images
+key back
+wait 1.5
+
+key down                    # Device info
+key ok
+wait 3
+shot 36-device-info
+key back
+wait 1.5
+key back                    # Settings list -> Home
+wait 1.5
+key left 7                  # leave Home as we found it

@@ -25,6 +25,7 @@ Examples:
 A script has one command per line; blank lines and # comments are skipped:
 
     key ok
+    key right 3          # press a button several times
     wait 1.5
     shot reader-library
     long back
@@ -160,7 +161,7 @@ def save(bmp, path):
     return path
 
 
-def run_script(ser, script, out_dir, settle):
+def run_script(ser, script, out_dir, settle, gap=0.4):
     with open(script, encoding="utf-8") as f:
         lines = f.readlines()
     for num, raw in enumerate(lines, 1):
@@ -171,7 +172,11 @@ def run_script(ser, script, out_dir, settle):
         verb = parts[0].lower()
         arg = parts[1] if len(parts) > 1 else ""
         if verb in ("key", "long"):
-            press(ser, verb, arg.lower())
+            count = int(parts[2]) if len(parts) > 2 else 1
+            for _ in range(count):
+                press(ser, verb, arg.lower())
+                if count > 1:
+                    time.sleep(gap)
         elif verb == "wait":
             time.sleep(float(arg or "1"))
         elif verb == "shot":

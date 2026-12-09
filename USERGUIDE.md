@@ -100,7 +100,7 @@ tools/x4_screenshot.py long back              # long press
 tools/x4_screenshot.py run screens.txt --out screenshots/raw
 ```
 
-A `run` script has one command per line (`key ok`, `long back`, `wait 1.5`, `shot reader-library`, `shot-sd`), so a whole tour of the screens can be captured again after each UI change. Close any serial monitor first, since only one program can hold the port. Any serial terminal works too: send `key down`, `shot`, `shot usb` or `help` followed by Enter.
+A `run` script has one command per line (`key ok`, `long back`, `wait 1.5`, `shot reader-library`, `shot-sd`), so a whole tour of the screens can be captured again after each UI change. [`docs/screens.txt`](docs/screens.txt) is the tour for release notes (36 screens, about 3 minutes): `tools/x4_screenshot.py run docs/screens.txt --out screenshots/release`. Close any serial monitor first, since only one program can hold the port. Any serial terminal works too: send `key down`, `shot`, `shot usb` or `help` followed by Enter.
 
 ## Add Lua apps
 
