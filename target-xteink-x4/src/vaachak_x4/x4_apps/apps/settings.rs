@@ -1080,50 +1080,47 @@ impl SettingsApp {
     }
 
     fn draw_tab_bar(&self, strip: &mut StripBuffer) {
-        let tab_font = fonts::ui_list_font_fixed();
+        // Boxed tab control from the design: one outlined box split into
+        // equal segments with the current tab filled dark.
+        let tab_font = fonts::ui_body_font_fixed();
         let bar = Region::new(PAGE_X, TAB_Y, PAGE_W, TAB_H);
+        draw_region_fill(strip, bar, BinaryColor::Off);
 
-        draw_region_dither(strip, bar);
-        draw_region_fill(
-            strip,
-            Region::new(PAGE_X, TAB_Y + TAB_H - 1, PAGE_W, 1),
-            BinaryColor::On,
-        );
-
-        let mut x = TAB_TEXT_X;
+        let box_x: u16 = 20;
+        let box_w = SCREEN_W - box_x * 2;
+        let box_y = TAB_Y + 6;
+        let box_h = TAB_H.saturating_sub(12);
+        let count = DEFAULT_SETTINGS_TABS.len() as u16;
+        let seg_w = box_w / count;
         for (idx, label) in DEFAULT_SETTINGS_TABS.iter().enumerate() {
             let selected = idx as u8 == self.selected_tab;
-            let text_w = tab_font.measure_str(label).saturating_add(8);
-            let label_region = Region::new(x, TAB_Y + 6, text_w, TAB_H.saturating_sub(12));
-
+            let x = box_x + idx as u16 * seg_w;
+            let w = if idx as u16 + 1 == count {
+                box_x + box_w - x
+            } else {
+                seg_w
+            };
+            let seg = Region::new(x, box_y, w, box_h);
             if selected {
-                if self.focus_tabs {
-                    draw_region_fill(strip, label_region, BinaryColor::On);
-                } else {
-                    let underline_y = label_region
-                        .y
-                        .saturating_add(label_region.h.saturating_sub(3));
-                    draw_region_fill(
-                        strip,
-                        Region::new(x + 3, underline_y, text_w.saturating_sub(6), 2),
-                        BinaryColor::On,
-                    );
-                }
+                draw_region_fill(strip, seg, BinaryColor::On);
             }
-
-            BitmapLabel::new(label_region, label, tab_font)
+            if idx > 0 {
+                draw_region_fill(strip, Region::new(x, box_y, 2, box_h), BinaryColor::On);
+            }
+            BitmapLabel::new(seg, label, tab_font)
                 .alignment(Alignment::Center)
-                .inverted(selected && self.focus_tabs)
-                .weight(if selected {
-                    crate::vaachak_x4::x4_apps::ui::BitmapTextWeight::SemiBold
-                } else {
-                    crate::vaachak_x4::x4_apps::ui::BitmapTextWeight::Medium
-                })
+                .inverted(selected)
+                .weight(crate::vaachak_x4::x4_apps::ui::BitmapTextWeight::SemiBold)
                 .draw(strip)
                 .unwrap();
-
-            x = x.saturating_add(text_w).saturating_add(TAB_SPACING);
         }
+        let outline = Region::new(box_x, box_y, box_w, box_h);
+        draw_region_stroke(strip, outline, BinaryColor::On);
+        draw_region_stroke(
+            strip,
+            Region::new(box_x + 1, box_y + 1, box_w - 2, box_h - 2),
+            BinaryColor::On,
+        );
     }
 
     fn draw_rows(&self, strip: &mut StripBuffer) {
@@ -1140,11 +1137,22 @@ impl SettingsApp {
             let is_section = matches!(row.kind, SettingsRowKind::Section(_));
             let row_region = self.row_region(vi);
 
+            let inset = Region::new(
+                row_region.x + CONTENT_PAD_X / 2,
+                row_region.y,
+                row_region.w.saturating_sub(CONTENT_PAD_X),
+                row_region.h,
+            );
             draw_region_fill(strip, row_region, BinaryColor::Off);
-
             if selected && !is_section {
-                // CrossInk list focus is row-based. Vaachak keeps the setting value
-                // pill behavior for editable values, but only when the list has focus.
+                // Design: the focused row is filled dark.
+                draw_region_fill(strip, inset, BinaryColor::On);
+            } else if !is_section {
+                draw_region_fill(
+                    strip,
+                    Region::new(inset.x, inset.y + inset.h.saturating_sub(1), inset.w, 1),
+                    BinaryColor::On,
+                );
             }
 
             if is_section {
@@ -1162,16 +1170,28 @@ impl SettingsApp {
                 fonts::ui_list_font_fixed(),
             )
             .alignment(Alignment::CenterLeft)
-            .medium()
+            .inverted(selected)
+            .weight(if selected {
+                crate::vaachak_x4::x4_apps::ui::BitmapTextWeight::SemiBold
+            } else {
+                crate::vaachak_x4::x4_apps::ui::BitmapTextWeight::Medium
+            })
             .draw(strip)
             .unwrap();
 
             self.format_value(row.kind, &mut val_buf);
             let value_region = self.value_region(vi);
             if selected && !val_buf.as_str().is_empty() {
-                draw_region_fill(strip, value_region, BinaryColor::On);
-                BitmapLabel::new(value_region, val_buf.as_str(), fonts::ui_list_font_fixed())
-                    .alignment(Alignment::CenterRight)
+                // Value in an outlined pill on the dark row.
+                let pill = Region::new(
+                    value_region.x,
+                    value_region.y + 4,
+                    value_region.w.saturating_sub(4),
+                    value_region.h.saturating_sub(8),
+                );
+                draw_region_stroke(strip, pill, BinaryColor::Off);
+                BitmapLabel::new(pill, val_buf.as_str(), fonts::ui_list_font_fixed())
+                    .alignment(Alignment::Center)
                     .inverted(true)
                     .semibold()
                     .draw(strip)

@@ -29,7 +29,7 @@ pub const TOUCHES_VENDOR_PULP_OS: bool = false;
 pub const TOUCHES_DISPLAY_REFRESH_SCHEDULER: bool = false;
 pub const TOUCHES_SSD1677_DRIVER: bool = false;
 
-pub const DEFAULT_SETTINGS_TABS: [&str; 4] = ["Display", "Reader", "Controls", "System"];
+pub const DEFAULT_SETTINGS_TABS: [&str; 4] = ["Display", "Reading", "Buttons", "Device"];
 pub const DEFAULT_READER_TABS: [&str; 4] = ["Recent", "Books", "Files", "Bookmarks"];
 pub const DEFAULT_NETWORK_TABS: [&str; 4] = ["Wi-Fi", "Transfer", "Time", "Status"];
 pub const DEFAULT_FOOTER_LABELS: [&str; 4] = ["Back", "Select", "Up", "Down"];
