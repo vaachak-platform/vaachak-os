@@ -99,6 +99,8 @@ const HOME_FOOTER_GAP: u16 = 10;
 const HOME_CARD_TEXT_GAP: u16 = 5;
 const HOME_PROGRESS_H: u16 = 10;
 const HOME_PROGRESS_LABEL_W: u16 = 64;
+const HOME_ALSO_H: u16 = 44;
+const HOME_ICON: u16 = 22;
 
 const TOOLS_CATEGORY_ITEM_COUNT: usize = 3;
 
@@ -207,6 +209,10 @@ fn home_today_y() -> u16 {
     home_rule_y() + 2 + HOME_TODAY_GAP
 }
 
+fn home_also_region_from(card: Region) -> Region {
+    Region::new(card.x, card.y + card.h + HOME_GRID_GAP, card.w, HOME_ALSO_H)
+}
+
 fn compute_item_regions() -> [Region; MAX_ITEMS] {
     let chrome_h = fonts::chrome_font().line_height;
     let title_h = fonts::ui_list_section_font_fixed().line_height;
@@ -217,10 +223,11 @@ fn compute_item_regions() -> [Region; MAX_ITEMS] {
         + title_h
         + chrome_h
         + HOME_PROGRESS_H
-        + HOME_CARD_TEXT_GAP * 3;
+        + HOME_CARD_TEXT_GAP * 3
+        + 6;
     let card = Region::new(LARGE_MARGIN, card_y, FULL_CONTENT_W, card_h);
 
-    let grid_y = card_y + card_h + HOME_GRID_GAP;
+    let grid_y = home_also_region_from(card).y + HOME_ALSO_H + HOME_GRID_GAP;
     let footer_y = SCREEN_H.saturating_sub(HOME_FOOTER_RESERVED_H);
     let grid_h = footer_y.saturating_sub(grid_y + HOME_FOOTER_GAP);
     let tile_w = (FULL_CONTENT_W.saturating_sub(HOME_GRID_GAP)) / HOME_GRID_COLS as u16;
@@ -371,6 +378,8 @@ pub struct HomeApp {
     recent_book: [u8; RECENT_BUF_LEN],
     recent_book_len: usize,
     recent_record: Option<reader_state::RecentBookRecord>,
+    // Second most recent book for the "Also reading" row: (title, type).
+    also_reading: Option<(String, &'static str)>,
     needs_load_recent: bool,
 
     bm_entries: Vec<reader_state::BookmarkIndexRecord>,
@@ -475,6 +484,7 @@ impl HomeApp {
             recent_book: [0u8; RECENT_BUF_LEN],
             recent_book_len: 0,
             recent_record: None,
+            also_reading: None,
             needs_load_recent: false,
             bm_entries: Vec::new(),
             bm_count: 0,
@@ -710,6 +720,27 @@ impl HomeApp {
                 false
             }
         }
+    }
+
+    // The newest book in the reader's saved positions that isn't the one on
+    // the Continue card.
+    fn load_also_reading(&mut self, k: &mut KernelHandle<'_>) {
+        use crate::vaachak_x4::x4_kernel::kernel::bookmarks::{BmListEntry, SLOTS};
+        let current = self
+            .recent_record
+            .as_ref()
+            .map(|r| String::from(r.source_path.rsplit('/').next().unwrap_or("")))
+            .unwrap_or_default();
+        let mut list = [BmListEntry::EMPTY; SLOTS];
+        let n = k.bookmark_cache().load_all(&mut list);
+        let other = list[..n]
+            .iter()
+            .map(|e| String::from(e.filename_str()))
+            .find(|name| !name.is_empty() && name != "?" && !name.eq_ignore_ascii_case(&current));
+        self.also_reading = other.map(|name| {
+            let kind = reader_state::book_type_label(&name);
+            (k.book_title(&name, ""), kind)
+        });
     }
 
     pub fn load_recent(&mut self, k: &mut KernelHandle<'_>) {
@@ -2209,6 +2240,7 @@ impl App<AppId> for HomeApp {
             if !self.load_recent_record_from_state(k) && !self.load_recent_legacy(k) {
                 self.clear_recent();
             }
+            self.load_also_reading(k);
             self.rebuild_item_count();
             self.needs_load_recent = false;
             self.refresh_menu_layout();
@@ -4109,6 +4141,7 @@ impl HomeApp {
 
         self.draw_home_today(strip);
         self.draw_continue_card(strip);
+        self.draw_also_reading(strip);
         for tile in 0..HOME_CARD_COUNT {
             self.draw_home_card(strip, tile + 1);
         }
@@ -4146,28 +4179,34 @@ impl HomeApp {
 
     fn draw_continue_card(&self, strip: &mut StripBuffer) {
         let region = self.item_regions[0];
-        let selected = self.selected == 0;
-        let (fill, stroke) = if selected {
-            (BinaryColor::On, BinaryColor::Off)
-        } else {
-            (BinaryColor::Off, BinaryColor::On)
-        };
+        // The card is always dark, as in the design; when it has the focus a
+        // white frame runs just inside its edge.
+        let focused = self.selected == 0;
+        let selected = true;
+        let stroke = BinaryColor::Off;
         region
             .to_rect()
-            .into_styled(PrimitiveStyle::with_fill(fill))
+            .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
             .draw(strip)
             .unwrap();
-        region
+        if focused {
+            Region::new(
+                region.x + 4,
+                region.y + 4,
+                region.w.saturating_sub(8),
+                region.h.saturating_sub(8),
+            )
             .to_rect()
-            .into_styled(PrimitiveStyle::with_stroke(stroke, 2))
+            .into_styled(PrimitiveStyle::with_stroke(BinaryColor::Off, 2))
             .draw(strip)
             .unwrap();
+        }
 
         let chrome = self.card_meta_font();
         let title_font = fonts::ui_list_section_font_fixed();
         let x = region.x + HOME_CARD_PAD_X;
         let w = region.w.saturating_sub(HOME_CARD_PAD_X * 2);
-        let mut y = region.y + HOME_CARD_PAD_Y;
+        let mut y = region.y + HOME_CARD_PAD_Y + 3;
 
         let recent = self.recent_record.as_ref().filter(|_| self.has_recent());
         let label = if recent.is_some() {
@@ -4308,6 +4347,14 @@ impl HomeApp {
             .max(region.y + HOME_CARD_PAD_Y);
         let subtitle_y = title_y + title_font.line_height + HOME_CARD_TEXT_GAP;
 
+        Self::draw_tile_icon(
+            strip,
+            idx.saturating_sub(1),
+            text_x,
+            region.y + HOME_CARD_PAD_Y + 2,
+            stroke,
+        );
+
         BitmapLabel::new(
             Region::new(text_x, title_y, text_w, title_font.line_height),
             self.card_title(idx),
@@ -4328,6 +4375,134 @@ impl HomeApp {
         .inverted(selected)
         .draw(strip)
         .unwrap();
+    }
+
+    fn draw_also_reading(&self, strip: &mut StripBuffer) {
+        let region = home_also_region_from(self.item_regions[0]);
+        region
+            .to_rect()
+            .into_styled(PrimitiveStyle::with_fill(BinaryColor::Off))
+            .draw(strip)
+            .unwrap();
+        region
+            .to_rect()
+            .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 2))
+            .draw(strip)
+            .unwrap();
+        let chrome = self.card_meta_font();
+        let title_font = fonts::ui_section_font_fixed();
+        let label_w: u16 = 132;
+        let kind_w: u16 = 56;
+        let x = region.x + HOME_CARD_PAD_X;
+        BitmapLabel::new(
+            Region::new(x, region.y, label_w, region.h),
+            "ALSO READING",
+            chrome,
+        )
+        .alignment(Alignment::CenterLeft)
+        .semibold()
+        .draw(strip)
+        .unwrap();
+        let (title, kind) = match &self.also_reading {
+            Some((t, k)) => (t.as_str(), *k),
+            None => ("Nothing else open yet", ""),
+        };
+        let title_x = x + label_w;
+        let title_w = region
+            .w
+            .saturating_sub(HOME_CARD_PAD_X * 2 + label_w + kind_w);
+        BitmapLabel::new(
+            Region::new(title_x, region.y, title_w, region.h),
+            title,
+            if self.also_reading.is_some() {
+                title_font
+            } else {
+                chrome
+            },
+        )
+        .alignment(Alignment::CenterLeft)
+        .draw(strip)
+        .unwrap();
+        if !kind.is_empty() {
+            BitmapLabel::new(
+                Region::new(title_x + title_w, region.y, kind_w, region.h),
+                kind,
+                chrome,
+            )
+            .alignment(Alignment::CenterRight)
+            .draw(strip)
+            .unwrap();
+        }
+    }
+
+    // Small line icons for the Home tiles, drawn with primitives so they
+    // stay sharp on the 1-bit panel: book, download, calendar, wrench,
+    // puzzle piece, gear.
+    fn draw_tile_icon(strip: &mut StripBuffer, category: usize, x: u16, y: u16, c: BinaryColor) {
+        use embedded_graphics::primitives::{Circle, Line, Rectangle};
+        let s = HOME_ICON as i32;
+        let (x, y) = (x as i32, y as i32);
+        let thin = PrimitiveStyle::with_stroke(c, 2);
+        let line = |strip: &mut StripBuffer, x0: i32, y0: i32, x1: i32, y1: i32| {
+            Line::new(Point::new(x + x0, y + y0), Point::new(x + x1, y + y1))
+                .into_styled(thin)
+                .draw(strip)
+                .unwrap();
+        };
+        let rect = |strip: &mut StripBuffer, x0: i32, y0: i32, w: u32, h: u32| {
+            Rectangle::new(Point::new(x + x0, y + y0), Size::new(w, h))
+                .into_styled(thin)
+                .draw(strip)
+                .unwrap();
+        };
+        match category {
+            0 => {
+                // open book
+                rect(strip, 1, 3, (s / 2 - 1) as u32, (s - 6) as u32);
+                rect(strip, s / 2, 3, (s / 2 - 1) as u32, (s - 6) as u32);
+            }
+            1 => {
+                // download arrow into a tray
+                line(strip, s / 2, 1, s / 2, s - 7);
+                line(strip, s / 2 - 6, s - 13, s / 2, s - 7);
+                line(strip, s / 2 + 6, s - 13, s / 2, s - 7);
+                line(strip, 2, s - 2, s - 2, s - 2);
+            }
+            2 => {
+                // calendar
+                rect(strip, 1, 4, (s - 2) as u32, (s - 5) as u32);
+                line(strip, 1, 9, s - 2, 9);
+                line(strip, 6, 1, 6, 6);
+                line(strip, s - 7, 1, s - 7, 6);
+            }
+            3 => {
+                // wrench
+                Circle::new(Point::new(x + s - 11, y + 1), 10)
+                    .into_styled(thin)
+                    .draw(strip)
+                    .unwrap();
+                line(strip, 2, s - 2, s - 9, 9);
+            }
+            4 => {
+                // puzzle: framed square with a knob
+                rect(strip, 1, 6, (s - 7) as u32, (s - 7) as u32);
+                Circle::new(Point::new(x + s - 9, y + s / 2 - 2), 8)
+                    .into_styled(thin)
+                    .draw(strip)
+                    .unwrap();
+            }
+            _ => {
+                // gear: ring with spokes
+                Circle::new(Point::new(x + 4, y + 4), (s - 8) as u32)
+                    .into_styled(thin)
+                    .draw(strip)
+                    .unwrap();
+                line(strip, s / 2, 0, s / 2, 4);
+                line(strip, s / 2, s - 4, s / 2, s);
+                line(strip, 0, s / 2, 4, s / 2);
+                line(strip, s - 4, s / 2, s, s / 2);
+            }
+        }
     }
 
     fn card_title(&self, idx: usize) -> &'static str {

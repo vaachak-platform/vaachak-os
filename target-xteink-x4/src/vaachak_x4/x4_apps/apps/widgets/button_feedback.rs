@@ -12,15 +12,15 @@ use crate::vaachak_x4::x4_apps::apps::widgets::bitmap_label::{BitmapLabel, Bitma
 use crate::vaachak_x4::x4_apps::fonts;
 use crate::vaachak_x4::x4_apps::fonts::bitmap::BitmapFont;
 use crate::vaachak_x4::x4_apps::ui::{Alignment, Region};
-use crate::vaachak_x4::x4_kernel::board::SCREEN_H;
 use crate::vaachak_x4::x4_kernel::board::action::{Action, ButtonMapper};
 use crate::vaachak_x4::x4_kernel::board::button::Button;
+use crate::vaachak_x4::x4_kernel::board::{SCREEN_H, SCREEN_W};
 use crate::vaachak_x4::x4_kernel::drivers::strip::StripBuffer;
 
 const FOOTER_TAB_COUNT: usize = 4;
 const FOOTER_BUTTON_W: u16 = 106;
-const TAB_H: u16 = 34;
-const BOTTOM_INSET: u16 = 10;
+const TAB_H: u16 = 36;
+const BOTTOM_INSET: u16 = 8;
 const FOOTER_X4_POSITIONS: [u16; FOOTER_TAB_COUNT] = [25, 130, 245, 350];
 
 pub const BUTTON_BAR_H: u16 = TAB_H + BOTTOM_INSET;
@@ -211,6 +211,17 @@ impl ButtonFeedback {
             ButtonMapper::new()
         };
 
+        // One rule across the top of the bar, plain labels, and the OK
+        // button's action in a dark pill so the main action stands out.
+        let bar_top = SCREEN_H.saturating_sub(BUTTON_BAR_H);
+        let rule = Region::new(0, bar_top, SCREEN_W, 2);
+        if rule.intersects(strip.logical_window()) {
+            rule.to_rect()
+                .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+                .draw(strip)
+                .unwrap();
+        }
+
         for (idx, button) in FOOTER_BUTTONS.iter().enumerate() {
             let r = footer_tab_region(idx);
 
@@ -222,10 +233,6 @@ impl ButtonFeedback {
                 .into_styled(PrimitiveStyle::with_fill(BinaryColor::Off))
                 .draw(strip)
                 .unwrap();
-            r.to_rect()
-                .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1))
-                .draw(strip)
-                .unwrap();
 
             let action = mapper.map_button(*button);
             let label = self.label_for_action_with_quick_menu(action, reader_quick_menu_open);
@@ -233,9 +240,24 @@ impl ButtonFeedback {
                 continue;
             }
 
+            let primary = matches!(action, Action::Select);
+            if primary {
+                Region::new(
+                    r.x + 8,
+                    r.y + 3,
+                    r.w.saturating_sub(16),
+                    r.h.saturating_sub(6),
+                )
+                .to_rect()
+                .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+                .draw(strip)
+                .unwrap();
+            }
+
             BitmapLabel::new(r, label, font)
                 .alignment(Alignment::Center)
                 .weight(BitmapTextWeight::SemiBold)
+                .inverted(primary)
                 .draw(strip)
                 .unwrap();
         }
