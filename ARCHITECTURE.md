@@ -102,14 +102,14 @@ Book fonts and UI fonts are separate. Reader/book font settings should not chang
 
 ## Prepared Indic reader cache
 
-Devanagari and Gujarati shaping stays host-side. `tools/font_prepare/prepare_book.py` extracts ordered EPUB spine text and calls the Rustybuzz/fontdue host generator. The X4 bridge in `reader/prepared_txt.rs` renders compact page-local assets from:
+Indic shaping stays off the device. The converter at vaachak.org/convert (`website/public/convert/`) extracts ordered EPUB spine text in JavaScript and runs the Rustybuzz/fontdue generator `tools/prepared_txt_real_vfnt`, compiled to WebAssembly (`tools/prepared_txt_wasm`). The same generator runs as a command-line tool for TXT books. It supports Latin and eleven Indian scripts, with at most three fonts per page. The X4 bridge in `reader/prepared_txt.rs` renders compact page-local assets from:
 
 ```text
 /FCACHE/<BOOKID>/META.TXT
 /FCACHE/<BOOKID>/P00000.VRN
 /FCACHE/<BOOKID>/L00000.VFN
 /FCACHE/<BOOKID>/D00000.VFN
-/FCACHE/<BOOKID>/G00000.VFN   # optional
+/FCACHE/<BOOKID>/G00000.VFN   # optional, one per script: G B U O T E K M S N
 ```
 
 `cache_format=2` uses deterministic FAT 8.3-safe base36 page names and loads only the active page's script assets. This keeps whole-book Indic glyph inventories out of the ESP32-C3 heap. The bridge still accepts older global-font `FONTS.IDX` + `PAGES.IDX` caches for compatibility. Reader/book fonts remain isolated from OS chrome fonts.

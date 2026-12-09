@@ -1,8 +1,8 @@
-# Indic EPUB and TXT Font Preparation
+# Indian-language book preparation
 
 Vaachak X4 keeps complex-script shaping on the host. The firmware renders compact bitmap glyph assets and positioned glyph runs from `/FCACHE/<BOOKID>/`; it does not embed a full Indic shaping engine on the ESP32-C3.
 
-Use this tool for UTF-8 TXT and EPUB books in English and these Indian scripts and languages:
+Books are prepared with the converter at [vaachak.org/convert](https://vaachak.org/convert/), for EPUB and UTF-8 TXT books in English and these Indian scripts and languages:
 
 | Script | Languages | Noto font file | Cache prefix | Command-line option |
 | --- | --- | --- | --- | --- |
@@ -20,7 +20,7 @@ Use this tool for UTF-8 TXT and EPUB books in English and these Indian scripts a
 | Meetei Mayek | Manipuri (Meitei) | `NotoSansMeeteiMayek-Regular.ttf` | `N` | `--meeteimayek-font` |
 
 
-No Python or Rust needed: the same generator runs in the browser at [vaachak.org/convert](https://vaachak.org/convert/). It is `tools/prepared_txt_real_vfnt` compiled to WebAssembly (`tools/prepared_txt_wasm`), with the EPUB text extraction ported to JavaScript, so it writes the same cache files byte for byte. The site source is in `website/`.
+The converter is `tools/prepared_txt_real_vfnt` compiled to WebAssembly (`tools/prepared_txt_wasm`), with the EPUB text extraction in JavaScript. It runs in the browser, includes the Noto fonts and uploads nothing. The site source is in `website/`.
 
 ## Production cache layout
 
@@ -52,77 +52,30 @@ NotoSansBengali-Regular.ttf       # and so on: one file per script the book uses
 
 Do not use files named like `NotoSans-VariableFont_wdth,wght.ttf`. The cache raster stage intentionally consumes one static TTF face per script so host preparation is deterministic. Font files are inputs on your computer. They are not committed into this repository.
 
-## Audit a book
+## Prepare a book
 
-Audit script coverage without building a cache:
+1. Open [vaachak.org/convert](https://vaachak.org/convert/) and drop in the EPUB or TXT book.
+2. Check the X4 file name it suggests (an 8.3 name such as `RAMAYAN.EPU`).
+3. Select Prepare. The page lists the scripts it found, lays out the pages, and checks the cache against the X4's limits.
+4. Download the ZIP and unzip it at the SD card root. It holds `/FCACHE/<BOOKID>/` and the book under the file name the cache was made for. Keep both as they are, because the book ID comes from that path.
 
-```bash
-python3 tools/font_prepare/prepare_book.py audit \
-  --book /path/to/BOOK.EPUB
-```
+Settings on the page change the font sizes, line height and page size, and accept your own static TTF for any script.
 
-## Prepare a Devanagari EPUB
+## Command line for TXT books
 
-Use the exact 8.3 filename shown by the X4 browser as `--device-path`:
-
-```bash
-python3 tools/font_prepare/prepare_book.py epub \
-  --book /path/to/BOOK.EPUB \
-  --device-path GARUDPUR.EPU \
-  --fonts-dir /path/to/noto-font-folder \
-  --out /tmp/FCACHE \
-  --clean
-```
-
-## Prepare a Gujarati, Bengali, Tamil or other Indian-language EPUB
-
-The same command detects every script in the table and requires its Noto file under `--fonts-dir` (for example `NotoSansGujarati-Regular.ttf` for Gujarati, `NotoSansTamil-Regular.ttf` for Tamil). An explicit path also works:
+The same generator runs as a Rust command for UTF-8 TXT books. Pass one font for each script the book uses (option names are in the table above) and the exact path the X4 shows for the book:
 
 ```bash
-python3 tools/font_prepare/prepare_book.py epub \
-  --book /path/to/GUJARATI.EPUB \
-  --device-path RAMAYAN.EPU \
-  --latin-font /path/to/NotoSans-Regular.ttf \
-  --devanagari-font /path/to/NotoSansDevanagari-Regular.ttf \
-  --gujarati-font /path/to/NotoSansGujarati-Regular.ttf \
-  --out /tmp/FCACHE
-```
-
-## Prepare UTF-8 TXT
-
-```bash
-python3 tools/font_prepare/prepare_book.py txt \
+cargo run --release --manifest-path tools/prepared_txt_real_vfnt/Cargo.toml -- \
   --book /path/to/BOOK.TXT \
   --device-path BOOK.TXT \
-  --fonts-dir /path/to/noto-font-folder \
+  --latin-font /path/to/NotoSans-Regular.ttf \
+  --devanagari-font /path/to/NotoSansDevanagari-Regular.ttf \
+  --tamil-font /path/to/NotoSansTamil-Regular.ttf \
   --out /tmp/FCACHE
 ```
 
-## Validate a generated cache
-
-```bash
-python3 tools/font_prepare/prepare_book.py validate \
-  --cache /tmp/FCACHE/<BOOKID> \
-  --device-path GARUDPUR.EPU
-```
-
-The validator checks metadata, FAT 8.3 filenames, page limits, page-local font limits, VRUN font slots, and every referenced glyph.
-
-When caches are written directly to a FAT-formatted SD card on macOS, Finder or the filesystem may create AppleDouble `._*` files and `.DS_Store`. The preparation and validation commands remove these host-only metadata files automatically before inspecting the cache. They are not Reader assets.
-
-## Troubleshoot generation failures
-
-The wrapper streams Cargo and generator output while retaining the same text for post-generation metadata parsing. If preparation fails, it preserves the extracted EPUB `BOOK.TXT` work directory and prints its path. A cache generator success is followed automatically by page-local cache validation.
-
-## Copy to SD
-
-Copy the generated directory to:
-
-```text
-/FCACHE/<BOOKID>/
-```
-
-Keep the original `.EPU`, `.EPUB`, or `.TXT` file at the exact `--device-path` used during preparation. The preparation command prints the computed `<BOOKID>` and an upload summary.
+Optional: `--title`, `--<script>-size`, `--line-height`, `--page-width`, `--page-height`, `--margin-x`, `--margin-y`. It prints the book ID and per-script page counts, and writes `/tmp/FCACHE/<BOOKID>/`. Copy that folder to `/FCACHE/<BOOKID>/` on the SD card and keep the book at the exact `--device-path`.
 
 ## Repository validation
 
