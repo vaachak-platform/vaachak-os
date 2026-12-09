@@ -6,6 +6,8 @@
 pub const LUA_TOOLS_DICTIONARY_UNIT_CONVERTER_STUB_PACK_MARKER: &str =
     "vaachak-lua-tools-dictionary-unit-converter-stub-pack-ok";
 
+pub const LUA_DAILY_BHAGVAT_GEETA_QUOTE_DATA_FILE: &str = "QUOTES.TXT";
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LuaToolApp {
     pub folder: &'static str,
@@ -15,7 +17,7 @@ pub struct LuaToolApp {
     pub data_file: &'static str,
 }
 
-pub const LUA_TOOL_APPS: [LuaToolApp; 2] = [
+pub const LUA_TOOL_APPS: [LuaToolApp; 3] = [
     LuaToolApp {
         folder: "DICT",
         logical_id: "dictionary",
@@ -29,6 +31,13 @@ pub const LUA_TOOL_APPS: [LuaToolApp; 2] = [
         display_name: "Unit Converter",
         detail: "Offline units helper stub",
         data_file: "UNITS.TXT",
+    },
+    LuaToolApp {
+        folder: "BGQUOTE",
+        logical_id: "daily_bhagvat_geeta_quote",
+        display_name: "Daily Gita Quote",
+        detail: "Daily quote selected by Date & Time",
+        data_file: LUA_DAILY_BHAGVAT_GEETA_QUOTE_DATA_FILE,
     },
 ];
 
@@ -411,5 +420,14 @@ mod tests {
         assert_eq!(screen.source, LuaToolStubSource::SdLuaScript);
         assert_eq!(screen.line1(), "Second quote");
         assert_eq!(screen.line3(), "4.7");
+    }
+
+    #[test]
+    fn gita_quote_tool_reads_bgquote_folder() {
+        assert_eq!(lua_tool_count(), 3);
+        let app = lua_tool_app(2);
+        assert_eq!(app.folder, "BGQUOTE");
+        assert_eq!(app.logical_id, "daily_bhagvat_geeta_quote");
+        assert_eq!(app.data_file, "QUOTES.TXT");
     }
 }

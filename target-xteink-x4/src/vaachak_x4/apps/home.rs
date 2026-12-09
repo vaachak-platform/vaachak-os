@@ -1253,6 +1253,31 @@ impl HomeApp {
                 PanchangMantraScan::Missing => {}
             }
         }
+
+        // No yearly tithi mantra file on the card (or no row for today):
+        // show the weekday mantra used by Daily Mantra instead of an error.
+        if let Some(idx) = Self::panchang_weekday_index(panchang.weekday) {
+            self.panchang_mantra_len = Self::copy_panchang_ascii(
+                DAILY_MANTRA_ENGLISH[idx].as_bytes(),
+                &mut self.panchang_mantra,
+            );
+            self.panchang_mantra_found = self.panchang_mantra_len > 0;
+        }
+    }
+
+    fn panchang_weekday_index(weekday: &str) -> Option<usize> {
+        let day = weekday.split(" / ").next().unwrap_or(weekday);
+        [
+            "Sunday",
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+        ]
+        .iter()
+        .position(|name| name.eq_ignore_ascii_case(day.trim()))
     }
 
     fn scan_panchang_mantra_file(
@@ -1496,7 +1521,7 @@ impl HomeApp {
         if !self.panchang_mantra_loaded {
             "Loading mantra from SD"
         } else if !self.panchang_mantra_file_found {
-            "Mantra file not found: try Yearly_h.txt"
+            "No mantra for today"
         } else {
             "No matching mantra in file"
         }
