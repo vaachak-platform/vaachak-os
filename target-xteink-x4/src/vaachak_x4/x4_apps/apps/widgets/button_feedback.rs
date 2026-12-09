@@ -56,6 +56,7 @@ fn footer_tab_region(index: usize) -> Region {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum LabelMode {
     Default,
+    Home,
     Reader,
     Settings,
     Games,
@@ -69,6 +70,15 @@ fn default_action_label(mode: LabelMode, action: Action) -> &'static str {
             Action::NextJump => ">>",
             Action::PrevJump => "<<",
             Action::Select => "OK",
+            Action::Back => "Back",
+            Action::Menu => "",
+        },
+        LabelMode::Home => match action {
+            Action::Next => "Down",
+            Action::Prev => "Up",
+            Action::NextJump => "Next",
+            Action::PrevJump => "Prev",
+            Action::Select => "Open",
             Action::Back => "Back",
             Action::Menu => "",
         },

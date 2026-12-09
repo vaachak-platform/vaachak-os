@@ -268,6 +268,7 @@ impl AppManager {
     fn active_button_label_mode(&self) -> LabelMode {
         match self.launcher.active() {
             AppId::Home if self.home.is_game_screen() => LabelMode::Games,
+            AppId::Home if self.home.is_dashboard() => LabelMode::Home,
             AppId::Reader => LabelMode::Reader,
             AppId::Settings => LabelMode::Settings,
             _ => LabelMode::Default,

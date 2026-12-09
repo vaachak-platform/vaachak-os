@@ -753,7 +753,7 @@ impl App<AppId> for FilesApp {
                     crossink_internal::draw_reader_compact_item(
                         strip,
                         self.row_region(0),
-                        record.ui_title(),
+                        reader_state::friendly_title(record.ui_title()).as_str(),
                         record.format.as_str(),
                         !self.focus_tabs,
                     );
@@ -792,7 +792,14 @@ impl App<AppId> for FilesApp {
                     let region = self.row_region(i);
                     if i < self.count {
                         let entry = &self.entries[i];
-                        let name = entry.display_name();
+                        // Books shows titles; Files keeps the real file name.
+                        let friendly;
+                        let name = if self.reader_tab == 1 {
+                            friendly = reader_state::friendly_title(entry.display_name());
+                            friendly.as_str()
+                        } else {
+                            entry.display_name()
+                        };
                         let value = if self.reader_tab == 1 {
                             book_or_file_label(entry)
                         } else {

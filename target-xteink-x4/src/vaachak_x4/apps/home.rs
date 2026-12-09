@@ -82,22 +82,27 @@ const DICTIONARY_KEYBOARD_ROWS: usize = 5;
 const DICTIONARY_KEYBOARD_GAP: u16 = 6;
 const DICTIONARY_KEYBOARD_STATUS_GAP: u16 = 8;
 
+// Home: a Continue reading card on top, then six destination tiles.
+// Item 0 is the card, items 1..=6 are the tiles (tile i opens category i-1).
 const HOME_CARD_COUNT: usize = 6;
+const HOME_ITEM_COUNT: usize = HOME_CARD_COUNT + 1;
 const HOME_GRID_COLS: usize = 2;
 const HOME_GRID_ROWS: usize = 3;
-const HOME_GRID_GAP: u16 = 12;
-const HOME_CARD_PAD_X: u16 = 10;
-const HOME_CARD_PAD_Y: u16 = 8;
+const HOME_GRID_GAP: u16 = 10;
+const HOME_CARD_PAD_X: u16 = 14;
+const HOME_CARD_PAD_Y: u16 = 10;
 const HOME_HEADER_Y: u16 = CONTENT_TOP + 8;
 const HOME_HEADER_RULE_GAP: u16 = 6;
-const HOME_GRID_TOP_GAP: u16 = 10;
+const HOME_TODAY_GAP: u16 = 8;
 const HOME_FOOTER_RESERVED_H: u16 = BUTTON_BAR_H + 8;
 const HOME_FOOTER_GAP: u16 = 10;
 const HOME_CARD_TEXT_GAP: u16 = 5;
+const HOME_PROGRESS_H: u16 = 10;
+const HOME_PROGRESS_LABEL_W: u16 = 64;
 
 const TOOLS_CATEGORY_ITEM_COUNT: usize = 3;
 
-const MAX_ITEMS: usize = HOME_CARD_COUNT;
+const MAX_ITEMS: usize = HOME_ITEM_COUNT;
 const RECENT_BUF_LEN: usize = 160;
 const NETWORK_SSID_BUF_LEN: usize = config::WIFI_SSID_CAP;
 
@@ -194,48 +199,46 @@ const READER_HOME_TABS_UNIFIED_MARKER: &str = "crossink-reader-unified-tabs-home
 
 const CONTENT_REGION: Region = Region::new(0, CONTENT_TOP, SCREEN_W, SCREEN_H - CONTENT_TOP);
 
-fn compute_item_regions(heading_line_h: u16) -> [Region; MAX_ITEMS] {
-    let rule_y = HOME_HEADER_Y + heading_line_h + HOME_HEADER_RULE_GAP;
-    let grid_y = rule_y + 2 + HOME_GRID_TOP_GAP;
+fn home_rule_y() -> u16 {
+    HOME_HEADER_Y + fonts::ui_heading_font_fixed().line_height + HOME_HEADER_RULE_GAP
+}
+
+fn home_today_y() -> u16 {
+    home_rule_y() + 2 + HOME_TODAY_GAP
+}
+
+fn compute_item_regions() -> [Region; MAX_ITEMS] {
+    let chrome_h = fonts::chrome_font().line_height;
+    let title_h = fonts::ui_list_section_font_fixed().line_height;
+
+    let card_y = home_today_y() + chrome_h + HOME_TODAY_GAP;
+    let card_h = HOME_CARD_PAD_Y * 2
+        + chrome_h
+        + title_h
+        + chrome_h
+        + HOME_PROGRESS_H
+        + HOME_CARD_TEXT_GAP * 3;
+    let card = Region::new(LARGE_MARGIN, card_y, FULL_CONTENT_W, card_h);
+
+    let grid_y = card_y + card_h + HOME_GRID_GAP;
     let footer_y = SCREEN_H.saturating_sub(HOME_FOOTER_RESERVED_H);
     let grid_h = footer_y.saturating_sub(grid_y + HOME_FOOTER_GAP);
-    let card_w = (FULL_CONTENT_W.saturating_sub(HOME_GRID_GAP)) / HOME_GRID_COLS as u16;
-    let card_h = (grid_h.saturating_sub(HOME_GRID_GAP * (HOME_GRID_ROWS as u16 - 1)))
+    let tile_w = (FULL_CONTENT_W.saturating_sub(HOME_GRID_GAP)) / HOME_GRID_COLS as u16;
+    let tile_h = (grid_h.saturating_sub(HOME_GRID_GAP * (HOME_GRID_ROWS as u16 - 1)))
         / HOME_GRID_ROWS as u16;
 
-    [
-        Region::new(LARGE_MARGIN, grid_y, card_w, card_h),
-        Region::new(
-            LARGE_MARGIN + card_w + HOME_GRID_GAP,
-            grid_y,
-            card_w,
-            card_h,
-        ),
-        Region::new(
-            LARGE_MARGIN,
-            grid_y + card_h + HOME_GRID_GAP,
-            card_w,
-            card_h,
-        ),
-        Region::new(
-            LARGE_MARGIN + card_w + HOME_GRID_GAP,
-            grid_y + card_h + HOME_GRID_GAP,
-            card_w,
-            card_h,
-        ),
-        Region::new(
-            LARGE_MARGIN,
-            grid_y + (card_h + HOME_GRID_GAP) * 2,
-            card_w,
-            card_h,
-        ),
-        Region::new(
-            LARGE_MARGIN + card_w + HOME_GRID_GAP,
-            grid_y + (card_h + HOME_GRID_GAP) * 2,
-            card_w,
-            card_h,
-        ),
-    ]
+    let mut regions = [card; MAX_ITEMS];
+    for (tile, region) in regions.iter_mut().skip(1).enumerate() {
+        let col = (tile % HOME_GRID_COLS) as u16;
+        let row = (tile / HOME_GRID_COLS) as u16;
+        *region = Region::new(
+            LARGE_MARGIN + col * (tile_w + HOME_GRID_GAP),
+            grid_y + row * (tile_h + HOME_GRID_GAP),
+            tile_w,
+            tile_h,
+        );
+    }
+    regions
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -276,6 +279,7 @@ enum PanchangMantraScan {
 }
 
 enum MenuAction {
+    ContinueReading,
     OpenCategory(usize),
 }
 
@@ -393,8 +397,8 @@ impl HomeApp {
             ui_fonts: uf,
             ui_font_size_idx: 0,
             ui_font_source: 0,
-            item_regions: compute_item_regions(fonts::heading_font(1).line_height),
-            item_count: HOME_CARD_COUNT,
+            item_regions: compute_item_regions(),
+            item_count: HOME_ITEM_COUNT,
             active_category: 0,
             return_target: ReturnTarget::Menu,
             placeholder_title: "Coming soon",
@@ -482,6 +486,10 @@ impl HomeApp {
         }
     }
 
+    pub fn is_dashboard(&self) -> bool {
+        self.state == HomeState::Menu
+    }
+
     pub fn is_game_screen(&self) -> bool {
         matches!(self.state, HomeState::ShowLuaGameStub)
     }
@@ -495,7 +503,7 @@ impl HomeApp {
     }
 
     fn refresh_menu_layout(&mut self) {
-        self.item_regions = compute_item_regions(self.header_font().line_height);
+        self.item_regions = compute_item_regions();
     }
 
     // Session state accessors for RTC persistence
@@ -566,7 +574,7 @@ impl HomeApp {
             10 => HomeState::ShowLuaPanchang,
             _ => HomeState::Menu,
         };
-        self.selected = selected.min(HOME_CARD_COUNT - 1);
+        self.selected = selected.min(HOME_ITEM_COUNT - 1);
         self.active_category = self
             .active_category
             .min(Self::category_count().saturating_sub(1));
@@ -1877,7 +1885,7 @@ impl HomeApp {
     }
 
     fn rebuild_item_count(&mut self) {
-        self.item_count = HOME_CARD_COUNT;
+        self.item_count = HOME_ITEM_COUNT;
         if self.selected >= self.item_count {
             self.selected = 0;
         }
@@ -1929,7 +1937,11 @@ impl HomeApp {
     }
 
     fn item_action(&self, idx: usize) -> MenuAction {
-        MenuAction::OpenCategory(idx.min(Self::category_count().saturating_sub(1)))
+        if idx == 0 {
+            MenuAction::ContinueReading
+        } else {
+            MenuAction::OpenCategory((idx - 1).min(Self::category_count().saturating_sub(1)))
+        }
     }
 
     fn set_selection(&mut self, selected: usize, ctx: &mut AppContext) {
@@ -1945,26 +1957,35 @@ impl HomeApp {
         }
     }
 
+    // Side keys move a row: the card is the row above the tile grid.
     fn move_selection_row(&mut self, delta: isize, ctx: &mut AppContext) {
-        let col = self.selected % HOME_GRID_COLS;
-        let row = self.selected / HOME_GRID_COLS;
-        let next_row = if delta > 0 {
-            (row + 1).min(HOME_GRID_ROWS - 1)
+        if self.selected == 0 {
+            if delta > 0 {
+                self.set_selection(1, ctx);
+            }
+            return;
+        }
+        let tile = self.selected - 1;
+        let col = tile % HOME_GRID_COLS;
+        let row = tile / HOME_GRID_COLS;
+        if delta > 0 {
+            let next_row = (row + 1).min(HOME_GRID_ROWS - 1);
+            self.set_selection(1 + next_row * HOME_GRID_COLS + col, ctx);
+        } else if row == 0 {
+            self.set_selection(0, ctx);
         } else {
-            row.saturating_sub(1)
-        };
-        self.set_selection(next_row * HOME_GRID_COLS + col, ctx);
+            self.set_selection(1 + (row - 1) * HOME_GRID_COLS + col, ctx);
+        }
     }
 
-    fn move_selection_col(&mut self, delta: isize, ctx: &mut AppContext) {
-        let col = self.selected % HOME_GRID_COLS;
-        let row = self.selected / HOME_GRID_COLS;
-        let next_col = if delta > 0 {
-            (col + 1).min(HOME_GRID_COLS - 1)
+    // Front arrow buttons step through every item in reading order.
+    fn move_selection_linear(&mut self, delta: isize, ctx: &mut AppContext) {
+        let next = if delta > 0 {
+            (self.selected + 1).min(self.item_count.saturating_sub(1))
         } else {
-            col.saturating_sub(1)
+            self.selected.saturating_sub(1)
         };
-        self.set_selection(row * HOME_GRID_COLS + next_col, ctx);
+        self.set_selection(next, ctx);
     }
 
     #[inline]
@@ -1974,7 +1995,7 @@ impl HomeApp {
 
     #[inline]
     fn card_title_font(&self) -> &'static BitmapFont {
-        fonts::body_font(2)
+        fonts::ui_section_font_fixed()
     }
 
     #[inline]
@@ -2308,7 +2329,7 @@ impl App<AppId> for HomeApp {
                 ctx.mark_dirty(self.bm_list_region());
                 ctx.mark_dirty(self.bm_status_region());
             } else if self.state == HomeState::Menu {
-                ctx.mark_dirty(self.item_regions[3]);
+                ctx.mark_dirty(self.item_regions[1]);
             }
         }
     }
@@ -2377,14 +2398,15 @@ impl HomeApp {
                 Transition::None
             }
             ActionEvent::Press(Action::NextJump) | ActionEvent::Repeat(Action::NextJump) => {
-                self.move_selection_col(1, ctx);
+                self.move_selection_linear(1, ctx);
                 Transition::None
             }
             ActionEvent::Press(Action::PrevJump) | ActionEvent::Repeat(Action::PrevJump) => {
-                self.move_selection_col(-1, ctx);
+                self.move_selection_linear(-1, ctx);
                 Transition::None
             }
             ActionEvent::Press(Action::Select) => match self.item_action(self.selected) {
+                MenuAction::ContinueReading => self.open_reader_entry(ctx),
                 MenuAction::OpenCategory(category) => {
                     self.open_category(category, ctx);
                     Transition::None
@@ -3336,11 +3358,11 @@ impl HomeApp {
                 Transition::None
             }
             ActionEvent::Press(Action::NextJump) | ActionEvent::Repeat(Action::NextJump) => {
-                self.move_selection_col(1, ctx);
+                self.move_selection_linear(1, ctx);
                 Transition::None
             }
             ActionEvent::Press(Action::PrevJump) | ActionEvent::Repeat(Action::PrevJump) => {
-                self.move_selection_col(-1, ctx);
+                self.move_selection_linear(-1, ctx);
                 Transition::None
             }
             ActionEvent::Press(Action::Back) | ActionEvent::LongPress(Action::Back) => {
@@ -3350,7 +3372,7 @@ impl HomeApp {
                 Transition::None
             }
             ActionEvent::Press(Action::Select) => {
-                self.open_category(self.selected, ctx);
+                self.open_category(self.selected.saturating_sub(1), ctx);
                 Transition::None
             }
             _ => Transition::None,
@@ -3380,7 +3402,7 @@ impl HomeApp {
                 Transition::None
             }
             ActionEvent::Press(Action::Back) | ActionEvent::LongPress(Action::Back) => {
-                self.selected = self.active_category;
+                self.selected = self.active_category + 1;
                 self.state = HomeState::Menu;
                 ctx.request_full_redraw();
                 Transition::None
@@ -3394,70 +3416,69 @@ impl HomeApp {
 
     fn open_category_item(&mut self, ctx: &mut AppContext) -> Transition {
         match (self.active_category, self.selected) {
-            // Network
-            (0, 0) => Transition::Push(AppId::BiscuitWifi),
-            (0, 1) => Transition::Push(AppId::Upload),
+            // Library
+            (0, 0) => self.open_reader_entry(ctx),
+            (0, 1) => Transition::Push(AppId::Files),
             (0, _) => {
-                self.open_network_status(ctx);
-                Transition::None
-            }
-
-            // Productivity
-            (1, 0) => {
-                self.open_calendar(ctx);
-                Transition::None
-            }
-            (1, _) => {
-                self.open_lua_flashcards(ctx);
-                Transition::None
-            }
-
-            // Games
-            (2, _) => {
-                self.open_lua_game_stub(self.selected, ctx);
-                Transition::None
-            }
-
-            // Reader
-            (3, 0) => self.open_reader_entry(ctx),
-            (3, 1) => Transition::Push(AppId::Files),
-            (3, _) => {
                 self.open_bookmarks(ReturnTarget::CategoryItems, ctx);
                 Transition::None
             }
 
-            // System
-            (4, 0) => Transition::Push(AppId::Settings),
-            (4, 1) => {
-                self.open_date_time(ctx);
+            // Get books
+            (1, 0) => Transition::Push(AppId::Upload),
+            (1, _) => {
+                self.open_placeholder(
+                    Self::category_item_title(1, self.selected),
+                    "Catalog downloads are coming in\nthe next update.\n\nFor now, use Wi-Fi Transfer to\nsend books from a computer.",
+                    ReturnTarget::CategoryItems,
+                    ctx,
+                );
                 Transition::None
             }
-            (4, 2) => {
-                self.open_sleep_image_info(ctx);
+
+            // Productivity
+            (2, 0) => {
+                self.open_calendar(ctx);
                 Transition::None
             }
-            (4, _) => {
-                self.open_device_info(ctx);
+            (2, _) => {
+                self.open_lua_flashcards(ctx);
                 Transition::None
             }
 
             // Tools
-            (5, 0) => Transition::Push(AppId::Files),
-            (5, 1) => {
+            (3, 0) => {
                 self.open_lua_tool_stub(0, ctx);
                 Transition::None
             }
-            (5, 2) => {
+            (3, _) => {
                 self.open_lua_tool_stub(1, ctx);
                 Transition::None
             }
+
+            // Games
+            (4, _) => {
+                self.open_lua_game_stub(self.selected, ctx);
+                Transition::None
+            }
+
+            // Settings
+            (5, 0) => Transition::Push(AppId::Settings),
+            (5, 1) => Transition::Push(AppId::BiscuitWifi),
+            (5, 2) => {
+                self.open_date_time(ctx);
+                Transition::None
+            }
+            (5, 3) => {
+                self.open_network_status(ctx);
+                Transition::None
+            }
+            (5, 4) => {
+                self.open_sleep_image_info(ctx);
+                Transition::None
+            }
             (5, _) => {
-                self.open_placeholder(
-                    "Placeholder",
-                    "This app slot is not assigned.",
-                    ReturnTarget::CategoryItems,
-                    ctx,
-                );
+                self.open_device_info(ctx);
                 Transition::None
             }
             _ => Transition::None,
@@ -4049,34 +4070,191 @@ impl HomeApp {
     }
 
     fn draw_menu(&self, strip: &mut StripBuffer) {
-        let header_font = self.header_font();
+        let header_font = fonts::ui_heading_font_fixed();
         let title_region = Region::new(
             LARGE_MARGIN,
             HOME_HEADER_Y,
-            FULL_CONTENT_W.saturating_sub(152),
+            FULL_CONTENT_W.saturating_sub(180),
             header_font.line_height,
         );
         BitmapLabel::new(title_region, "Vaachak", header_font)
             .alignment(Alignment::CenterLeft)
+            .semibold()
             .draw(strip)
             .unwrap();
 
-        self.draw_home_header_status(strip, HOME_HEADER_Y);
-
-        let rule = Region::new(
-            LARGE_MARGIN,
-            HOME_HEADER_Y + header_font.line_height + HOME_HEADER_RULE_GAP,
-            FULL_CONTENT_W,
-            2,
+        self.draw_home_header_status(
+            strip,
+            HOME_HEADER_Y
+                + header_font
+                    .line_height
+                    .saturating_sub(self.card_meta_font().line_height)
+                    / 2,
         );
-        rule.to_rect()
+
+        Region::new(LARGE_MARGIN, home_rule_y(), FULL_CONTENT_W, 2)
+            .to_rect()
             .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
             .draw(strip)
             .unwrap();
 
-        for i in 0..HOME_CARD_COUNT {
-            self.draw_home_card(strip, i);
+        self.draw_home_today(strip);
+        self.draw_continue_card(strip);
+        for tile in 0..HOME_CARD_COUNT {
+            self.draw_home_card(strip, tile + 1);
         }
+    }
+
+    // "Wed, Dec 9 2026 · Shukla Ekadashi", or a hint when the clock is unset.
+    fn draw_home_today(&self, strip: &mut StripBuffer) {
+        let font = self.card_meta_font();
+        let mut line = BitmapDynLabel::<96>::new(
+            Region::new(
+                LARGE_MARGIN,
+                home_today_y(),
+                FULL_CONTENT_W,
+                font.line_height,
+            ),
+            font,
+        )
+        .alignment(Alignment::CenterLeft);
+        if self
+            .time_cache
+            .display_date(self.time_uptime_secs)
+            .is_some()
+        {
+            let _ = self
+                .time_cache
+                .write_date_value(self.time_uptime_secs, &mut line);
+            if let Some(p) = self.time_cache.display_panchang_lite(self.time_uptime_secs) {
+                let _ = write!(line, " \u{00B7} {} {}", p.paksha, p.tithi);
+            }
+        } else {
+            let _ = write!(line, "Set the date in Settings > Date and time");
+        }
+        line.draw(strip).unwrap();
+    }
+
+    fn draw_continue_card(&self, strip: &mut StripBuffer) {
+        let region = self.item_regions[0];
+        let selected = self.selected == 0;
+        let (fill, stroke) = if selected {
+            (BinaryColor::On, BinaryColor::Off)
+        } else {
+            (BinaryColor::Off, BinaryColor::On)
+        };
+        region
+            .to_rect()
+            .into_styled(PrimitiveStyle::with_fill(fill))
+            .draw(strip)
+            .unwrap();
+        region
+            .to_rect()
+            .into_styled(PrimitiveStyle::with_stroke(stroke, 2))
+            .draw(strip)
+            .unwrap();
+
+        let chrome = self.card_meta_font();
+        let title_font = fonts::ui_list_section_font_fixed();
+        let x = region.x + HOME_CARD_PAD_X;
+        let w = region.w.saturating_sub(HOME_CARD_PAD_X * 2);
+        let mut y = region.y + HOME_CARD_PAD_Y;
+
+        let recent = self.recent_record.as_ref().filter(|_| self.has_recent());
+        let label = if recent.is_some() {
+            "CONTINUE READING"
+        } else {
+            "START READING"
+        };
+        BitmapLabel::new(Region::new(x, y, w, chrome.line_height), label, chrome)
+            .alignment(Alignment::CenterLeft)
+            .inverted(selected)
+            .semibold()
+            .draw(strip)
+            .unwrap();
+        y += chrome.line_height + HOME_CARD_TEXT_GAP;
+
+        let Some(rec) = recent else {
+            BitmapLabel::new(
+                Region::new(x, y, w, title_font.line_height),
+                "No book open yet",
+                title_font,
+            )
+            .alignment(Alignment::CenterLeft)
+            .inverted(selected)
+            .draw(strip)
+            .unwrap();
+            y += title_font.line_height + HOME_CARD_TEXT_GAP;
+            BitmapLabel::new(
+                Region::new(x, y, w, chrome.line_height),
+                "Press OK to choose one from your Library",
+                chrome,
+            )
+            .alignment(Alignment::CenterLeft)
+            .inverted(selected)
+            .draw(strip)
+            .unwrap();
+            return;
+        };
+
+        let title = reader_state::friendly_title(rec.ui_title());
+        BitmapLabel::new(
+            Region::new(x, y, w, title_font.line_height),
+            title.as_str(),
+            title_font,
+        )
+        .alignment(Alignment::CenterLeft)
+        .inverted(selected)
+        .draw(strip)
+        .unwrap();
+        y += title_font.line_height + HOME_CARD_TEXT_GAP;
+
+        let mut meta = BitmapDynLabel::<48>::new(Region::new(x, y, w, chrome.line_height), chrome)
+            .alignment(Alignment::CenterLeft)
+            .inverted(selected);
+        if matches!(rec.format, reader_state::ReaderFormat::Epub) {
+            let _ = write!(
+                meta,
+                "Chapter {} \u{00B7} page {}",
+                u32::from(rec.chapter) + 1,
+                rec.page + 1
+            );
+        } else {
+            let _ = write!(meta, "Page {}", rec.page + 1);
+        }
+        meta.draw(strip).unwrap();
+        y += chrome.line_height + HOME_CARD_TEXT_GAP;
+
+        let Some(pct) = rec.progress_pct else {
+            return;
+        };
+        let bar_w = w.saturating_sub(HOME_PROGRESS_LABEL_W);
+        let bar = Region::new(x, y, bar_w, HOME_PROGRESS_H);
+        bar.to_rect()
+            .into_styled(PrimitiveStyle::with_stroke(stroke, 2))
+            .draw(strip)
+            .unwrap();
+        let fill_w = (u32::from(bar_w) * u32::from(pct.min(100)) / 100) as u16;
+        if fill_w > 0 {
+            Region::new(x, y, fill_w, HOME_PROGRESS_H)
+                .to_rect()
+                .into_styled(PrimitiveStyle::with_fill(stroke))
+                .draw(strip)
+                .unwrap();
+        }
+        let mut pct_label = BitmapDynLabel::<8>::new(
+            Region::new(
+                x + bar_w,
+                y + HOME_PROGRESS_H / 2 - chrome.line_height / 2,
+                HOME_PROGRESS_LABEL_W,
+                chrome.line_height,
+            ),
+            chrome,
+        )
+        .alignment(Alignment::CenterRight)
+        .inverted(selected);
+        let _ = write!(pct_label, "{}%", pct.min(100));
+        pct_label.draw(strip).unwrap();
     }
 
     fn draw_home_card(&self, strip: &mut StripBuffer, idx: usize) {
@@ -4109,9 +4287,12 @@ impl HomeApp {
         let meta_font = self.card_meta_font();
         let text_x = region.x + HOME_CARD_PAD_X;
         let text_w = region.w.saturating_sub(HOME_CARD_PAD_X * 2);
-        let title_y = region.y + HOME_CARD_PAD_Y;
+        // Name and description sit at the bottom of the tile.
+        let block_h = title_font.line_height + HOME_CARD_TEXT_GAP + meta_font.line_height;
+        let title_y = (region.y + region.h)
+            .saturating_sub(HOME_CARD_PAD_Y + block_h)
+            .max(region.y + HOME_CARD_PAD_Y);
         let subtitle_y = title_y + title_font.line_height + HOME_CARD_TEXT_GAP;
-        let detail_y = subtitle_y + meta_font.line_height + HOME_CARD_TEXT_GAP;
 
         BitmapLabel::new(
             Region::new(text_x, title_y, text_w, title_font.line_height),
@@ -4120,6 +4301,7 @@ impl HomeApp {
         )
         .alignment(Alignment::CenterLeft)
         .inverted(selected)
+        .semibold()
         .draw(strip)
         .unwrap();
 
@@ -4132,54 +4314,41 @@ impl HomeApp {
         .inverted(selected)
         .draw(strip)
         .unwrap();
-
-        let detail = self.card_detail(idx);
-        if !detail.is_empty() {
-            let detail_region = Region::new(text_x, detail_y, text_w, meta_font.line_height);
-            BitmapLabel::new(detail_region, detail.as_str(), meta_font)
-                .alignment(Alignment::CenterLeft)
-                .inverted(selected)
-                .draw(strip)
-                .unwrap();
-        }
     }
 
     fn card_title(&self, idx: usize) -> &'static str {
-        Self::category_title(idx)
+        Self::category_title(idx.saturating_sub(1))
     }
 
     fn card_subtitle(&self, idx: usize) -> &'static str {
-        Self::category_detail(idx)
-    }
-
-    fn card_detail(&self, _idx: usize) -> String {
-        String::new()
+        Self::category_detail(idx.saturating_sub(1))
     }
 
     const fn category_count() -> usize {
         6
     }
 
+    // Home destinations, in tile order.
     const fn category_title(idx: usize) -> &'static str {
         match idx {
-            0 => "Network",
-            1 => "Productivity",
-            2 => "Games",
-            3 => "Reader",
-            4 => "System",
-            5 => "Tools",
+            0 => "Library",
+            1 => "Get books",
+            2 => "Productivity",
+            3 => "Tools",
+            4 => "Games",
+            5 => "Settings",
             _ => "",
         }
     }
 
     const fn category_detail(idx: usize) -> &'static str {
         match idx {
-            0 => "Connect & diagnose",
-            1 => "Calendar & study apps",
-            2 => "Puzzles & board games",
-            3 => "Books & bookmarks",
-            4 => "Device & settings",
-            5 => "Apps & helpers",
+            0 => "Books, files, bookmarks",
+            1 => "Catalogs and transfer",
+            2 => "Calendar, Flashcards",
+            3 => "Dictionary, converter",
+            4 => "Puzzles and board games",
+            5 => "Wi-Fi, time, device",
             _ => "",
         }
     }
@@ -4187,68 +4356,73 @@ impl HomeApp {
     const fn category_item_count(category: usize) -> usize {
         match category {
             0 => 3,
-            1 => 2,
-            2 => 7,
-            3 => 3,
-            4 => 4,
-            5 => TOOLS_CATEGORY_ITEM_COUNT,
-
+            1 => 5,
+            2 => 2,
+            3 => 2,
+            4 => 7,
+            5 => 6,
             _ => 0,
         }
     }
 
     const fn category_item_title(category: usize, idx: usize) -> &'static str {
         match (category, idx) {
-            (0, 0) => "Wi-Fi Networks",
-            (0, 1) => "Wi-Fi Transfer",
-            (0, 2) => "Network Status",
-            (1, 0) => "Calendar",
-            (1, 1) => "Flashcards",
-            (2, 0) => "Sudoku",
-            (2, 1) => "Minesweeper",
-            (2, 2) => "FreeCell",
-            (2, 3) => "Memory Cards",
-            (2, 4) => "Solitaire",
-            (2, 5) => "Ludo",
-            (2, 6) => "Snakes and Ladder",
-            (3, 0) => "Continue Reading",
-            (3, 1) => "Library",
-            (3, 2) => "Bookmarks",
-            (4, 0) => "Settings",
-            (4, 1) => "Date & Time",
-            (4, 2) => "Sleep Images",
-            (4, 3) => "Device Info",
-            (5, 0) => "File Browser",
-            (5, 1) => "Dictionary",
-            (5, 2) => "Unit Converter",
+            (0, 0) => "Continue reading",
+            (0, 1) => "Books and files",
+            (0, 2) => "Bookmarks",
+            (1, 0) => "Wi-Fi Transfer",
+            (1, 1) => "BookOrbit",
+            (1, 2) => "Project Gutenberg",
+            (1, 3) => "Standard Ebooks",
+            (1, 4) => "ManyBooks",
+            (2, 0) => "Calendar",
+            (2, 1) => "Flashcards",
+            (3, 0) => "Dictionary",
+            (3, 1) => "Unit Converter",
+            (4, 0) => "Sudoku",
+            (4, 1) => "Minesweeper",
+            (4, 2) => "FreeCell",
+            (4, 3) => "Memory Cards",
+            (4, 4) => "Solitaire",
+            (4, 5) => "Ludo",
+            (4, 6) => "Snakes and Ladders",
+            (5, 0) => "Preferences",
+            (5, 1) => "Wi-Fi networks",
+            (5, 2) => "Date and time",
+            (5, 3) => "Network status",
+            (5, 4) => "Sleep images",
+            (5, 5) => "Device info",
             _ => "",
         }
     }
 
     const fn category_item_detail(category: usize, idx: usize) -> &'static str {
         match (category, idx) {
-            (0, 0) => "Scan SSID + password",
-            (0, 1) => "Transfer + time sync",
-            (0, 2) => "Wi-Fi, SD and runtime",
-            (1, 0) => "Month grid + SD events",
-            (1, 1) => "SD topics + cards",
-            (2, 0) => "Grid puzzle",
-            (2, 1) => "Mine puzzle",
-            (2, 2) => "Card puzzle",
-            (2, 3) => "Memory puzzle",
-            (2, 4) => "Card solitaire",
-            (2, 5) => "Board race",
-            (2, 6) => "Board ladder",
-            (3, 0) => "Resume last book",
-            (3, 1) => "Open file library",
-            (3, 2) => "Open bookmark list",
-            (4, 0) => "Preferences",
-            (4, 1) => "Clock and sync",
-            (4, 2) => "Random /VAACHAK/SLEEP",
-            (4, 3) => "Device and runtime",
-            (5, 0) => "Open file library",
-            (5, 1) => "Offline word lookup",
-            (5, 2) => "Offline units helper",
+            (0, 0) => "Pick up where you left off",
+            (0, 1) => "Everything on the SD card",
+            (0, 2) => "Places you saved in books",
+            (1, 0) => "Send books from a computer",
+            (1, 1) => "Your home library",
+            (1, 2) => "Free public-domain classics",
+            (1, 3) => "Carefully typeset classics",
+            (1, 4) => "Free classics and indie books",
+            (2, 0) => "Month view and SD events",
+            (2, 1) => "Study cards from the SD card",
+            (3, 0) => "Look up words offline",
+            (3, 1) => "Convert units offline",
+            (4, 0) => "Number grid puzzle",
+            (4, 1) => "Find the hidden mines",
+            (4, 2) => "Card puzzle",
+            (4, 3) => "Match the pairs",
+            (4, 4) => "Classic card game",
+            (4, 5) => "Board race",
+            (4, 6) => "Board race with ladders",
+            (5, 0) => "Reading, display, buttons",
+            (5, 1) => "Scan and join a network",
+            (5, 2) => "Clock and time sync",
+            (5, 3) => "Wi-Fi, SD card and memory",
+            (5, 4) => "Pictures shown while asleep",
+            (5, 5) => "Model, firmware, storage",
             _ => "",
         }
     }
@@ -4258,7 +4432,7 @@ impl HomeApp {
     }
 
     fn app_row_region(&self, idx: usize) -> Region {
-        crossink_internal::list_row_region_from(crossink_internal::LIST_TOP_NO_TABS, idx)
+        crossink_internal::two_line_row_region(crossink_internal::LIST_TOP_NO_TABS, idx)
     }
 
     fn merged_redraw_region(first: Region, second: Region) -> Region {
@@ -4300,8 +4474,8 @@ impl HomeApp {
     }
 
     fn draw_category_card(&self, strip: &mut StripBuffer, idx: usize) {
-        let region = self.item_regions[idx];
-        let selected = idx == self.selected.min(Self::category_count().saturating_sub(1));
+        let region = self.item_regions[idx + 1];
+        let selected = idx + 1 == self.selected;
 
         let fill = if selected {
             BinaryColor::On
@@ -4375,7 +4549,7 @@ impl HomeApp {
                 .selected
                 .min(Self::category_item_count(self.active_category).saturating_sub(1));
         let row = self.app_row_region(idx);
-        crossink_internal::draw_list_item(
+        crossink_internal::draw_two_line_item(
             strip,
             row,
             Self::category_item_title(self.active_category, idx),
@@ -6627,27 +6801,28 @@ impl HomeApp {
         );
     }
     fn draw_placeholder(&self, strip: &mut StripBuffer) {
-        self.draw_screen_header(strip, self.placeholder_title, "Soon");
+        self.draw_screen_header(strip, self.placeholder_title, "");
 
-        let title_font = self.card_title_font();
-        let meta_font = self.card_meta_font();
+        let font = fonts::ui_body_font_fixed();
         let x = LARGE_MARGIN;
         let w = FULL_CONTENT_W;
-        let y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 32;
+        let mut y = BM_TITLE_Y + self.ui_fonts.heading.line_height + 32;
+
+        // Details may hold several short lines separated by '\n'.
+        for line in self.placeholder_detail.split('\n') {
+            if !line.is_empty() {
+                BitmapLabel::new(Region::new(x, y, w, font.line_height), line, font)
+                    .alignment(Alignment::CenterLeft)
+                    .draw(strip)
+                    .unwrap();
+            }
+            y += font.line_height + 4;
+        }
 
         BitmapLabel::new(
-            Region::new(x, y, w, title_font.line_height),
-            self.placeholder_detail,
-            title_font,
-        )
-        .alignment(Alignment::CenterLeft)
-        .draw(strip)
-        .unwrap();
-
-        BitmapLabel::new(
-            Region::new(x, y + title_font.line_height + 16, w, meta_font.line_height),
-            "Back returns to category",
-            meta_font,
+            Region::new(x, y + 16, w, self.card_meta_font().line_height),
+            "Press Back to return",
+            self.card_meta_font(),
         )
         .alignment(Alignment::CenterLeft)
         .draw(strip)

@@ -993,6 +993,7 @@ impl ReaderApp {
         rec.chapter = self.chapter();
         rec.page = self.page() as u32;
         rec.byte_offset = self.byte_offset();
+        rec.progress_pct = Some(self.progress_pct());
         Some(rec)
     }
 
@@ -3592,10 +3593,12 @@ impl App<AppId> for ReaderApp {
         let header_font = Some(fonts::body_font(1));
         let status_font = Some(fonts::body_font(1));
 
+        let header_title =
+            crate::vaachak_x4::x4_apps::apps::reader_state::friendly_title(self.display_name());
         draw_chrome_text(
             strip,
             self.reader_header_region(),
-            self.display_name(),
+            header_title.as_str(),
             Alignment::CenterLeft,
             header_font,
         );

@@ -26,10 +26,11 @@ pub enum ReaderFormat {
 
 impl ReaderFormat {
     pub fn from_path(path: &str) -> Self {
-        let bytes = path.as_bytes();
-        if bytes.len() >= 5 && bytes[bytes.len() - 5..] == *b".epub" {
+        // Case-insensitive, and ".EPU" covers EPUBs stored under 8.3 names.
+        let ext = path.rsplit_once('.').map(|(_, e)| e).unwrap_or("");
+        if ext.eq_ignore_ascii_case("epub") || ext.eq_ignore_ascii_case("epu") {
             ReaderFormat::Epub
-        } else if bytes.len() >= 4 && bytes[bytes.len() - 4..] == *b".txt" {
+        } else if ext.eq_ignore_ascii_case("txt") {
             ReaderFormat::Txt
         } else {
             ReaderFormat::Unknown
@@ -223,6 +224,9 @@ pub struct RecentBookRecord {
     pub chapter: u16,
     pub page: u32,
     pub byte_offset: u32,
+    /// Whole-book progress, 0-100, for the Home card. Optional 8th field so
+    /// records written by older firmware still load.
+    pub progress_pct: Option<u8>,
 }
 
 impl RecentBookRecord {
@@ -239,6 +243,7 @@ impl RecentBookRecord {
             chapter: 0,
             page: 0,
             byte_offset: 0,
+            progress_pct: None,
         }
     }
 
@@ -264,12 +269,15 @@ impl RecentBookRecord {
         push_field(&mut line, &u32::from(self.chapter).to_string());
         push_field(&mut line, &self.page.to_string());
         push_field(&mut line, &self.byte_offset.to_string());
+        if let Some(pct) = self.progress_pct {
+            push_field(&mut line, &u32::from(pct.min(100)).to_string());
+        }
         line
     }
 
     pub fn decode_line(line: &str) -> Option<Self> {
         let fields = split_fields(line);
-        if fields.len() != 7 {
+        if fields.len() != 7 && fields.len() != 8 {
             return None;
         }
         let book_id = BookId(fields[0].clone());
@@ -284,6 +292,10 @@ impl RecentBookRecord {
             chapter: fields[4].parse().ok()?,
             page: fields[5].parse().ok()?,
             byte_offset: fields[6].parse().ok()?,
+            progress_pct: fields
+                .get(7)
+                .and_then(|f| f.parse::<u8>().ok())
+                .map(|p| p.min(100)),
         })
     }
 }
@@ -920,6 +932,48 @@ pub fn normalized_path_key(path: &str) -> String {
         out.push(normalized.to_ascii_lowercase());
     }
     out
+}
+
+/// A title fit for the UI. Real titles pass through unchanged. A bare file
+/// name loses its folder and book extension, underscores become spaces, and
+/// an all-capitals 8.3 name is set in title case: "/BOOKS/POIROTIN.TXT"
+/// becomes "Poirotin".
+pub fn friendly_title(raw: &str) -> String {
+    let raw = raw.trim();
+    let base = raw.rsplit('/').next().unwrap_or(raw);
+    let stem = match base.rsplit_once('.') {
+        Some((stem, ext))
+            if !stem.is_empty()
+                && ["txt", "epub", "epu", "md"]
+                    .iter()
+                    .any(|e| ext.eq_ignore_ascii_case(e)) =>
+        {
+            stem
+        }
+        _ => base,
+    };
+    let all_caps = stem.chars().any(|c| c.is_ascii_uppercase())
+        && !stem.chars().any(|c| c.is_ascii_lowercase());
+    let mut out = String::with_capacity(stem.len());
+    let mut word_start = true;
+    for ch in stem.chars() {
+        let ch = if ch == '_' { ' ' } else { ch };
+        if all_caps && ch.is_ascii_alphabetic() {
+            out.push(if word_start {
+                ch
+            } else {
+                ch.to_ascii_lowercase()
+            });
+        } else {
+            out.push(ch);
+        }
+        word_start = ch == ' ' || ch == '-';
+    }
+    if out.trim().is_empty() {
+        raw.to_string()
+    } else {
+        out
+    }
 }
 
 pub fn display_title(path: &str) -> String {

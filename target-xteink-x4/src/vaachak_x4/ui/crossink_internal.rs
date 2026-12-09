@@ -401,6 +401,81 @@ pub fn draw_list_item(
     }
 }
 
+/// Row for a two-line list item: name on top, description underneath.
+pub fn two_line_row_region(top: u16, index: usize) -> Region {
+    let h = crate::vaachak_x4::ui::ui_metrics::TWO_LINE_ROW_H;
+    Region::new(
+        CONTENT_X,
+        top + (index as u16).saturating_mul(h),
+        CONTENT_W,
+        h.saturating_sub(4),
+    )
+}
+
+/// Two-line list item. The description sits under the name instead of in a
+/// right-hand column, so neither is squeezed; both end in "..." if too long.
+pub fn draw_two_line_item(
+    strip: &mut StripBuffer,
+    row: Region,
+    title: &str,
+    detail: &str,
+    selected: bool,
+) {
+    if row.intersects(strip.logical_window()) {
+        row.to_rect()
+            .into_styled(PrimitiveStyle::with_fill(if selected {
+                BinaryColor::On
+            } else {
+                BinaryColor::Off
+            }))
+            .draw(strip)
+            .unwrap();
+        if !selected {
+            Region::new(row.x, row.y + row.h.saturating_sub(1), row.w, 1)
+                .to_rect()
+                .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+                .draw(strip)
+                .unwrap();
+        }
+    }
+
+    let title_font = fonts::ui_list_section_font_fixed();
+    let detail_font = fonts::chrome_font();
+    let pad_x: u16 = 10;
+    let text_w = row.w.saturating_sub(pad_x * 2);
+    let block_h = title_font.line_height + 2 + detail_font.line_height;
+    let top = row.y + row.h.saturating_sub(block_h) / 2;
+
+    BitmapLabel::new(
+        Region::new(row.x + pad_x, top, text_w, title_font.line_height),
+        title,
+        title_font,
+    )
+    .alignment(Alignment::CenterLeft)
+    .inverted(selected)
+    .weight(BitmapTextWeight::Medium)
+    .draw(strip)
+    .unwrap();
+
+    if !detail.is_empty() {
+        BitmapLabel::new(
+            Region::new(
+                row.x + pad_x,
+                top + title_font.line_height + 2,
+                text_w,
+                detail_font.line_height,
+            ),
+            detail,
+            detail_font,
+        )
+        .alignment(Alignment::CenterLeft)
+        .inverted(selected)
+        .weight(BitmapTextWeight::Regular)
+        .draw(strip)
+        .unwrap();
+    }
+}
+
 pub fn draw_reader_compact_item(
     strip: &mut StripBuffer,
     row: Region,
