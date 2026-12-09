@@ -211,6 +211,9 @@ pub(super) struct LineSpan {
     pub(super) indent: u8,
 }
 
+/// Room for the whole Recent list file.
+const RECENT_LIST_BUF: usize = 4096;
+
 impl LineSpan {
     pub(super) const EMPTY: Self = Self {
         start: 0,
@@ -1173,6 +1176,35 @@ impl ReaderApp {
             reader_state::STATE_DIR,
             reader_state::RECENT_RECORD_FILE,
             encoded.as_bytes(),
+        );
+
+        // The Recent tab: this book on top, each book once.
+        let mut buf = alloc::vec![0u8; RECENT_LIST_BUF];
+        let n = k
+            .read_app_subdir_chunk(
+                reader_state::STATE_DIR,
+                reader_state::RECENT_LIST_FILE,
+                0,
+                &mut buf,
+            )
+            .unwrap_or(0);
+        let existing = core::str::from_utf8(&buf[..n]).unwrap_or("");
+        let same_book = |line: &str| {
+            RecentBookRecord::decode_line(line).is_none_or(|r| {
+                r.book_id == rec.book_id || r.source_path.eq_ignore_ascii_case(&rec.source_path)
+            })
+        };
+        let list = crate::vaachak_x4::library::order::push_recent(
+            existing,
+            &encoded,
+            &same_book,
+            crate::vaachak_x4::library::order::RECENT_MAX,
+        );
+        let _ = typed_state_wiring::write_app_subdir(
+            k,
+            reader_state::STATE_DIR,
+            reader_state::RECENT_LIST_FILE,
+            list.as_bytes(),
         );
     }
 

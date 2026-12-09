@@ -28,6 +28,9 @@ pub mod time;
 
 pub mod network;
 
+// Get books: OPDS catalogs (Gutenberg, Standard Ebooks, My catalogs).
+pub mod catalog;
+
 // Vaachak-owned runtime modules migrated out of target-xteink-x4/src/vaachak_x4.
 pub mod x4_apps;
 pub mod x4_kernel;

@@ -3,4 +3,5 @@
 //! same book.
 
 pub mod dedupe;
+pub mod order;
 pub mod titles;

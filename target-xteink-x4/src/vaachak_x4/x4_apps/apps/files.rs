@@ -65,7 +65,10 @@ pub struct FilesApp {
     list_y: u16,
     reader_tab: usize,
     focus_tabs: bool,
-    recent_record: Option<reader_state::RecentBookRecord>,
+    /// The Recent tab, last opened first.
+    recent_records: Vec<reader_state::RecentBookRecord>,
+    recent_selected: usize,
+    recent_scroll: usize,
     bookmark_entries: Vec<reader_state::BookmarkIndexRecord>,
     bookmark_selected: usize,
     bookmark_scroll: usize,
@@ -101,7 +104,9 @@ impl FilesApp {
             list_y,
             reader_tab: 2,
             focus_tabs: true,
-            recent_record: None,
+            recent_records: Vec::new(),
+            recent_selected: 0,
+            recent_scroll: 0,
             bookmark_entries: Vec::new(),
             bookmark_selected: 0,
             bookmark_scroll: 0,
@@ -186,7 +191,7 @@ impl FilesApp {
     fn reader_tab_from_message(ctx: &AppContext) -> Option<usize> {
         match ctx.message_str().trim() {
             "reader-tab:0" => Some(0),
-            "reader-tab:1" => Some(1),
+            "reader-tab:1" | "reader-tab:1:list" => Some(1),
             "reader-tab:2" => Some(2),
             "reader-tab:3" => Some(3),
             _ => None,
@@ -199,7 +204,7 @@ impl FilesApp {
 
     fn current_tab_has_rows(&self) -> bool {
         match self.reader_tab {
-            0 => self.recent_record.is_some(),
+            0 => !self.recent_records.is_empty(),
             1 | 2 => self.count > 0,
             3 => !self.bookmark_entries.is_empty(),
             _ => false,
@@ -275,9 +280,20 @@ impl FilesApp {
     }
 
     fn load_reader_tab_state(&mut self, k: &mut KernelHandle<'_>) {
-        self.recent_record = Self::load_recent_record(k);
-        if let Some(rec) = self.recent_record.as_mut() {
+        self.recent_records = Self::load_recent_list(k);
+        if self.recent_records.is_empty() {
+            // Cards from before the Recent list: the last book first.
+            self.recent_records.extend(Self::load_recent_record(k));
+        }
+        // Then the other books with a saved reading position, most
+        // recently read first, so Recent is full from the first day.
+        append_recent_from_positions(k, &mut self.recent_records);
+        for rec in self.recent_records.iter_mut() {
             rec.display_title = k.book_title(&rec.source_path, &rec.display_title);
+        }
+        if self.recent_selected >= self.recent_records.len() {
+            self.recent_selected = 0;
+            self.recent_scroll = 0;
         }
         self.bookmark_entries.clear();
 
@@ -312,6 +328,51 @@ impl FilesApp {
                     .saturating_sub(visible.saturating_sub(1));
             }
         }
+    }
+
+    fn load_recent_list(k: &mut KernelHandle<'_>) -> Vec<reader_state::RecentBookRecord> {
+        let mut buf = alloc::vec![0u8; 4096];
+        let n = k
+            .read_app_subdir_chunk(
+                reader_state::STATE_DIR,
+                reader_state::RECENT_LIST_FILE,
+                0,
+                &mut buf,
+            )
+            .unwrap_or(0);
+        let mut list = core::str::from_utf8(&buf[..n])
+            .map(reader_state::decode_recent_list)
+            .unwrap_or_default();
+        list.retain(|r| !r.source_path.trim().is_empty());
+        list
+    }
+
+    /// Moves the Recent selection one row; redraws only what changed.
+    fn move_recent(&mut self, down: bool, ctx: &mut AppContext) {
+        let total = self.recent_records.len();
+        if total == 0 {
+            return;
+        }
+        let visible = self.bookmark_visible_rows();
+        let old = self.recent_selected;
+        let old_scroll = self.recent_scroll;
+        self.recent_selected = if down {
+            (old + 1) % total
+        } else {
+            (old + total - 1) % total
+        };
+        if self.recent_selected < self.recent_scroll {
+            self.recent_scroll = self.recent_selected;
+        } else if self.recent_selected >= self.recent_scroll + visible {
+            self.recent_scroll = self.recent_selected + 1 - visible;
+        }
+        if self.recent_scroll != old_scroll {
+            ctx.mark_dirty(self.bookmark_list_region());
+        } else {
+            ctx.mark_dirty(self.bookmark_row_region(old - self.recent_scroll));
+            ctx.mark_dirty(self.bookmark_row_region(self.recent_selected - self.recent_scroll));
+        }
+        ctx.mark_dirty(crossink_internal::header_status_region());
     }
 
     fn load_recent_record(k: &mut KernelHandle<'_>) -> Option<reader_state::RecentBookRecord> {
@@ -486,12 +547,16 @@ impl App<AppId> for FilesApp {
     fn on_enter(&mut self, ctx: &mut AppContext, _k: &mut KernelHandle<'_>) {
         self.scroll = 0;
         self.selected = 0;
+        self.recent_selected = 0;
+        self.recent_scroll = 0;
         self.needs_load = true;
         self.reader_tab = Self::reader_tab_from_message(ctx).unwrap_or(2);
+        // After a download the list itself has focus, newest book on top.
+        let focus_list = ctx.message_str().trim().ends_with(":list");
         if Self::reader_tab_from_message(ctx).is_some() {
             ctx.clear_message();
         }
-        self.focus_tabs = true;
+        self.focus_tabs = !focus_list;
         self.page_size = compute_page_size(self.list_y);
         self.stale_cache = true;
         self.error = None;
@@ -650,6 +715,8 @@ impl App<AppId> for FilesApp {
                     self.move_up(ctx);
                 } else if self.reader_tab == 3 {
                     self.move_bookmark_up(ctx);
+                } else if self.reader_tab == 0 {
+                    self.move_recent(false, ctx);
                 }
                 Transition::None
             }
@@ -664,6 +731,8 @@ impl App<AppId> for FilesApp {
                     self.move_down(ctx);
                 } else if self.reader_tab == 3 {
                     self.move_bookmark_down(ctx);
+                } else if self.reader_tab == 0 {
+                    self.move_recent(true, ctx);
                 }
                 Transition::None
             }
@@ -686,7 +755,7 @@ impl App<AppId> for FilesApp {
 
                 match self.reader_tab {
                     0 => {
-                        if let Some(record) = &self.recent_record {
+                        if let Some(record) = self.recent_records.get(self.recent_selected) {
                             ctx.set_message(record.open_path().as_bytes());
                             Transition::Push(AppId::Reader)
                         } else {
@@ -733,8 +802,13 @@ impl App<AppId> for FilesApp {
         .alignment(Alignment::CenterRight);
         match self.reader_tab {
             0 => {
-                if self.recent_record.is_some() {
-                    let _ = write!(status, "1/1");
+                if !self.recent_records.is_empty() {
+                    let _ = write!(
+                        status,
+                        "{}/{}",
+                        self.recent_selected + 1,
+                        self.recent_records.len()
+                    );
                 }
             }
             1 | 2 => {
@@ -757,17 +831,23 @@ impl App<AppId> for FilesApp {
 
         match self.reader_tab {
             0 => {
-                if let Some(record) = &self.recent_record {
-                    let detail = recent_detail(record);
-                    crossink_internal::draw_reader_compact_item(
-                        strip,
-                        self.row_region(0),
-                        record.ui_title(),
-                        &detail,
-                        !self.focus_tabs,
-                    );
-                    for i in 1..self.page_size {
-                        crossink_internal::clear_row(strip, self.row_region(i));
+                if !self.recent_records.is_empty() {
+                    let visible = self.bookmark_visible_rows();
+                    for i in 0..self.page_size {
+                        let idx = self.recent_scroll + i;
+                        match self.recent_records.get(idx) {
+                            Some(record) if i < visible => {
+                                let detail = recent_detail(record);
+                                crossink_internal::draw_reader_compact_item(
+                                    strip,
+                                    self.row_region(i),
+                                    record.ui_title(),
+                                    &detail,
+                                    idx == self.recent_selected && !self.focus_tabs,
+                                );
+                            }
+                            _ => crossink_internal::clear_row(strip, self.row_region(i)),
+                        }
                     }
                 } else {
                     crossink_internal::draw_reader_status_message(
@@ -1103,6 +1183,37 @@ pub fn append_last_read_positions(
             slot.chapter,
             slot.byte_offset,
         ));
+    }
+}
+
+/// Adds books from the reading-position slots (newest first) that are not
+/// on the Recent list yet, up to its size.
+fn append_recent_from_positions(
+    k: &mut KernelHandle<'_>,
+    records: &mut Vec<reader_state::RecentBookRecord>,
+) {
+    use crate::vaachak_x4::library::order::RECENT_MAX;
+    use crate::vaachak_x4::x4_kernel::kernel::bookmarks::{BmListEntry, SLOTS};
+    let mut list = [BmListEntry::EMPTY; SLOTS];
+    let n = k.bookmark_cache().load_all(&mut list);
+    for item in &list[..n] {
+        if records.len() >= RECENT_MAX {
+            break;
+        }
+        let name = item.filename_str();
+        if name.is_empty() || name == "?" {
+            continue;
+        }
+        let already = records.iter().any(|r| {
+            let base = r.source_path.rsplit('/').next().unwrap_or("");
+            base.eq_ignore_ascii_case(name) || r.source_path.eq_ignore_ascii_case(name)
+        });
+        if already {
+            continue;
+        }
+        let mut rec = reader_state::RecentBookRecord::from_path(name);
+        rec.chapter = item.chapter;
+        records.push(rec);
     }
 }
 

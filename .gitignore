@@ -61,3 +61,9 @@ build.txt
 *_takeover/
 *_stabilization/
 dist/
+
+# vaachak.org generated assets (scripts/build_website.sh)
+tools/prepared_txt_wasm/target/
+website/public/convert/prepared_txt_wasm.wasm
+website/public/fonts/
+website/.wrangler/

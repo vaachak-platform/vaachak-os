@@ -60,7 +60,11 @@ When opening EPUB books, Vaachak shows loading and cache progress such as `Cache
 
 ## Read Devanagari and Gujarati EPUB books
 
-Indic shaping is prepared on a computer so the X4 can render Hindi, Sanskrit, Vedic-mark, and Gujarati text without running a large shaping engine on-device. Generate a cache with local static Noto TTF faces, using the exact filename shown by the X4 file browser as `--device-path`:
+Indic shaping is prepared on a computer so the X4 can render Hindi, Sanskrit, Vedic-mark, and Gujarati text without running a large shaping engine on-device.
+
+The simplest way is the converter at [vaachak.org/convert](https://vaachak.org/convert/). Drop in the EPUB or TXT book, check the X4 file name it suggests, and download the ZIP. Unzip it at the SD card root: it holds `/FCACHE/<BOOKID>/` and the book under that file name. The page runs in the browser, includes the Noto fonts, and writes the same files as the command below.
+
+To use the command line instead, generate a cache with local static Noto TTF faces, using the exact filename shown by the X4 file browser as `--device-path`:
 
 ```bash
 python3 tools/font_prepare/prepare_book.py epub \
@@ -77,6 +81,24 @@ Copy the generated book directory to:
 ```
 
 Keep the original book at the exact `--device-path`. New caches use page-local 8.3-safe assets (`P00000.VRN`, `L00000.VFN`, `D00000.VFN`, and optional `G00000.VFN`). Gujarati font assets are generated only for pages that use Gujarati glyphs. Host pagination also starts a new page before a shaped cluster would exceed a firmware-safe page budget, so dense Sanskrit or Gujarati pages do not overflow the device loader.
+
+## Get books from catalogs
+
+Home > Get books lists free catalogs. Wi-Fi turns on when you open one and off when you leave it, so join a network in Settings > Wi-Fi networks first.
+
+- **Project Gutenberg:** Most popular, Newest, and Search (title or author, typed on the on-screen keyboard).
+- **Standard Ebooks:** their newest releases. Patrons Circle members can enter their patron email on the Catalogs tab of Wi-Fi Transfer to browse the full catalog instead.
+- **My catalogs:** any OPDS 1 or OPDS 2 catalog, such as Calibre's content server on your home network. Add, edit or remove catalogs on the **Catalogs** tab of Wi-Fi Transfer, with a user name and password for catalogs that need a sign-in (HTTP Basic, as Calibre uses). Saved passwords are never shown on that page.
+
+The list lives in `/VAACHAK/CATALOGS.TXT` and can also be edited by hand: one catalog per line as `Name | address`, or `Name | address | user | password` for a sign-in, for example `Calibre | http://192.168.1.20:8080/opds`. Lines starting with `#` are ignored. A password is sent only to the catalog's own host.
+
+Up and Down move, Left and Right jump a screen, OK opens a section or gets a book, and Back goes to the previous page. Books are saved to the root of the card as EPUB (or text when a catalog has no EPUB). When a book is saved, the X4 closes the catalog, turns Wi-Fi off and opens Library with the new book at the top, under its real title. A book that is already on the card shows "On card" instead of downloading again; downloads are recorded in `/VAACHAK/CATALOG.TSV`.
+
+Connections to HTTPS catalogs are encrypted with TLS 1.3, but the reader does not check the catalog's certificate yet (there is no room for a certificate store on the X4). Catalogs that only support older TLS versions will show "A secure connection could not be made."
+
+## Library order
+
+Library lists the newest books first. Books the X4 adds itself, from Get books or Wi-Fi Transfer into the card root, are recorded in `/VAACHAK/ADDED.TXT` and come first, the latest on top. Books downloaded with Get books before this list existed are added to it from `CATALOG.TSV`. Other files follow, newest file date first, then by name. The Recent tab lists the last 12 books you opened, last opened first, followed by other books you have a reading position for.
 
 ## Wi-Fi Transfer
 
@@ -206,15 +228,17 @@ Text topic example:
 /VAACHAK/APPS/FLASHCRD/TOPICS/BASICS/CARDS.TXT
 ```
 
-`CARDS.TXT`:
+`CARDS.TXT` has one card per line, `question|answer|hint` (the hint is optional). A `#` starts a comment, so do not use `#` inside a card:
 
 ```text
-Q: Vaachak target?
-A: Xteink X4
----
-Q: SD app root?
-A: /VAACHAK/APPS
+# question|answer|hint
+Vaachak target?|Xteink X4|Device
+SD app root?|/VAACHAK/APPS
 ```
+
+The X4 reads the first 8 KB of `CARDS.TXT` and the first 2 KB of `INDEX.TXT`. Text cards use the X4's own font, which has Latin letters but no Devanagari or Gujarati: use image cards for those.
+
+The easiest way to make topics is the flashcards page at [vaachak.org/flashcards](https://vaachak.org/flashcards/). It imports Anki decks, TSV, CSV and JSON, and downloads a ZIP to unzip at the SD card root. It draws Hindi and Gujarati cards as image cards and splits large decks into several topics.
 
 Image topic example:
 

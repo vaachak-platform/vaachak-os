@@ -8,6 +8,9 @@ mod titles {
 mod dedupe {
     include!("../src/vaachak_x4/library/dedupe.rs");
 }
+mod order {
+    include!("../src/vaachak_x4/library/order.rs");
+}
 
 use dedupe::{BookKey, find_duplicate, normalize_identifier, same_file_name_and_size, title_key};
 use titles::friendly_title;
@@ -114,4 +117,53 @@ fn chosen_title_prefers_book_then_saved_then_file_name() {
     assert_eq!(choose_title("DRACULA.EPU", None, "DRACULA.EPU"), "Dracula");
     assert_eq!(choose_title("/BOOKS/POIROTIN.TXT", None, ""), "Poirotin");
     assert_eq!(choose_title("THEHOUND.EPU", Some("  "), ""), "Thehound");
+}
+
+#[test]
+fn recent_list_puts_the_last_opened_book_first_once() {
+    let book = |line: &str, id: &str| line.split('|').next() == Some(id);
+    let list = order::push_recent("", "A|a.epub", &|l| book(l, "A"), 3);
+    assert_eq!(list, "A|a.epub\n");
+    let list = order::push_recent(&list, "B|b.epub", &|l| book(l, "B"), 3);
+    assert_eq!(list, "B|b.epub\nA|a.epub\n");
+    // Reopening A moves it to the top with its new position.
+    let list = order::push_recent(&list, "A|a.epub|ch2", &|l| book(l, "A"), 3);
+    assert_eq!(list, "A|a.epub|ch2\nB|b.epub\n");
+    let list = order::push_recent(&list, "C|c", &|l| book(l, "C"), 3);
+    let list = order::push_recent(&list, "D|d", &|l| book(l, "D"), 3);
+    assert_eq!(list, "D|d\nC|c\nA|a.epub|ch2\n");
+}
+
+#[test]
+fn later_file_times_sort_higher() {
+    let key = order::fat_time_key;
+    assert!(key(56, 11, 8, 17, 30, 0) > key(56, 11, 8, 17, 29, 58));
+    assert!(key(56, 0, 0, 0, 0, 0) > key(55, 11, 30, 23, 59, 58));
+    assert!(key(56, 3, 0, 0, 0, 0) > key(56, 2, 30, 23, 0, 0));
+    assert_eq!(key(0, 0, 0, 0, 0, 0), 0);
+}
+
+#[test]
+fn added_list_seeds_from_the_catalog_ledger_and_ranks_above_dates() {
+    let tsv =
+        "urn:1\tDracula\tStoker\tDRACULA.EPU\nbad line\nurn:2\tThe Gold Bag\tWells\tTHEGOL~1.EPU\n";
+    assert_eq!(order::ledger_files(tsv), "DRACULA.EPU\nTHEGOL~1.EPU\n");
+    assert!(order::added_rank(1) > order::added_rank(0));
+    let newest_date = order::dated_rank(order::fat_time_key(127, 11, 30, 23, 59, 58));
+    assert!(order::added_rank(0) > newest_date);
+}
+
+#[test]
+fn added_list_is_cut_back_to_whole_recent_lines() {
+    let mut list = String::new();
+    let mut i = 0;
+    while list.len() <= order::ADDED_KEEP_BYTES * 2 {
+        list.push_str(&format!("BOOK{:04}.EPU\n", i));
+        i += 1;
+    }
+    let kept = order::trimmed_added(&list).unwrap();
+    assert!(kept.len() <= order::ADDED_KEEP_BYTES);
+    assert!(kept.ends_with(&format!("BOOK{:04}.EPU\n", i - 1)));
+    assert!(kept.starts_with("BOOK"));
+    assert_eq!(order::trimmed_added("A.EPU\n"), None);
 }

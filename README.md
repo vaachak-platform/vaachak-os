@@ -24,6 +24,7 @@ Vaachak includes a reader, Wi-Fi transfer, first-boot SD provisioning, custom fo
 - X4/CrossPoint-compatible partition table.
 - Reader with recent books, bookmarks, TXT/EPUB support, cache progress, reader settings, and host-prepared Devanagari/Gujarati EPUB caches.
 - Wi-Fi Transfer for SD-card access without removing the card.
+- Get books: browse, search and download from Project Gutenberg, Standard Ebooks' new releases, or any OPDS catalog you list on the card.
 - First-boot SD setup under `/VAACHAK`.
 - SD-loaded Lua apps under `/VAACHAK/APPS`.
 - Custom VFN fonts under `/VAACHAK/FONTS`.

@@ -22,6 +22,8 @@ pub enum AppId {
     Upload,
     TimeSync,
     WifiScan,
+    /// Get books catalog browser (Gutenberg, Standard Ebooks, My catalogs).
+    Catalog,
 }
 
 impl AppIdType for AppId {

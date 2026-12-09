@@ -13,9 +13,10 @@
 # On Home, right/left step through the tiles in reading order; in a list,
 # down/up move the row and ok opens it; back returns to the list.
 #
-# Not covered: Wi-Fi Transfer and Wi-Fi networks run in their own screen
-# loop, so USB screenshots can't reach them yet. Capture those with Power + Down
-# on the device, or take the Wi-Fi Transfer web page from the browser.
+# Not covered: Wi-Fi Transfer, Wi-Fi networks and the Get books catalogs
+# (Project Gutenberg, Standard Ebooks, My catalogs) run in their own screen
+# loop, so screenshots (USB or Power + Down) can't reach them yet. The Wi-Fi
+# Transfer web page can be captured from the browser.
 
 # ---------------------------------------------------------------- Home
 key left 7                  # select the Continue reading card

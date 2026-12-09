@@ -30,6 +30,13 @@ ignore = [
     { id = "RUSTSEC-2026-0580", reason = "heapless 0.8 pool/treiber stack not used" },
     { id = "RUSTSEC-2026-0581", reason = "heapless 0.8 Deque not used" },
     { id = "RUSTSEC-2026-0582", reason = "heapless 0.8 IndexMap not used" },
+    # crypto-bigint 0.5 comes in through embedded-tls 0.19 -> p256 0.13 ->
+    # elliptic-curve 0.13, which pins ^0.5; the fix is only in 0.7.9+.
+    # Get books uses it for one throwaway ECDH key per catalog connection
+    # (no signing, no long-lived secret); exploiting the timing leak needs
+    # local measurement of the device. Accepted by the maintainer in PR 5.
+    # Remove when embedded-tls moves to p256 0.14.
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 via embedded-tls; ephemeral ECDH keys only" },
 ]
 
 [licenses]
