@@ -83,8 +83,10 @@ Keep the original book at the exact `--device-path`. New caches use page-local 8
 Home > Get books lists free catalogs. Wi-Fi turns on when you open one and off when you leave it, so join a network in Settings > Wi-Fi networks first.
 
 - **Project Gutenberg:** Most popular, Newest, and Search (title or author, typed on the on-screen keyboard).
-- **Standard Ebooks:** their newest releases. Their full catalog needs a Patrons Circle account and is not offered yet.
-- **My catalogs:** any OPDS 1 or OPDS 2 catalog, such as Calibre's content server on your home network. The first time you open it, Vaachak creates `/VAACHAK/CATALOGS.TXT`. Add one catalog per line as `Name | address`, for example `Calibre | http://192.168.1.20:8080/opds`. Lines starting with `#` are ignored.
+- **Standard Ebooks:** their newest releases. Patrons Circle members can enter their patron email on the Catalogs tab of Wi-Fi Transfer to browse the full catalog instead.
+- **My catalogs:** any OPDS 1 or OPDS 2 catalog, such as Calibre's content server on your home network. Add, edit or remove catalogs on the **Catalogs** tab of Wi-Fi Transfer, with a user name and password for catalogs that need a sign-in (HTTP Basic, as Calibre uses). Saved passwords are never shown on that page.
+
+The list lives in `/VAACHAK/CATALOGS.TXT` and can also be edited by hand: one catalog per line as `Name | address`, or `Name | address | user | password` for a sign-in, for example `Calibre | http://192.168.1.20:8080/opds`. Lines starting with `#` are ignored. A password is sent only to the catalog's own host.
 
 Up and Down move, Left and Right jump a screen, OK opens a section or gets a book, and Back goes to the previous page. Books are saved to the root of the card as EPUB (or text when a catalog has no EPUB) and show up in Library with their real title. A book that is already on the card shows "On card" instead of downloading again; downloads are recorded in `/VAACHAK/CATALOG.TSV`.
 

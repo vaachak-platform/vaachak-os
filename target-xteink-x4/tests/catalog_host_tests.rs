@@ -109,7 +109,7 @@ fn search_templates_fill_in() {
 #[test]
 fn http_request_and_head() {
     let u = parse("http://h.local:8080/opds?x=1").unwrap();
-    let req = build_get_request(&u, "application/atom+xml");
+    let req = build_get_request(&u, "application/atom+xml", None);
     assert!(req.starts_with("GET /opds?x=1 HTTP/1.1\r\nHost: h.local:8080\r\n"));
     assert!(req.contains("Connection: close\r\n"));
     assert!(req.ends_with("\r\n\r\n"));
@@ -397,26 +397,93 @@ fn long_pages_are_cut() {
 
 #[test]
 fn user_catalogs_file() {
-    let text = "\u{feff}# comment\n\nCalibre | http://192.168.1.20:8080/opds\nhttps://wolnelektury.pl/opds/\nBad | ftp://x\nEq = https://a.org/opds?x=1\n";
-    let list = catalog::sources::parse_user_catalogs(text);
+    use catalog::sources::*;
+    let text = "\u{feff}# comment\n\nCalibre | http://192.168.1.20:8080/opds | piyush | p|w d\nhttps://wolnelektury.pl/opds/\nBad | ftp://x\nEq = https://a.org/opds?x=1\nStandard Ebooks | https://standardebooks.org/feeds/opds | me@example.com\n";
+    let list = parse_user_catalogs(text);
+    let names: Vec<&str> = list.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(
-        list,
+        names,
+        ["Calibre", "wolnelektury.pl", "Eq", "Standard Ebooks"]
+    );
+    assert_eq!(list[0].user, "piyush");
+    assert_eq!(list[0].password, "p|w d");
+    assert_eq!(list[2].url, "https://a.org/opds?x=1");
+    // The template is all comments.
+    assert!(parse_user_catalogs(USER_CATALOGS_TEMPLATE).is_empty());
+
+    // Standard Ebooks: patron line switches to the full catalog and is not
+    // listed under My catalogs.
+    assert_eq!(standard_ebooks_start(&list), STANDARD_EBOOKS_FULL);
+    assert_eq!(standard_ebooks_start(&list[..3]), STANDARD_EBOOKS_NEW);
+    assert_eq!(listed_catalogs(&list), 3);
+    match start_page(Source::Mine, &list) {
+        StartPage::Menu(feed) => assert_eq!(feed.entries.len(), 3),
+        StartPage::Url(_) => panic!("menu expected"),
+    }
+
+    let creds = credentials(&list);
+    assert_eq!(
+        creds,
         vec![
             (
-                "Calibre".to_string(),
-                "http://192.168.1.20:8080/opds".to_string()
+                "192.168.1.20".to_string(),
+                "Basic cGl5dXNoOnB8dyBk".to_string()
             ),
             (
-                "wolnelektury.pl".to_string(),
-                "https://wolnelektury.pl/opds/".to_string()
+                "standardebooks.org".to_string(),
+                "Basic bWVAZXhhbXBsZS5jb206".to_string()
             ),
-            ("Eq".to_string(), "https://a.org/opds?x=1".to_string()),
         ]
     );
-    // The template is all comments.
-    assert!(
-        catalog::sources::parse_user_catalogs(catalog::sources::USER_CATALOGS_TEMPLATE).is_empty()
+
+    // Round trip through the file format keeps sign-ins.
+    let again = parse_user_catalogs(&format_user_catalogs(&list));
+    assert_eq!(again, list);
+}
+
+#[test]
+fn transfer_page_masks_and_keeps_passwords() {
+    use catalog::sources::*;
+    let stored = parse_user_catalogs("Calibre | http://h:8080/opds | u | secret\n");
+    let json = catalogs_json(&stored);
+    assert_eq!(
+        json,
+        r#"[{"name":"Calibre","url":"http://h:8080/opds","user":"u","password":"(saved)"}]"#
     );
+    assert!(!json.contains("secret"));
+
+    let mut edited = parse_catalog_form(
+        "Calibre home\thttp://h:8080/opds\tu\t(saved)\nNew \"one\"\thttps://n.org/opds\t\t\n",
+    )
+    .unwrap();
+    merge_saved_passwords(&mut edited, &stored);
+    assert_eq!(edited[0].password, "secret");
+    assert_eq!(edited[0].name, "Calibre home");
+    assert_eq!(edited[1].user, "");
+    assert!(catalogs_json(&edited).contains(r#""New \"one\"""#));
+
+    // A changed user does not inherit the old password.
+    let mut other = parse_catalog_form("C\thttp://h:8080/opds\tsomeone\t(saved)").unwrap();
+    merge_saved_passwords(&mut other, &stored);
+    assert_eq!(other[0].password, "");
+
+    assert!(parse_catalog_form("X\tnot a url\t\t").is_err());
+}
+
+#[test]
+fn basic_auth_header() {
+    use catalog::http::base64;
+    assert_eq!(base64(b""), "");
+    assert_eq!(base64(b"f"), "Zg==");
+    assert_eq!(base64(b"fo"), "Zm8=");
+    assert_eq!(base64(b"foo"), "Zm9v");
+    assert_eq!(
+        base64(b"Aladdin:open sesame"),
+        "QWxhZGRpbjpvcGVuIHNlc2FtZQ=="
+    );
+    let u = parse("https://standardebooks.org/feeds/opds").unwrap();
+    let req = build_get_request(&u, "*/*", Some("Basic Zm9v"));
+    assert!(req.ends_with("Connection: close\r\nAuthorization: Basic Zm9v\r\n\r\n"));
 }
 
 #[test]

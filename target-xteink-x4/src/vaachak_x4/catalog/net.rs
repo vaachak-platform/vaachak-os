@@ -45,6 +45,10 @@ pub enum NetError {
     Timeout,
     Status(u16),
     TooManyRedirects,
+    /// 401 with no sign-in saved for this catalog.
+    NeedsLogin,
+    /// 401 although a sign-in was sent.
+    LoginRejected,
     BadReply,
     /// The body callback stopped the transfer (card full, cancelled).
     Stopped,
@@ -74,6 +78,12 @@ impl NetError {
                 "The catalog is busy. Wait a minute and try again."
             }
             Self::Status(_) => "The catalog had a problem. Try again later.",
+            Self::NeedsLogin => {
+                "This catalog needs a sign-in. Add your user name and password on the Catalogs tab of Wi-Fi Transfer."
+            }
+            Self::LoginRejected => {
+                "The catalog did not accept the saved user name or password. Check them on the Catalogs tab of Wi-Fi Transfer."
+            }
             Self::TooManyRedirects => {
                 "The catalog kept sending the reader elsewhere. Try again later."
             }
@@ -144,6 +154,7 @@ enum Outcome {
 pub async fn get(
     stack: Stack<'_>,
     bufs: &mut NetBuffers,
+    creds: &[(String, String)],
     url: &str,
     accept: &str,
     on_head: &mut dyn FnMut(&ResponseHead),
@@ -151,7 +162,7 @@ pub async fn get(
 ) -> Result<(), NetError> {
     let mut current = String::from(url);
     for _ in 0..MAX_REDIRECTS {
-        match get_once(stack, bufs, &current, accept, on_head, on_body).await? {
+        match get_once(stack, bufs, creds, &current, accept, on_head, on_body).await? {
             Outcome::Done => return Ok(()),
             Outcome::Redirect(location) => {
                 let next = url::resolve(&current, &location).ok_or(NetError::BadReply)?;
@@ -185,6 +196,7 @@ async fn resolve_host(stack: Stack<'_>, host: &str) -> Result<embassy_net::IpAdd
 async fn get_once(
     stack: Stack<'_>,
     bufs: &mut NetBuffers,
+    creds: &[(String, String)],
     url: &str,
     accept: &str,
     on_head: &mut dyn FnMut(&ResponseHead),
@@ -192,7 +204,13 @@ async fn get_once(
 ) -> Result<Outcome, NetError> {
     let parts = url::parse(url).ok_or(NetError::BadAddress)?;
     let ip = resolve_host(stack, parts.host).await?;
-    let request = http::build_get_request(&parts, accept);
+    // A sign-in goes only to the host it was saved for, also after a
+    // redirect elsewhere.
+    let auth = creds
+        .iter()
+        .find(|(host, _)| host.eq_ignore_ascii_case(parts.host))
+        .map(|(_, value)| value.as_str());
+    let request = http::build_get_request(&parts, accept, auth);
     info!("catalog: GET {}", url);
 
     let NetBuffers {
@@ -223,7 +241,7 @@ async fn get_once(
             let result = exchange(&mut socket, request.as_bytes(), head, on_head, on_body).await;
             socket.close();
             let _ = socket.flush().await;
-            result
+            login_error(result, auth.is_some())
         }
         Scheme::Https => {
             // With the "alloc" feature TlsConfig already offers RSA
@@ -241,8 +259,16 @@ async fn get_once(
             if let Ok(mut socket) = tls.close().await.map_err(|(s, _)| s) {
                 socket.close();
             }
-            result
+            login_error(result, auth.is_some())
         }
+    }
+}
+
+fn login_error(result: Result<Outcome, NetError>, sent_auth: bool) -> Result<Outcome, NetError> {
+    match result {
+        Err(NetError::Status(401)) if sent_auth => Err(NetError::LoginRejected),
+        Err(NetError::Status(401)) => Err(NetError::NeedsLogin),
+        other => other,
     }
 }
 

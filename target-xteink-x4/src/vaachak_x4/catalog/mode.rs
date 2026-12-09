@@ -97,6 +97,8 @@ struct Session<'a> {
     kb_index: u8,
     shelf: Vec<ShelfBook>,
     card_titles: Vec<(String, String)>,
+    /// Saved sign-ins: (host, Authorization header value).
+    creds: Vec<(String, String)>,
     /// A new page is up: use a full refresh to clear ghosting.
     fresh_page: bool,
 }
@@ -145,23 +147,21 @@ pub async fn run_catalog_mode(
     let mapper = mapper(swap_buttons);
     let title = source.title();
 
-    // My catalogs: read the list first; no Wi-Fi needed to say it is empty.
-    let mut user_catalogs = Vec::new();
-    if source == Source::Mine {
-        user_catalogs = load_user_catalogs(sd);
-        if user_catalogs.is_empty() {
-            show_message(
-                screen,
-                title,
-                "No catalogs added yet",
-                "Add OPDS catalog addresses to VAACHAK/CATALOGS.TXT on the SD card, one per line, like: Calibre | http://192.168.1.20:8080/opds",
-                "Press Back to leave.",
-                true,
-            )
-            .await;
-            wait_back(&mapper).await;
-            return;
-        }
+    // Saved catalogs and sign-ins (Standard Ebooks patrons, My catalogs).
+    // An empty My catalogs needs no Wi-Fi to say so.
+    let user_catalogs = load_user_catalogs(sd);
+    if source == Source::Mine && sources::listed_catalogs(&user_catalogs) == 0 {
+        show_message(
+            screen,
+            title,
+            "No catalogs added yet",
+            "Add OPDS catalog addresses on the Catalogs tab of Wi-Fi Transfer, or in VAACHAK/CATALOGS.TXT on the SD card, one per line, like: Calibre | http://192.168.1.20:8080/opds",
+            "Press Back to leave.",
+            true,
+        )
+        .await;
+        wait_back(&mapper).await;
+        return;
     }
 
     if !wifi_cfg.has_credentials() || wifi_cfg.password().is_empty() {
@@ -315,6 +315,7 @@ pub async fn run_catalog_mode(
             kb_index: text_keyboard::default_index(),
             shelf,
             card_titles,
+            creds: sources::credentials(&user_catalogs),
             fresh_page: true,
         };
         session.run(stack, screen, &mapper, &user_catalogs).await;
@@ -348,10 +349,13 @@ async fn fail_and_wait(
     wait_back(mapper).await;
 }
 
-fn load_user_catalogs(sd: &SdStorage) -> Vec<(String, String)> {
-    let mut buf = [0u8; 2048];
-    match storage::read_chunk_in_x4(sd, sources::USER_CATALOGS_FILE, 0, &mut buf) {
-        Ok(n) => sources::parse_user_catalogs(&String::from_utf8_lossy(&buf[..n])),
+pub fn load_user_catalogs(sd: &SdStorage) -> Vec<sources::UserCatalog> {
+    match storage::file_size_in_x4(sd, sources::USER_CATALOGS_FILE) {
+        Ok(_) => sources::parse_user_catalogs(&read_x4_text(
+            sd,
+            sources::USER_CATALOGS_FILE,
+            sources::USER_CATALOGS_MAX_BYTES,
+        )),
         Err(_) => {
             // First visit: leave an example file to edit.
             let _ = storage::write_in_x4(
@@ -428,11 +432,11 @@ impl Session<'_> {
         stack: Stack<'_>,
         screen: &mut CatalogScreen<'_>,
         mapper: &ButtonMapper,
-        user_catalogs: &[(String, String)],
+        user_catalogs: &[sources::UserCatalog],
     ) {
         let start = match sources::start_page(self.source, user_catalogs) {
             StartPage::Menu(feed) => PageSource::Menu(feed),
-            StartPage::Url(u) => PageSource::Url(String::from(u)),
+            StartPage::Url(u) => PageSource::Url(u),
         };
         if !self.open(stack, screen, mapper, start, false).await {
             return;
@@ -530,6 +534,7 @@ impl Session<'_> {
         let fetch = net::get(
             stack,
             &mut self.bufs,
+            &self.creds,
             url,
             ACCEPT_FEED,
             &mut on_head,
@@ -901,6 +906,7 @@ impl Session<'_> {
         let fetch = net::get(
             stack,
             &mut self.bufs,
+            &self.creds,
             &href,
             ACCEPT_BOOK,
             &mut on_head,

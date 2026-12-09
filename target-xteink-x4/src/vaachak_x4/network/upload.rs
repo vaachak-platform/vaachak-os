@@ -541,6 +541,18 @@ where
         return ServerEvent::Nothing;
     }
 
+    if is_get && path == b"/catalogs" {
+        handle_catalogs_get(&mut socket, sd).await;
+        close_socket(&mut socket).await;
+        return ServerEvent::Nothing;
+    }
+
+    if is_post && path == b"/catalogs" {
+        handle_catalogs_save(&mut socket, sd, headers, initial_body).await;
+        close_socket(&mut socket).await;
+        return ServerEvent::Nothing;
+    }
+
     if is_get && path == b"/v2/stat" {
         handle_v2_stat(&mut socket, sd, target).await;
         close_socket(&mut socket).await;
@@ -624,6 +636,63 @@ where
     let _ = socket.flush().await;
     close_socket(&mut socket).await;
     ServerEvent::Nothing
+}
+
+/// Catalogs tab: the Get books > My catalogs list, passwords masked.
+async fn handle_catalogs_get(socket: &mut TcpSocket<'_>, sd: &SdStorage) {
+    use crate::vaachak_x4::catalog::sources;
+    let list = crate::vaachak_x4::catalog::mode::load_user_catalogs(sd);
+    let json = sources::catalogs_json(&list);
+    let _ = socket.write_all(HTTP_200_JSON).await;
+    let _ = socket.write_all(json.as_bytes()).await;
+    let _ = socket.flush().await;
+}
+
+/// Catalogs tab: save the edited list to /VAACHAK/CATALOGS.TXT. Passwords
+/// left as "(saved)" keep the stored ones.
+async fn handle_catalogs_save(
+    socket: &mut TcpSocket<'_>,
+    sd: &SdStorage,
+    headers: &[u8],
+    initial_body: &[u8],
+) {
+    use crate::vaachak_x4::catalog::sources;
+    if extract_content_length(headers).unwrap_or(0) > sources::USER_CATALOGS_MAX_BYTES {
+        send_error_response(
+            socket,
+            "The catalog list is too long. Remove some catalogs.",
+        )
+        .await;
+        return;
+    }
+    let mut body = alloc::vec![0u8; sources::USER_CATALOGS_MAX_BYTES];
+    let n = read_small_body(socket, headers, initial_body, &mut body).await;
+    let Ok(text) = core::str::from_utf8(&body[..n]) else {
+        send_error_response(socket, "The catalog list was not readable text. Try again.").await;
+        return;
+    };
+    let mut edited = match sources::parse_catalog_form(text) {
+        Ok(list) => list,
+        Err(msg) => {
+            send_error_response(socket, &msg).await;
+            return;
+        }
+    };
+    let stored = crate::vaachak_x4::catalog::mode::load_user_catalogs(sd);
+    sources::merge_saved_passwords(&mut edited, &stored);
+    let file = sources::format_user_catalogs(&edited);
+    if storage::write_in_x4(sd, sources::USER_CATALOGS_FILE, file.as_bytes()).is_err() {
+        send_error_response(
+            socket,
+            "The SD card could not be written. Check that it is inserted and has free space.",
+        )
+        .await;
+        return;
+    }
+    info!("upload: saved {} catalogs", edited.len());
+    let _ = socket.write_all(HTTP_200_TEXT).await;
+    let _ = socket.write_all(b"OK").await;
+    let _ = socket.flush().await;
 }
 
 async fn handle_v2_stat(socket: &mut TcpSocket<'_>, sd: &SdStorage, target: &[u8]) {

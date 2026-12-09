@@ -9,9 +9,37 @@ use super::url::UrlParts;
 
 pub const USER_AGENT: &str = "VaachakOS/0.1 (e-reader; +https://vaachak.org)";
 
+/// Standard base64 with padding, for HTTP Basic sign-in.
+pub fn base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b = [
+            chunk[0],
+            chunk.get(1).copied().unwrap_or(0),
+            chunk.get(2).copied().unwrap_or(0),
+        ];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        out.push(TABLE[(n >> 18) as usize & 63] as char);
+        out.push(TABLE[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[n as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
 /// GET request with the headers catalogs need. `accept` lists the types we
-/// can read; the connection is closed after one response.
-pub fn build_get_request(url: &UrlParts<'_>, accept: &str) -> String {
+/// can read; `authorization` is a full header value ("Basic ..."); the
+/// connection is closed after one response.
+pub fn build_get_request(url: &UrlParts<'_>, accept: &str, authorization: Option<&str>) -> String {
     let mut req = String::new();
     let _ = write!(req, "GET {} HTTP/1.1\r\nHost: {}", url.path, url.host);
     if !url.default_port() {
@@ -22,6 +50,11 @@ pub fn build_get_request(url: &UrlParts<'_>, accept: &str) -> String {
         "\r\nUser-Agent: {}\r\nAccept: {}\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n",
         USER_AGENT, accept
     );
+    if let Some(auth) = authorization {
+        // Insert before the blank line that ends the head.
+        req.truncate(req.len() - 2);
+        let _ = write!(req, "Authorization: {}\r\n\r\n", auth);
+    }
     req
 }
 
