@@ -259,12 +259,12 @@ pub async fn run_biscuit_wifi_setup_mode(
                 session.message = if session.saved_ok {
                     "Saved to /VAACHAK/SETTINGS.TXT"
                 } else {
-                    "Save failed; check SD card"
+                    "Could not save. Check SD card"
                 };
             } else if session.saved_ok {
                 session.message = "Saved to /VAACHAK/SETTINGS.TXT";
             } else {
-                session.message = "Save failed; check SD card";
+                session.message = "Could not save. Check SD card";
             }
             render_screen(epd, strip, delay, heading, body, &session, bumps, false).await;
             continue;
@@ -619,7 +619,7 @@ async fn scan_networks(
         Ok(r) => r,
         Err(e) => {
             info!("biscuit-wifi: radio init failed: {:?}", e);
-            return Err("Radio init failed");
+            return Err("Wi-Fi radio did not start");
         }
     };
 
@@ -627,7 +627,7 @@ async fn scan_networks(
         Ok(pair) => pair,
         Err(e) => {
             info!("biscuit-wifi: wifi::new failed: {:?}", e);
-            return Err("Wi-Fi init failed");
+            return Err("Wi-Fi did not start");
         }
     };
 
@@ -637,7 +637,7 @@ async fn scan_networks(
 
     if let Err(e) = wifi_ctrl.start_async().await {
         info!("biscuit-wifi: start failed: {:?}", e);
-        return Err("Wi-Fi start failed");
+        return Err("Wi-Fi did not start");
     }
 
     let mut scan_session = WifiSetupSession::new(SetupConfig {
@@ -667,7 +667,7 @@ async fn scan_networks(
         Err(e) => {
             info!("biscuit-wifi: scan failed: {:?}", e);
             let _ = wifi_ctrl.stop_async().await;
-            return Err("Scan failed; retry near router");
+            return Err("No networks found. Move closer");
         }
     };
 

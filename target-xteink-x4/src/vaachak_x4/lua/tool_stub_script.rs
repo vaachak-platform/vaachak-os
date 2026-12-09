@@ -138,7 +138,7 @@ impl LuaToolStubScreen {
             source: LuaToolStubSource::BuiltInFallback,
             title: LuaToolText::from_str(app.display_name),
             line1: LuaToolText::from_str(app.detail),
-            line2: LuaToolText::from_str("Upload APP.TOM + MAIN.LUA over Wi-Fi Transfer."),
+            line2: LuaToolText::from_str("Copy this tool's folder again with Wi-Fi."),
             line3: LuaToolText::from_str("Back exits safely to Tools."),
             footer,
         }

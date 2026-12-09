@@ -61,18 +61,18 @@ pub enum NetworkTimeError {
 impl NetworkTimeError {
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::MissingCredentials => "missing Wi-Fi",
-            Self::RadioInit => "radio init failed",
-            Self::WifiInit => "Wi-Fi init failed",
-            Self::WifiConfig => "Wi-Fi config failed",
-            Self::WifiStart => "Wi-Fi start failed",
-            Self::WifiConnect => "Wi-Fi connect failed",
-            Self::DhcpTimeout => "DHCP timeout",
-            Self::DnsFailed => "DNS failed",
-            Self::UdpBind => "UDP bind failed",
-            Self::UdpSend => "NTP send failed",
-            Self::Timeout => "NTP timeout",
-            Self::InvalidPacket => "invalid NTP packet",
+            Self::MissingCredentials => "no Wi-Fi saved",
+            Self::RadioInit => "Wi-Fi radio did not start",
+            Self::WifiInit => "Wi-Fi did not start",
+            Self::WifiConfig => "Wi-Fi settings not accepted",
+            Self::WifiStart => "Wi-Fi did not start",
+            Self::WifiConnect => "could not join Wi-Fi",
+            Self::DhcpTimeout => "router gave no address",
+            Self::DnsFailed => "no internet access",
+            Self::UdpBind => "network error",
+            Self::UdpSend => "time server unreachable",
+            Self::Timeout => "time server did not reply",
+            Self::InvalidPacket => "bad reply from time server",
             Self::Cancelled => "cancelled",
         }
     }
@@ -158,12 +158,12 @@ pub async fn run_time_sync_mode(
             heading,
             body,
             &[
-                "Wi-Fi credentials missing",
-                "Set wifi_ssid and wifi_pass in",
-                "_x4/SETTINGS.TXT",
-                "Password is never shown",
+                "No Wi-Fi network saved yet",
+                "Open Settings > Wi-Fi networks",
+                "and pick your network first",
+                "",
             ],
-            Some("Press BACK to exit"),
+            Some("Press Back to leave"),
             bumps,
             false,
         )
@@ -220,7 +220,7 @@ pub async fn run_time_sync_mode(
             let status = if save_ok {
                 "Saved to /VAACHAK/TIME.TXT"
             } else {
-                "Synced, save failed"
+                "Could not save to the SD card"
             };
             render_time_screen(
                 epd,
@@ -229,7 +229,7 @@ pub async fn run_time_sync_mode(
                 heading,
                 body,
                 &["Time synced", time_line, date_line, status],
-                Some("Press BACK to exit"),
+                Some("Press Back to leave"),
                 bumps,
                 false,
             )
@@ -245,9 +245,10 @@ pub async fn run_time_sync_mode(
 
             let mut err_buf = [0u8; 72];
             let err_len = stack_fmt(&mut err_buf, |w| {
-                let _ = write!(w, "Sync failed: {}", err.as_str());
+                let _ = write!(w, "Could not set clock: {}", err.as_str());
             });
-            let err_line = core::str::from_utf8(&err_buf[..err_len]).unwrap_or("Sync failed");
+            let err_line =
+                core::str::from_utf8(&err_buf[..err_len]).unwrap_or("Could not set the clock");
             render_time_screen(
                 epd,
                 strip,
@@ -259,7 +260,7 @@ pub async fn run_time_sync_mode(
                     "Wi-Fi Transfer can still be used",
                     "Try again later",
                 ],
-                Some("Press BACK to exit"),
+                Some("Press Back to leave"),
                 bumps,
                 false,
             )

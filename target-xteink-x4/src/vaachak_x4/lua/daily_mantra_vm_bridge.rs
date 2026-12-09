@@ -83,9 +83,7 @@ pub fn build_daily_mantra_vm_sd_runtime_for_day(
                 mantras,
                 runtime_selected_day,
             );
-            screen
-                .footer
-                .set("VM execution failed; fallback parser used");
+            screen.footer.set("Showing mantras in simple mode");
             return screen;
         }
     };
@@ -123,9 +121,7 @@ pub fn build_daily_mantra_vm_sd_runtime_for_day(
             screen
         }
         Err(_) => {
-            screen
-                .footer
-                .set("VM execution failed; fallback parser used");
+            screen.footer.set("Showing mantras in simple mode");
             screen
         }
     }
@@ -259,6 +255,6 @@ capabilities = ["display", "input", "storage", "time"]
             "Monday|Om Shanti|Peace.\n",
         );
         assert_eq!(screen.subtitle(), "Day: Monday");
-        assert_eq!(screen.footer(), "VM execution failed; fallback parser used");
+        assert_eq!(screen.footer(), "Showing mantras in simple mode");
     }
 }

@@ -2527,8 +2527,8 @@ impl HomeApp {
             Err(_) => {
                 self.flashcards_screen = FlashcardsScreen::diagnostic(
                     flashcards_script::FlashcardsSource::ManifestInvalidUtf8,
-                    "APP.TOM is not valid UTF-8",
-                    "Re-upload the Flashcards manifest",
+                    "Flashcards app file is damaged",
+                    "Copy the FLASHCARDS folder again",
                 );
                 return;
             }
@@ -2555,8 +2555,8 @@ impl HomeApp {
             Err(_) => {
                 self.flashcards_screen = FlashcardsScreen::diagnostic(
                     flashcards_script::FlashcardsSource::ScriptInvalidUtf8,
-                    "MAIN.LUA is not valid UTF-8",
-                    "Re-upload the Flashcards script",
+                    "Flashcards app file is damaged",
+                    "Copy the FLASHCARDS folder again",
                 );
                 return;
             }
@@ -2591,8 +2591,8 @@ impl HomeApp {
             Err(_) => {
                 self.flashcards_screen = FlashcardsScreen::diagnostic(
                     flashcards_script::FlashcardsSource::TopicIndexInvalidUtf8,
-                    "TOPICS/INDEX.TXT is not valid UTF-8",
-                    "Re-upload the topic index",
+                    "Topic list file is damaged",
+                    "Copy TOPICS/INDEX.TXT again",
                 );
                 return;
             }
@@ -2656,8 +2656,8 @@ impl HomeApp {
             Err(_) => {
                 self.flashcards_screen = FlashcardsScreen::diagnostic(
                     flashcards_script::FlashcardsSource::TopicCardsInvalidUtf8,
-                    "CARDS.TXT is not valid UTF-8",
-                    "Re-upload the selected topic cards",
+                    "This topic's cards are damaged",
+                    "Copy its CARDS.TXT again",
                 );
                 return;
             }
@@ -2962,8 +2962,8 @@ impl HomeApp {
                     self.lua_tool_screen = LuaToolStubScreen::diagnostic(
                         self.lua_tool_index,
                         tool_stub_script::LuaToolStubSource::MissingManifest,
-                        "Lua tool APP.TOM is missing",
-                        "Upload APP.TOM with Wi-Fi Transfer",
+                        "This tool's files are missing",
+                        "Copy its app folder with Wi-Fi",
                     );
                     return;
                 }
@@ -2974,8 +2974,8 @@ impl HomeApp {
                 self.lua_tool_screen = LuaToolStubScreen::diagnostic(
                     self.lua_tool_index,
                     tool_stub_script::LuaToolStubSource::ManifestInvalidUtf8,
-                    "APP.TOM is not valid UTF-8",
-                    "Re-upload the manifest file",
+                    "This tool's files are damaged",
+                    "Copy its app folder again",
                 );
                 return;
             }
@@ -2989,8 +2989,8 @@ impl HomeApp {
                     self.lua_tool_screen = LuaToolStubScreen::diagnostic(
                         self.lua_tool_index,
                         tool_stub_script::LuaToolStubSource::MissingEntry,
-                        "Lua tool MAIN.LUA is missing",
-                        "Upload MAIN.LUA with Wi-Fi Transfer",
+                        "This tool's files are missing",
+                        "Copy its app folder with Wi-Fi",
                     );
                     return;
                 }
@@ -3001,8 +3001,8 @@ impl HomeApp {
                 self.lua_tool_screen = LuaToolStubScreen::diagnostic(
                     self.lua_tool_index,
                     tool_stub_script::LuaToolStubSource::ScriptInvalidUtf8,
-                    "MAIN.LUA is not valid UTF-8",
-                    "Re-upload the script file",
+                    "This tool's files are damaged",
+                    "Copy its app folder again",
                 );
                 return;
             }
@@ -3047,8 +3047,8 @@ impl HomeApp {
                         self.lua_tool_screen = LuaToolStubScreen::diagnostic(
                             self.lua_tool_index,
                             tool_stub_script::LuaToolStubSource::ScriptInvalidUtf8,
-                            "QUOTES.TXT is not valid UTF-8",
-                            "Re-upload quote data",
+                            "Quotes file is damaged",
+                            "Copy QUOTES.TXT again",
                         );
                     }
                 },
@@ -3056,8 +3056,8 @@ impl HomeApp {
                     self.lua_tool_screen = LuaToolStubScreen::diagnostic(
                         self.lua_tool_index,
                         tool_stub_script::LuaToolStubSource::MissingEntry,
-                        "Missing QUOTES.TXT",
-                        "Upload quote data with Wi-Fi Transfer",
+                        "Quotes file is missing",
+                        "Copy QUOTES.TXT with Wi-Fi",
                     );
                 }
             }
@@ -3172,8 +3172,8 @@ impl HomeApp {
                     self.lua_game_screen = LuaGameStubScreen::diagnostic(
                         self.lua_game_index,
                         game_stub_script::LuaGameStubSource::MissingManifest,
-                        "Missing APP.TOM",
-                        "Upload the app folder with Wi-Fi Transfer",
+                        "This game's files are missing",
+                        "Copy its app folder with Wi-Fi",
                     );
                     return;
                 }
@@ -3185,8 +3185,8 @@ impl HomeApp {
                 self.lua_game_screen = LuaGameStubScreen::diagnostic(
                     self.lua_game_index,
                     game_stub_script::LuaGameStubSource::ManifestInvalidUtf8,
-                    "APP.TOM is not valid UTF-8",
-                    "Replace APP.TOM and reopen the app",
+                    "An app file is damaged",
+                    "Copy the app folder again",
                 );
                 return;
             }
@@ -3200,8 +3200,8 @@ impl HomeApp {
                     self.lua_game_screen = LuaGameStubScreen::diagnostic(
                         self.lua_game_index,
                         game_stub_script::LuaGameStubSource::MissingEntry,
-                        "Missing MAIN.LUA",
-                        "Upload MAIN.LUA and reopen the app",
+                        "This game's files are missing",
+                        "Copy its app folder with Wi-Fi",
                     );
                     return;
                 }
@@ -3213,8 +3213,8 @@ impl HomeApp {
                 self.lua_game_screen = LuaGameStubScreen::diagnostic(
                     self.lua_game_index,
                     game_stub_script::LuaGameStubSource::ScriptInvalidUtf8,
-                    "MAIN.LUA is not valid UTF-8",
-                    "Replace MAIN.LUA and reopen the app",
+                    "An app file is damaged",
+                    "Copy the app folder again",
                 );
                 return;
             }

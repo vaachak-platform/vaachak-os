@@ -186,7 +186,7 @@ impl LuaGameStubScreen {
             source: LuaGameStubSource::BuiltInFallback,
             title: LuaGameText::from_str(app.display_name),
             line1: LuaGameText::from_str(app.detail),
-            line2: LuaGameText::from_str("Upload APP.TOM + MAIN.LUA over Wi-Fi Transfer."),
+            line2: LuaGameText::from_str("Copy this game's folder again with Wi-Fi."),
             line3: LuaGameText::from_str("Use Back to return to Games."),
             footer,
         }

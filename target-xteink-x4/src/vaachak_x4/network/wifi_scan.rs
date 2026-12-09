@@ -236,7 +236,7 @@ impl WifiSetupSession {
                     self.message = "Saved to /VAACHAK/SETTINGS.TXT";
                 } else {
                     self.state = WifiSetupState::Error;
-                    self.message = "Save failed";
+                    self.message = "Could not save. Check SD card";
                 }
             }
             TextKeyboardAction::None => {}
@@ -279,7 +279,16 @@ pub async fn run_wifi_scan_mode(
         Ok(r) => r,
         Err(e) => {
             info!("wifi-setup: radio init failed: {:?}", e);
-            render_error(epd, strip, delay, heading, body, "Radio init failed", bumps).await;
+            render_error(
+                epd,
+                strip,
+                delay,
+                heading,
+                body,
+                "Wi-Fi radio did not start",
+                bumps,
+            )
+            .await;
             drain_until_back_or_select(&mapper).await;
             return;
         }
@@ -289,7 +298,16 @@ pub async fn run_wifi_scan_mode(
         Ok(pair) => pair,
         Err(e) => {
             info!("wifi-setup: wifi::new failed: {:?}", e);
-            render_error(epd, strip, delay, heading, body, "Wi-Fi init failed", bumps).await;
+            render_error(
+                epd,
+                strip,
+                delay,
+                heading,
+                body,
+                "Wi-Fi did not start",
+                bumps,
+            )
+            .await;
             drain_until_back_or_select(&mapper).await;
             return;
         }
@@ -307,7 +325,7 @@ pub async fn run_wifi_scan_mode(
             delay,
             heading,
             body,
-            "Wi-Fi start failed",
+            "Wi-Fi did not start",
             bumps,
         )
         .await;
@@ -462,7 +480,7 @@ async fn scan_networks(
         Ok(list) => list,
         Err(e) => {
             info!("wifi-setup: scan failed: {:?}", e);
-            session.message = "Scan failed; hold OK to rescan";
+            session.message = "No networks found. Hold OK";
             return;
         }
     };

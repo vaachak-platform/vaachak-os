@@ -142,43 +142,43 @@ impl LuaPanchangScreen {
     pub fn missing_manifest() -> Self {
         diagnostic_screen(
             LuaPanchangSource::MissingManifest,
-            "Missing /VAACHAK/APPS/PANCHANG/APP.TOM",
-            "Upload APP.TOM with Wi-Fi Transfer",
+            "Panchang app files are missing",
+            "Copy the PANCHANG app folder again",
         )
     }
     pub fn missing_entry() -> Self {
         diagnostic_screen(
             LuaPanchangSource::MissingEntry,
-            "Missing /VAACHAK/APPS/PANCHANG/MAIN.LUA",
-            "Upload MAIN.LUA with Wi-Fi Transfer",
+            "Panchang app files are missing",
+            "Copy the PANCHANG app folder again",
         )
     }
     pub fn missing_data() -> Self {
         diagnostic_screen(
             LuaPanchangSource::MissingData,
-            "Missing /VAACHAK/APPS/PANCHANG/DATA/Y2026.TXT",
-            "Upload Y2026.TXT with Wi-Fi Transfer",
+            "Panchang data file is missing",
+            "Copy Y2026.TXT again with Wi-Fi",
         )
     }
     pub fn invalid_manifest_utf8() -> Self {
         diagnostic_screen(
             LuaPanchangSource::ManifestInvalidUtf8,
-            "APP.TOM is not valid UTF-8",
-            "Replace APP.TOM on SD card",
+            "An app file is damaged",
+            "Copy the app folder again",
         )
     }
     pub fn invalid_script_utf8() -> Self {
         diagnostic_screen(
             LuaPanchangSource::ScriptInvalidUtf8,
-            "MAIN.LUA is not valid UTF-8",
-            "Replace MAIN.LUA on SD card",
+            "An app file is damaged",
+            "Copy the app folder again",
         )
     }
     pub fn invalid_data_utf8() -> Self {
         diagnostic_screen(
             LuaPanchangSource::DataInvalidUtf8,
-            "Y2026.TXT is not valid UTF-8",
-            "Replace Y2026.TXT on SD card",
+            "Y2026.TXT is damaged",
+            "Copy Y2026.TXT again with Wi-Fi",
         )
     }
     pub fn invalid_manifest_contract() -> Self {

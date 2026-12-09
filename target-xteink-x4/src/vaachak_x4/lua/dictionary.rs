@@ -248,7 +248,7 @@ impl DictionaryState {
                 self.entries.clear();
                 self.selected = 0;
                 self.loaded_from_sd = false;
-                self.status_line = "parse failed: dictionary JSON empty".to_string();
+                self.status_line = "The dictionary file is empty".to_string();
                 self.refresh_display_cache();
                 Err(self.status_line.clone())
             }
@@ -256,7 +256,7 @@ impl DictionaryState {
                 self.entries.clear();
                 self.selected = 0;
                 self.loaded_from_sd = false;
-                self.status_line = format!("parse failed: {}", err);
+                self.status_line = format!("Could not read the dictionary: {}", err);
                 self.refresh_display_cache();
                 Err(self.status_line.clone())
             }
@@ -335,10 +335,10 @@ impl DictionaryState {
     pub fn mark_parse_failed(&mut self, reason: &str) {
         self.entries.clear();
         self.loaded_from_sd = false;
-        if reason.starts_with("parse failed:") {
+        if reason.starts_with("Could not read") {
             self.status_line = reason.to_string();
         } else {
-            self.status_line = format!("parse failed: {}", reason);
+            self.status_line = format!("Could not read the dictionary: {}", reason);
         }
         self.refresh_display_cache();
     }
