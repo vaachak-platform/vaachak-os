@@ -1,0 +1,60 @@
+# cargo-deny policy for Vaachak OS. Run with: cargo deny check
+# CI: .github/workflows/security-scan.yml
+
+[graph]
+targets = [
+    "riscv32imc-unknown-none-elf",
+    "x86_64-unknown-linux-gnu",
+]
+all-features = false
+
+[advisories]
+version = 2
+# Unmaintained notices only fail for crates we depend on directly; the
+# transitive ones (paste via esp-hal, ttf-parser via fontdue, unsafe-libyaml
+# via esp-config build scripts) come from pinned upstream crates.
+unmaintained = "workspace"
+yanked = "warn"
+ignore = [
+    # heapless 0.8 is required by embassy-net / embassy-sync and the workspace.
+    # The fixes exist only in heapless 0.9.4+ (already used where possible).
+    # Vaachak does not use the affected types (Deque, IndexMap, spsc,
+    # SortedLinkedList, pool/treiber stack); host and firmware code use only
+    # String and Vec. Remove these when embassy moves to heapless 0.9.
+    { id = "RUSTSEC-2026-0574", reason = "heapless 0.8 FindMutView not used" },
+    { id = "RUSTSEC-2026-0575", reason = "heapless 0.8 spsc not used" },
+    { id = "RUSTSEC-2026-0576", reason = "heapless 0.8 IndexMap not used" },
+    { id = "RUSTSEC-2026-0577", reason = "heapless 0.8 affected Drop paths not used" },
+    { id = "RUSTSEC-2026-0578", reason = "heapless 0.8 SortedLinkedList not used" },
+    { id = "RUSTSEC-2026-0579", reason = "heapless 0.8 Deque not used" },
+    { id = "RUSTSEC-2026-0580", reason = "heapless 0.8 pool/treiber stack not used" },
+    { id = "RUSTSEC-2026-0581", reason = "heapless 0.8 Deque not used" },
+    { id = "RUSTSEC-2026-0582", reason = "heapless 0.8 IndexMap not used" },
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "ISC",
+    "0BSD",
+    "Zlib",
+    "Unlicense",
+    "BSL-1.0",
+    "Unicode-3.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# Async fork of embedded-sdmmc used for SD-card access.
+allow-git = ["https://github.com/hansmrtn/embedded-sdmmc-rs"]

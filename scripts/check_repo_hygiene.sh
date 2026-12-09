@@ -16,9 +16,9 @@ fail() {
 [ -f target-xteink-x4/src/vaachak_x4/apps/home.rs ] || fail "missing Vaachak X4 Home app"
 [ -f target-xteink-x4/src/vaachak_x4/x4_apps/apps/reader/mod.rs ] || fail "missing Vaachak X4 Reader app"
 
-if [ -d docs ]; then
-  fail "docs/ should not exist; documentation is consolidated into README.md, ARCHITECTURE.md, USERGUIDE.md, SCOPE.md, and ROADMAP.md"
-fi
+for required in SECURITY.md CONTRIBUTING.md LICENSE deny.toml docs/DEVELOPMENT.md docs/QUALITY_GATES.md docs/UI_DESIGN.md; do
+  [ -f "$required" ] || fail "missing $required"
+done
 
 if find . -maxdepth 1 \
   \( -name '*.zip' \
@@ -75,7 +75,7 @@ if rg -n 'pulp_os::|package = "x4-os"|x4-kernel =' Cargo.toml target-xteink-x4/C
 fi
 
 if rg -n -i 'phase[[:space:]_-]*[0-9]|README-APPLY|overlay|patch deliverable|deliverable zip|repair pack' \
-  README.md ARCHITECTURE.md USERGUIDE.md SCOPE.md ROADMAP.md AGENTS.md .github --glob '*.md' --glob '*.yml' --glob '*.yaml' >/tmp/vaachak_doc_delivery_refs.txt; then
+  README.md ARCHITECTURE.md USERGUIDE.md SCOPE.md ROADMAP.md AGENTS.md SECURITY.md CONTRIBUTING.md docs .github --glob '*.md' --glob '*.yml' --glob '*.yaml' >/tmp/vaachak_doc_delivery_refs.txt; then
   cat /tmp/vaachak_doc_delivery_refs.txt >&2
   fail "delivery-history references remain in current docs or workflows"
 fi

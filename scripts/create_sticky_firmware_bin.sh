@@ -2,7 +2,7 @@
 # Build the Vaachak firmware for the Seeed reTerminal Sticky (ESP32-S3).
 #
 # Needs the Espressif Rust toolchain for Xtensa, installed with espup:
-#   cargo install espup --locked && espup install && . ~/export-esp.sh
+#   cargo install espup --locked && espup install --toolchain-version 1.98.0.0 && . ~/export-esp.sh
 #
 # Output: dist/vaachak-sticky/vaachak-sticky.bin (+ ELF and checksums)
 set -euo pipefail

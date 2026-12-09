@@ -1,8 +1,21 @@
-# Vaachak X4 Firmware
+# Vaachak OS (वाचक) for Xteink X4 and reTerminal Sticky
 
-Vaachak is a neutral Rust reference firmware for the Xteink X4 e-ink reader. It is intended for people who want to use the X4 as an open reader and for developers who want a practical Rust starting point for ESP32-C3 e-ink firmware.
+[![CI](https://github.com/vaachak-platform/vaachak-os/actions/workflows/ci.yml/badge.svg)](https://github.com/vaachak-platform/vaachak-os/actions/workflows/ci.yml)
+[![Lint & Static Analysis](https://github.com/vaachak-platform/vaachak-os/actions/workflows/lint.yml/badge.svg)](https://github.com/vaachak-platform/vaachak-os/actions/workflows/lint.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=vaachak-platform_vaachak-os&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=vaachak-platform_vaachak-os)
+[![CodeQL Security Scan](https://github.com/vaachak-platform/vaachak-os/actions/workflows/codeql.yml/badge.svg)](https://github.com/vaachak-platform/vaachak-os/actions/workflows/codeql.yml)
+[![Dependency Security Scan](https://github.com/vaachak-platform/vaachak-os/actions/workflows/security-scan.yml/badge.svg)](https://github.com/vaachak-platform/vaachak-os/actions/workflows/security-scan.yml)
+[![Releases](https://img.shields.io/github/v/release/vaachak-platform/vaachak-os?label=Releases)](https://github.com/vaachak-platform/vaachak-os/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Language: Rust no_std](https://img.shields.io/badge/Rust-no__std-orange.svg)](https://docs.rust-embedded.org/book/)
+[![Hardware: Xteink X4 · Sticky](https://img.shields.io/badge/Hardware-Xteink_X4_·_reTerminal_Sticky-black.svg)](docs/DEVELOPMENT.md)
+[![Target: E-Ink](https://img.shields.io/badge/Optimized_for-E--Ink-black.svg)](docs/UI_DESIGN.md)
 
-Vaachak includes a reader, Wi-Fi transfer, first-boot SD provisioning, custom fonts, dictionary data, flashcards, random sleep images, and an SD-loaded Lua app model. Host-prepared EPUB caches add properly shaped Hindi, Sanskrit, and Gujarati book rendering without running a large Indic shaping engine on the device.
+Vaachak OS is open Rust firmware for small e-ink readers. It runs on the Xteink X4 (ESP32-C3, 800 × 480) and builds for the Seeed reTerminal Sticky (ESP32-S3). It is part of the Vaachak platform alongside [Leisure Vaachak](https://github.com/vaachak-platform/vaachak-mobile) for Android and [Vaachak Study](https://github.com/vaachak-platform/vaachak-study).
+
+Vaachak includes a reader, Wi-Fi transfer, first-boot SD provisioning, custom fonts, dictionary data, flashcards, random sleep images, and an SD-loaded Lua app model. Host-prepared EPUB caches add properly shaped Hindi, Sanskrit, and Gujarati book rendering without running a large Indic shaping engine on the device. The interface uses Atkinson Hyperlegible Next, sized per device, with one consistent e-ink design across Home, Library, Reader, Settings and apps.
+
+**Documentation:** [user guide](USERGUIDE.md) · [development and flashing](docs/DEVELOPMENT.md) · [UI design system](docs/UI_DESIGN.md) · [quality gates](docs/QUALITY_GATES.md) · [architecture](ARCHITECTURE.md) · [scope](SCOPE.md) · [roadmap](ROADMAP.md) · [screenshots](SCREENSHOTS.md) · [security](SECURITY.md) · [contributing](CONTRIBUTING.md)
 
 ## Included capabilities
 
@@ -18,20 +31,9 @@ Vaachak includes a reader, Wi-Fi transfer, first-boot SD provisioning, custom fo
 - Flashcards with text and image topics under `/VAACHAK/APPS/FLASHCRD`.
 - Random sleep images under `/VAACHAK/SLEEP`.
 
-## Repository documentation policy
+## Repository documentation
 
-Release documentation is consolidated into these root files:
-
-```text
-README.md
-ARCHITECTURE.md
-USERGUIDE.md
-SCOPE.md
-ROADMAP.md
-SCREENSHOTS.md
-```
-
-The repository intentionally keeps first-release documentation in root files only, so CI hygiene can keep release guidance in one visible place. Screenshot references live in [`SCREENSHOTS.md`](SCREENSHOTS.md), with image assets in `screenshots/`.
+User-facing and release documentation lives in root files (`README.md`, `USERGUIDE.md`, `ARCHITECTURE.md`, `SCOPE.md`, `ROADMAP.md`, `SCREENSHOTS.md`). Developer guides live in [`docs/`](docs/): [development and flashing](docs/DEVELOPMENT.md), the [UI design system](docs/UI_DESIGN.md) and the [quality gates](docs/QUALITY_GATES.md) that CI enforces. Security reporting is in [`SECURITY.md`](SECURITY.md) and contribution rules in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Screenshots
 
@@ -93,7 +95,7 @@ Validated device screenshots:
 
 ## Build latest firmware
 
-Install Rust and the X4 target, then build:
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the full setup, host tests and the reTerminal Sticky build. Install Rust and the X4 target, then build:
 
 ```bash
 rustup target add riscv32imc-unknown-none-elf
@@ -155,4 +157,12 @@ Vaachak is inspired by or informed by:
 - CrossPoint Reader: Xteink-compatible firmware and partition-layout awareness.
 - Lua-reader experiments such as CrossLuaReader-style SD apps, bounded host APIs, and data-driven app folders.
 
-Vaachak is not official Xteink firmware. Flashing custom firmware can fail on unsupported devices. Keep recovery options available.
+## Quality and security
+
+Every pull request runs the [CI](.github/workflows/ci.yml) build for both boards and host tests, [lint](.github/workflows/lint.yml) (rustfmt and Clippy), [SonarCloud](.github/workflows/sonar.yml) analysis with Clippy findings and host-test coverage, [CodeQL](.github/workflows/codeql.yml) for Rust and workflows, and a [dependency scan](.github/workflows/security-scan.yml) with cargo-deny (RustSec advisories, licenses and sources). Dependabot keeps Cargo crates and actions current. See [quality gates](docs/QUALITY_GATES.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE). Bundled fonts keep their own licenses (Atkinson Hyperlegible Next is under the SIL Open Font License).
+
+Vaachak is not official Xteink or Seeed firmware. Flashing custom firmware can fail on unsupported devices. Keep recovery options available.

@@ -6,21 +6,27 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   validate:
     name: Validate Vaachak
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
-      - name: Install Rust target
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: riscv32imc-unknown-none-elf
+      # rust-toolchain.toml installs stable with the X4 target on first use.
+      - name: Install Rust toolchain
+        run: rustup show && rustup target add x86_64-unknown-linux-gnu
 
       - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Repository hygiene
         run: |
@@ -46,6 +52,9 @@ jobs:
       - name: Rust format
         run: cargo fmt --all --check
 
+      - name: Host tests
+        run: cargo test -p vaachak-core -p target-xteink-x4 --target x86_64-unknown-linux-gnu --tests
+
       - name: Check X4 target package
         run: cargo check -p target-xteink-x4 --target riscv32imc-unknown-none-elf
 
@@ -57,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
       # esp-rs/xtensa-toolchain@v1 downloads an install script that no
       # longer exists upstream (404), so install the toolchain with espup.
@@ -78,7 +87,7 @@ jobs:
           [ -n "${LIBCLANG_PATH:-}" ] && echo "LIBCLANG_PATH=$LIBCLANG_PATH" >> "$GITHUB_ENV" || true
 
       - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: sticky
 
@@ -92,7 +101,7 @@ jobs:
           -Zbuild-std=core,alloc
 
       - name: Upload Sticky ELF
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: vaachak-sticky-elf
           path: target/xtensa-esp32s3-none-elf/release/target-xteink-x4

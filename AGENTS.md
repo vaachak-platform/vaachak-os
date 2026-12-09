@@ -12,7 +12,7 @@ The active firmware target is `target-xteink-x4`. New functionality should be ad
 
 ## UI direction
 
-Home remains a Biscuit-style category launcher. Internal pages use CrossInk-style chrome with fixed Inter UI typography. Reader/book fonts remain separate from OS chrome.
+Every screen follows docs/UI_DESIGN.md: Atkinson Hyperlegible Next chrome, the shared header, boxed tabs, rows and footer from `ui/crossink_internal.rs`. Home is the only card-based screen. Reader/book fonts remain separate from OS chrome.
 
 ## Naming and artifacts
 
