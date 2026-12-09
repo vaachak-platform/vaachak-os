@@ -503,6 +503,11 @@ impl AppManager {
             }
 
             let actions: &[_] = with_app!(active, self, |app| app.quick_actions());
+            self.quick_menu.title = if active == AppId::Reader {
+                "Reading"
+            } else {
+                "Options"
+            };
             self.quick_menu.show(actions);
             self.launcher.ctx.mark_dirty(self.quick_menu.region());
             Transition::None

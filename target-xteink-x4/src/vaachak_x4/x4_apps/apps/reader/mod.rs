@@ -2361,15 +2361,15 @@ impl ReaderApp {
         // - bookmark actions must remain first and shared by TXT/EPUB
         // - display/accessibility/font actions follow the bookmark controls
         // - EPUB-only navigation actions remain after shared reader actions
-        self.qa_buf[n] = QuickAction::trigger(QA_BOOKMARK_TOGGLE, "Add or Remove Bookmark", "Mark");
+        self.qa_buf[n] = QuickAction::trigger(QA_BOOKMARK_TOGGLE, "Bookmark this page", "Add");
         n += 1;
 
-        self.qa_buf[n] = QuickAction::trigger(QA_BOOKMARKS, "Bookmarks", "List");
+        self.qa_buf[n] = QuickAction::trigger(QA_BOOKMARKS, "Bookmarks", "\u{203A}");
         n += 1;
 
         self.qa_buf[n] = QuickAction::cycle(
             QA_THEME,
-            "Reading Theme",
+            "Spacing",
             self.reading_theme_idx,
             reader_state::THEME_NAMES,
         );
@@ -2385,7 +2385,7 @@ impl ReaderApp {
 
         self.qa_buf[n] = QuickAction::cycle(
             QA_FONT_SIZE,
-            "Book Font",
+            "Text size",
             self.book_font_size_idx,
             fonts::FONT_SIZE_NAMES,
         );
@@ -2393,7 +2393,7 @@ impl ReaderApp {
 
         self.qa_buf[n] = QuickAction::cycle(
             QA_SHOW_PROGRESS,
-            "Show Progress",
+            "Progress bar",
             self.show_progress_chrome as u8,
             SHOW_PROGRESS_OPTIONS,
         );
@@ -2401,7 +2401,7 @@ impl ReaderApp {
 
         self.qa_buf[n] = QuickAction::cycle(
             QA_SD_FONT_SOURCE,
-            "Font Source",
+            "Font",
             self.sd_font_cycle_value(),
             SD_FONT_SOURCE_OPTIONS,
         );
@@ -2432,14 +2432,14 @@ impl ReaderApp {
         n += 1;
 
         if self.is_epub && self.epub.toc.as_ref().map_or(false, |t| !t.is_empty()) {
-            self.qa_buf[n] = QuickAction::trigger(QA_TOC, "Table of Contents", "TOC");
+            self.qa_buf[n] = QuickAction::trigger(QA_TOC, "Chapters", "\u{203A}");
             n += 1;
         }
 
         if self.is_epub && self.epub.spine.len() > 1 {
-            self.qa_buf[n] = QuickAction::trigger(QA_PREV_CHAPTER, "Previous Chapter", "Ch-");
+            self.qa_buf[n] = QuickAction::trigger(QA_PREV_CHAPTER, "Previous chapter", "\u{203A}");
             n += 1;
-            self.qa_buf[n] = QuickAction::trigger(QA_NEXT_CHAPTER, "Next Chapter", "Ch+");
+            self.qa_buf[n] = QuickAction::trigger(QA_NEXT_CHAPTER, "Next chapter", "\u{203A}");
             n += 1;
         }
 

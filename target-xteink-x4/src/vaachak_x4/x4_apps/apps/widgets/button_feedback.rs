@@ -183,11 +183,14 @@ impl ButtonFeedback {
             return DEFAULT_SETTINGS_TABS[next];
         }
 
-        if self.mode == LabelMode::Reader
-            && reader_quick_menu_open
-            && matches!(action, Action::Select)
-        {
-            return "OK";
+        if self.mode == LabelMode::Reader && reader_quick_menu_open {
+            match action {
+                Action::Select => return "OK",
+                Action::Back => return "Close",
+                Action::PrevJump => return "\u{2039} Less",
+                Action::NextJump => return "More \u{203A}",
+                _ => {}
+            }
         }
 
         default_action_label(self.mode, action)
