@@ -7,6 +7,7 @@ pub mod calendar_script;
 pub mod catalog_bridge;
 pub mod daily_mantra_script;
 pub mod flashcards_script;
+pub mod flashcards_srs;
 pub mod runtime_probe;
 pub mod sd_manifest_reader_bridge;
 

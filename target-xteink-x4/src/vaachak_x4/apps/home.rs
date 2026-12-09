@@ -21,6 +21,7 @@ use crate::vaachak_x4::lua::flashcards_script::{
     self, FlashcardsScreen, LUA_FLASHCARDS_APP_FOLDER, LUA_FLASHCARDS_APP_MARKER,
     LUA_FLASHCARDS_ENTRY_FILE, LUA_FLASHCARDS_MANIFEST_FILE,
 };
+use crate::vaachak_x4::lua::flashcards_srs::{self, Grade};
 use crate::vaachak_x4::lua::game_stub_script::{self, LuaGameStubScreen};
 use crate::vaachak_x4::lua::grid_games::{
     GridMove, MemoryCardsState, MinesweeperState, SudokuState,
@@ -377,6 +378,18 @@ pub struct HomeApp {
     flashcards_show_back: bool,
     flashcards_image_buf: Vec<u8>,
     flashcards_image_ready: bool,
+    /// Topic opened to browse every card in order instead of studying.
+    flashcards_browse: bool,
+    /// Build the study queue on the next load.
+    flashcards_session_pending: bool,
+    flashcards_save_pending: bool,
+    flashcards_session_topic: String,
+    flashcards_progress: flashcards_srs::Progress,
+    flashcards_keys: Vec<u32>,
+    flashcards_queue: Vec<u16>,
+    flashcards_queue_pos: usize,
+    flashcards_today: u32,
+    flashcards_reviewed: u16,
 
     recent_book: [u8; RECENT_BUF_LEN],
     recent_book_len: usize,
@@ -485,6 +498,16 @@ impl HomeApp {
             flashcards_show_back: false,
             flashcards_image_buf: Vec::new(),
             flashcards_image_ready: false,
+            flashcards_browse: false,
+            flashcards_session_pending: false,
+            flashcards_save_pending: false,
+            flashcards_session_topic: String::new(),
+            flashcards_progress: flashcards_srs::Progress::default(),
+            flashcards_keys: Vec::new(),
+            flashcards_queue: Vec::new(),
+            flashcards_queue_pos: 0,
+            flashcards_today: 0,
+            flashcards_reviewed: 0,
             recent_book: [0u8; RECENT_BUF_LEN],
             recent_book_len: 0,
             recent_record: None,
@@ -2600,6 +2623,7 @@ impl HomeApp {
     fn load_lua_flashcards(&mut self, k: &mut KernelHandle<'_>) {
         self.flashcards_image_buf.clear();
         self.flashcards_image_ready = false;
+        self.save_flashcards_progress(k);
         let mut manifest_buf = [0u8; 768];
         let manifest_len = match k.read_lua_app_file_start(
             LUA_FLASHCARDS_APP_FOLDER,
@@ -2733,13 +2757,32 @@ impl HomeApp {
 
         let mut cards_buf = alloc::vec::Vec::new();
         cards_buf.resize(FLASHCARDS_CARD_DATA_BUF_LEN, 0);
-        let cards_len = match k.read_lua_flashcards_topic_cards_start(topic_folder, &mut cards_buf)
-        {
-            Ok((_size, len)) => len,
+        let cards_read = k
+            .read_lua_flashcards_topic_cards_start(topic_folder, &mut cards_buf)
+            .or_else(|_| {
+                k.read_lua_flashcards_topic_file_start(
+                    topic_folder,
+                    flashcards_script::LUA_FLASHCARDS_TSV_FILE,
+                    &mut cards_buf,
+                )
+            });
+        let cards_len = match cards_read {
+            Ok((size, len)) => {
+                // A file larger than the buffer ends mid-line: drop the partial card.
+                if (size as usize) > len {
+                    cards_buf[..len]
+                        .iter()
+                        .rposition(|b| *b == b'\n')
+                        .map(|i| i + 1)
+                        .unwrap_or(len)
+                } else {
+                    len
+                }
+            }
             Err(_) => {
                 self.flashcards_screen = FlashcardsScreen::diagnostic(
                     flashcards_script::FlashcardsSource::MissingTopicCards,
-                    "Selected topic CARDS.TXT is missing",
+                    "Selected topic has no CARDS.TXT or CARDS.TSV",
                     "Expected TOPICS/<TOPIC>/CARDS.TXT",
                 );
                 return;
@@ -2751,11 +2794,28 @@ impl HomeApp {
                 self.flashcards_screen = FlashcardsScreen::diagnostic(
                     flashcards_script::FlashcardsSource::TopicCardsInvalidUtf8,
                     "This topic's cards are damaged",
-                    "Copy its CARDS.TXT again",
+                    "Copy its CARDS.TXT or CARDS.TSV again",
                 );
                 return;
             }
         };
+
+        let topic = flashcards_script::topic_at(topic_index, self.flashcards_topic_index);
+        let topic_name = topic.map(|t| t.name).unwrap_or(topic_folder);
+        if self.flashcards_session_pending {
+            let kind = topic
+                .map(|t| t.kind)
+                .unwrap_or(flashcards_script::FlashcardsTopicKind::Text);
+            self.start_flashcards_session(k, topic_folder, cards, kind);
+        }
+
+        if !self.flashcards_browse {
+            if self.flashcards_queue_pos >= self.flashcards_queue.len() {
+                self.flashcards_screen = self.flashcards_done_screen(topic_name);
+                return;
+            }
+            self.flashcards_card_index = self.flashcards_queue[self.flashcards_queue_pos] as usize;
+        }
 
         let card_count = flashcards_script::card_count(cards);
         if card_count > 0 {
@@ -2772,6 +2832,28 @@ impl HomeApp {
             self.flashcards_card_index,
             self.flashcards_show_back,
         );
+        if !self.flashcards_browse
+            && self.flashcards_screen.source == flashcards_script::FlashcardsSource::SdLuaScript
+        {
+            let left = self.flashcards_queue.len() - self.flashcards_queue_pos;
+            if self.flashcards_show_back {
+                self.flashcards_screen
+                    .footer
+                    .set("Left again | Up hard | OK good | Right easy");
+                if self.flashcards_screen.line3().starts_with("Select hides") {
+                    self.flashcards_screen
+                        .line3
+                        .set("How well did you know it?");
+                }
+            } else {
+                self.flashcards_screen.footer.set("OK shows answer | ");
+                flashcards_script::push_usize(&mut self.flashcards_screen.footer, left);
+                self.flashcards_screen.footer.push_str(" to study");
+                if self.flashcards_screen.line3().starts_with("Select shows") {
+                    self.flashcards_screen.line3.set("");
+                }
+            }
+        }
         if self.flashcards_screen.is_image_card() {
             let image_ref = String::from(self.flashcards_screen.image_file());
             self.load_lua_flashcards_image(k, topic_folder, image_ref.as_str());
@@ -2781,6 +2863,126 @@ impl HomeApp {
             LUA_FLASHCARDS_APP_MARKER,
             self.flashcards_screen.source.label()
         );
+    }
+
+    /// Reads the topic's progress, picks the study day and queues the cards
+    /// due today plus today's new cards.
+    fn start_flashcards_session(
+        &mut self,
+        k: &mut KernelHandle<'_>,
+        topic_folder: &str,
+        cards: &str,
+        kind: flashcards_script::FlashcardsTopicKind,
+    ) {
+        self.flashcards_session_pending = false;
+        self.flashcards_keys = flashcards_script::card_keys_for_topic(cards, kind);
+        let mut buf = alloc::vec![0u8; flashcards_srs::FLASHCARDS_PROGRESS_BUF_LEN];
+        self.flashcards_progress = match k.read_lua_flashcards_topic_file_start(
+            topic_folder,
+            flashcards_srs::FLASHCARDS_PROGRESS_FILE,
+            &mut buf,
+        ) {
+            Ok((_size, len)) => core::str::from_utf8(&buf[..len])
+                .map(flashcards_srs::Progress::parse)
+                .unwrap_or_default(),
+            Err(_) => flashcards_srs::Progress::default(),
+        };
+        if !self.time_status_loaded {
+            self.load_time_status(k);
+        }
+        let uptime = k.uptime_secs();
+        self.flashcards_today = flashcards_srs::study_day(
+            self.time_cache.live_unix(uptime),
+            self.time_cache.display_unix(uptime),
+            self.flashcards_progress.day,
+        );
+        self.flashcards_progress.day = self.flashcards_today;
+        self.flashcards_progress
+            .retain_keys(self.flashcards_keys.as_slice());
+        self.flashcards_queue = flashcards_srs::build_queue(
+            self.flashcards_keys.as_slice(),
+            &self.flashcards_progress,
+            self.flashcards_today,
+        );
+        self.flashcards_queue_pos = 0;
+        self.flashcards_reviewed = 0;
+        self.flashcards_session_topic = String::from(topic_folder);
+        // Saves the study day, so a clockless device counts sessions.
+        self.flashcards_save_pending = true;
+        self.save_flashcards_progress(k);
+    }
+
+    fn save_flashcards_progress(&mut self, k: &mut KernelHandle<'_>) {
+        if !self.flashcards_save_pending || self.flashcards_session_topic.is_empty() {
+            return;
+        }
+        self.flashcards_save_pending = false;
+        let data = self.flashcards_progress.serialize();
+        if k.write_lua_flashcards_topic_progress(
+            self.flashcards_session_topic.as_str(),
+            data.as_bytes(),
+        )
+        .is_err()
+        {
+            log::warn!("flashcards: could not save PROGRESS.TXT");
+        }
+    }
+
+    fn grade_flashcard(&mut self, grade: Grade) {
+        let Some(&card) = self.flashcards_queue.get(self.flashcards_queue_pos) else {
+            return;
+        };
+        let Some(&key) = self.flashcards_keys.get(card as usize) else {
+            return;
+        };
+        self.flashcards_progress
+            .grade(key, grade, self.flashcards_today);
+        if grade == Grade::Again
+            && self.flashcards_queue.len() < flashcards_srs::FLASHCARDS_MAX_QUEUE * 2
+        {
+            self.flashcards_queue.push(card);
+        }
+        self.flashcards_reviewed = self.flashcards_reviewed.saturating_add(1);
+        self.flashcards_queue_pos += 1;
+        self.flashcards_show_back = false;
+        self.flashcards_save_pending = true;
+    }
+
+    fn flashcards_done_screen(&self, topic_name: &str) -> FlashcardsScreen {
+        let keys = self.flashcards_keys.as_slice();
+        let today = self.flashcards_today;
+        let mut screen = FlashcardsScreen::fallback();
+        screen.source = flashcards_script::FlashcardsSource::SdLuaScript;
+        screen.topic.set(topic_name);
+        screen.card_count = keys.len();
+        if keys.is_empty() {
+            screen.line1.set("No cards in this topic");
+        } else if self.flashcards_reviewed == 0 {
+            screen.line1.set("Nothing due today");
+        } else {
+            screen.line1.set("Done for today: ");
+            flashcards_script::push_usize(&mut screen.line1, self.flashcards_reviewed as usize);
+            screen.line1.push_str(" reviews");
+        }
+        match flashcards_srs::next_due_after(keys, &self.flashcards_progress, today) {
+            Some(day) if day == today + 1 => screen.line2.set("Next review: tomorrow"),
+            Some(day) => {
+                screen.line2.set("Next review in ");
+                flashcards_script::push_usize(&mut screen.line2, (day - today) as usize);
+                screen.line2.push_str(" days");
+            }
+            None => screen.line2.set("No reviews scheduled"),
+        }
+        screen
+            .line3
+            .set("OK browses all cards; Back returns to topics");
+        let (_due, _new, learned) =
+            flashcards_srs::topic_counts(keys, &self.flashcards_progress, today);
+        screen.footer.set("Learned ");
+        flashcards_script::push_usize(&mut screen.footer, learned);
+        screen.footer.push_str(" of ");
+        flashcards_script::push_usize(&mut screen.footer, keys.len());
+        screen
     }
 
     fn load_lua_flashcards_image(
@@ -3637,10 +3839,14 @@ impl HomeApp {
     }
 
     fn on_event_lua_flashcards(&mut self, event: ActionEvent, ctx: &mut AppContext) -> Transition {
+        if self.flashcards_topic_open && !self.flashcards_browse {
+            return self.on_event_flashcards_study(event, ctx);
+        }
         match event {
             ActionEvent::Press(Action::Back) | ActionEvent::LongPress(Action::Back) => {
                 if self.flashcards_topic_open {
                     self.flashcards_topic_open = false;
+                    self.flashcards_browse = false;
                     self.flashcards_show_back = false;
                     self.flashcards_image_buf.clear();
                     self.flashcards_image_ready = false;
@@ -3700,6 +3906,8 @@ impl HomeApp {
                     self.flashcards_show_back = !self.flashcards_show_back;
                 } else {
                     self.flashcards_topic_open = true;
+                    self.flashcards_browse = false;
+                    self.flashcards_session_pending = true;
                     self.flashcards_card_index = 0;
                     self.flashcards_show_back = false;
                 }
@@ -3709,6 +3917,46 @@ impl HomeApp {
             }
             _ => Transition::None,
         }
+    }
+
+    /// Study mode: OK (or any key) shows the answer, then the answer is graded
+    /// Left = again, Up = hard, OK or Down = good, Right = easy.
+    fn on_event_flashcards_study(
+        &mut self,
+        event: ActionEvent,
+        ctx: &mut AppContext,
+    ) -> Transition {
+        let ActionEvent::Press(action) = event else {
+            if matches!(event, ActionEvent::LongPress(Action::Back)) {
+                return self.on_event_flashcards_study(ActionEvent::Press(Action::Back), ctx);
+            }
+            return Transition::None;
+        };
+        let done = self.flashcards_queue_pos >= self.flashcards_queue.len()
+            && !self.flashcards_session_pending;
+        match action {
+            Action::Back => {
+                self.flashcards_topic_open = false;
+                self.flashcards_show_back = false;
+                self.flashcards_image_buf.clear();
+                self.flashcards_image_ready = false;
+            }
+            Action::Select if done => {
+                self.flashcards_browse = true;
+                self.flashcards_card_index = 0;
+                self.flashcards_show_back = false;
+            }
+            _ if done => return Transition::None,
+            Action::Menu => return Transition::None,
+            _ if !self.flashcards_show_back => self.flashcards_show_back = true,
+            Action::PrevJump => self.grade_flashcard(Grade::Again),
+            Action::Prev => self.grade_flashcard(Grade::Hard),
+            Action::Select | Action::Next => self.grade_flashcard(Grade::Good),
+            Action::NextJump => self.grade_flashcard(Grade::Easy),
+        }
+        self.needs_load_flashcards = true;
+        ctx.request_full_redraw();
+        Transition::None
     }
 
     fn on_event_lua_calendar(&mut self, event: ActionEvent, ctx: &mut AppContext) -> Transition {

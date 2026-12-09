@@ -39,6 +39,21 @@ fn is_safe_flashcards_image_file(file: &str) -> bool {
         .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_' || *b == b'-')
 }
 
+fn flashcards_topic_data_path(topic_folder: &str, name: &str) -> Result<String> {
+    if !is_safe_flashcards_topic_folder(topic_folder) {
+        return Err(Error::new(
+            ErrorKind::InvalidData,
+            "flashcards_topic_folder",
+        ));
+    }
+    if !matches!(name, "CARDS.TXT" | "CARDS.TSV" | "PROGRESS.TXT") {
+        return Err(Error::new(ErrorKind::InvalidData, "flashcards_topic_file"));
+    }
+    let mut path = String::new();
+    let _ = write!(path, "VAACHAK/APPS/FLASHCRD/TOPICS/{}", topic_folder);
+    Ok(path)
+}
+
 // synchronous API surface for apps
 //
 // borrows the Kernel for the duration of an app lifecycle method;
@@ -291,6 +306,31 @@ impl<'k> KernelHandle<'k> {
         let mut path = String::new();
         let _ = write!(path, "VAACHAK/APPS/FLASHCRD/TOPICS/{}", topic_folder);
         storage::read_file_start_in_path(&self.kernel.sd, path.as_str(), "CARDS.TXT", buf)
+    }
+
+    /// Reads `CARDS.TXT`, `CARDS.TSV` or `PROGRESS.TXT` in
+    /// `/VAACHAK/APPS/FLASHCRD/TOPICS/<TOPIC>/`.
+    #[inline]
+    pub fn read_lua_flashcards_topic_file_start(
+        &mut self,
+        topic_folder: &str,
+        name: &str,
+        buf: &mut [u8],
+    ) -> Result<(u32, usize)> {
+        let path = flashcards_topic_data_path(topic_folder, name)?;
+        storage::read_file_start_in_path(&self.kernel.sd, path.as_str(), name, buf)
+    }
+
+    /// Writes `PROGRESS.TXT` in `/VAACHAK/APPS/FLASHCRD/TOPICS/<TOPIC>/`.
+    #[inline]
+    pub fn write_lua_flashcards_topic_progress(
+        &mut self,
+        topic_folder: &str,
+        data: &[u8],
+    ) -> Result<()> {
+        let name = "PROGRESS.TXT";
+        let path = flashcards_topic_data_path(topic_folder, name)?;
+        storage::write_file_in_path(&self.kernel.sd, path.as_str(), name, data)
     }
 
     /// Reads `/VAACHAK/APPS/FLASHCRD/TOPICS/<TOPIC>/IMG/<NAME>.X4B`.
