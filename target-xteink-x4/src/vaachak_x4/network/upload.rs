@@ -1355,13 +1355,27 @@ async fn handle_manager_download(socket: &mut TcpSocket<'_>, sd: &SdStorage, tar
         return;
     };
 
-    let _ = socket
-        .write_all(
-            b"HTTP/1.0 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"",
-        )
-        .await;
-    let _ = socket.write_all(name.as_bytes()).await;
-    let _ = socket.write_all(b"\"\r\nConnection: close\r\n\r\n").await;
+    // ?v=1 on a .BMP shows it in the page (Screenshots tab) instead of
+    // downloading it
+    let inline_bmp = query_value(target, b"v") == Some(b"1".as_slice())
+        && name.len() > 4
+        && name[name.len() - 4..].eq_ignore_ascii_case(".BMP");
+
+    if inline_bmp {
+        let _ = socket
+            .write_all(
+                b"HTTP/1.0 200 OK\r\nContent-Type: image/bmp\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+            )
+            .await;
+    } else {
+        let _ = socket
+            .write_all(
+                b"HTTP/1.0 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"",
+            )
+            .await;
+        let _ = socket.write_all(name.as_bytes()).await;
+        let _ = socket.write_all(b"\"\r\nConnection: close\r\n\r\n").await;
+    }
 
     let mut chunk = [0u8; 512];
     let mut offset = 0u32;

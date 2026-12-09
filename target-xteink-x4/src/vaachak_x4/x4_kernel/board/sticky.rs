@@ -385,6 +385,12 @@ pub fn read_buttons(hw: &mut InputHw) -> Option<Button> {
     }
 }
 
+// Power is itself a chord on this board, so there is no Power + button
+// combination left over; screenshots are X4-only for now
+pub fn read_power_chord(_hw: &mut InputHw) -> Option<Button> {
+    None
+}
+
 // cell voltage in mV from the BQ27220 (0 when the gauge does not answer;
 // the UI treats 0 as unknown)
 pub fn read_battery_adc_mv(hw: &mut InputHw) -> u16 {

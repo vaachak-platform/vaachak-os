@@ -107,6 +107,9 @@ impl ButtonMapper {
             Event::Release(b) => ActionEvent::Release(self.map_button(b)),
             Event::LongPress(b) => ActionEvent::LongPress(self.map_button(b)),
             Event::Repeat(b) => ActionEvent::Repeat(self.map_button(b)),
+            // the kernel handles chords itself; anything that maps one
+            // anyway sees a harmless release
+            Event::PowerChord(b) => ActionEvent::Release(self.map_button(b)),
         }
     }
 }

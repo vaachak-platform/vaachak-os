@@ -104,6 +104,26 @@ Library lists the newest books first. Books the X4 adds itself, from Get books o
 
 Use Wi-Fi Transfer to copy files into `/VAACHAK` without removing the SD card. Keep folder and file names uppercase and 8.3-safe when possible.
 
+## Take screenshots
+
+Hold **Power** and press **Down**. The X4 redraws the screen into a black and white BMP (480 x 800 in portrait, about 47 KB), saves it as `/VAACHAK/SHOTS/SHOT0001.BMP`, `SHOT0002.BMP` and so on, and shows "Screenshot saved" for a moment. The note is not part of the picture. A short press of Power still opens the quick menu (it now opens when you let go), and holding Power alone still puts the X4 to sleep.
+
+To get the screenshots off the card, open **Wi-Fi Transfer** and use the **Screenshots** tab, which shows each one with Download and Delete buttons.
+
+### Screenshots over USB, for documentation
+
+With the X4 plugged into a computer by USB, `tools/x4_screenshot.py` can press buttons and pull screenshots straight to the computer as PNG files, without touching the card:
+
+```bash
+pip install pyserial pillow
+tools/x4_screenshot.py shot home.png          # what is on screen now
+tools/x4_screenshot.py key down               # right, left, ok, back, up, down, power
+tools/x4_screenshot.py long back              # long press
+tools/x4_screenshot.py run screens.txt --out screenshots/raw
+```
+
+A `run` script has one command per line (`key ok`, `long back`, `wait 1.5`, `shot reader-library`, `shot-sd`), so a whole tour of the screens can be captured again after each UI change. [`docs/screens.txt`](docs/screens.txt) is the tour for release notes (36 screens, about 3 minutes): `tools/x4_screenshot.py run docs/screens.txt --out screenshots/release`. Close any serial monitor first, since only one program can hold the port. Any serial terminal works too: send `key down`, `shot`, `shot usb` or `help` followed by Enter.
+
 ## Add Lua apps
 
 Create a folder under `/VAACHAK/APPS`:

@@ -263,6 +263,16 @@ pub fn read_buttons(hw: &mut InputHw) -> Option<Button> {
     decode_ladder(mv1, ROW1_THRESHOLDS).or_else(|| decode_ladder(mv2, ROW2_THRESHOLDS))
 }
 
+// while Power is held, read_buttons always reports Power; this reads the
+// ladders on their own so a second button pressed during the hold
+// (Power + Down = screenshot) can still be seen
+pub fn read_power_chord(hw: &mut InputHw) -> Option<Button> {
+    let mv1 = read_averaged!(hw.adc, &mut hw.row1);
+    let mv2 = read_averaged!(hw.adc, &mut hw.row2);
+
+    decode_ladder(mv2, ROW2_THRESHOLDS).or_else(|| decode_ladder(mv1, ROW1_THRESHOLDS))
+}
+
 // ADC millivolts at the divider; drivers::battery scales to the cell
 pub fn read_battery_adc_mv(hw: &mut InputHw) -> u16 {
     read_averaged!(hw.adc, &mut hw.battery)

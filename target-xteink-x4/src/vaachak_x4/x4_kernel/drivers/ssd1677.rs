@@ -107,7 +107,7 @@ where
 
     // rotation as addressed in panel RAM: the logical rotation plus the
     // board's mounting offset (half a turn on the reTerminal Sticky)
-    const fn panel_rotation(&self) -> Rotation {
+    pub const fn panel_rotation(&self) -> Rotation {
         if crate::vaachak_x4::x4_kernel::board::profile::PANEL_ROTATE_180 {
             match self.rotation {
                 Rotation::Deg0 => Rotation::Deg180,
@@ -281,7 +281,8 @@ where
         self.init_done = true;
     }
 
-    fn transform_region(&self, x: u16, y: u16, w: u16, h: u16) -> (u16, u16, u16, u16) {
+    // logical rect -> physical panel-RAM rect for the current rotation
+    pub fn transform_region(&self, x: u16, y: u16, w: u16, h: u16) -> (u16, u16, u16, u16) {
         match self.panel_rotation() {
             Rotation::Deg0 => (x, y, w, h),
             Rotation::Deg90 => (WIDTH - y - h, x, h, w),
