@@ -1994,12 +1994,12 @@ impl ReaderApp {
         use crate::vaachak_x4::network::time_status;
         if self.time_cache.is_none() {
             let mut buf = [0u8; 512];
-            self.time_cache = Some(
-                match k.read_app_data_start(time_status::TIME_FILE, &mut buf) {
-                    Ok((_, n)) if n > 0 => time_status::parse_time_txt(&buf[..n]),
-                    _ => time_status::TimeCache::default(),
-                },
-            );
+            let mut cache = match k.read_app_data_start(time_status::TIME_FILE, &mut buf) {
+                Ok((_, n)) if n > 0 => time_status::parse_time_txt(&buf[..n]),
+                _ => time_status::TimeCache::default(),
+            };
+            time_status::apply_ram_sync(&mut cache);
+            self.time_cache = Some(cache);
         }
         let mut out = StackFmt::<12>::new();
         let live = self

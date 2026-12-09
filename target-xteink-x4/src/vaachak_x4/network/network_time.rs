@@ -201,7 +201,20 @@ pub async fn run_time_sync_mode(
             let cache = time_status::TimeCache::synced(result.unix, now_uptime, result.ip, "ntp");
             let mut buf = [0u8; TIME_STATUS_BUF_LEN];
             let n = time_status::write_time_txt(&cache, &mut buf);
-            let save_ok = storage::write_in_x4(sd, time_status::TIME_FILE, &buf[..n]).is_ok();
+            time_status::remember_sync(result.unix, now_uptime);
+            let mut save = storage::write_in_x4(sd, time_status::TIME_FILE, &buf[..n]);
+            if save.is_err() {
+                // One retry: a busy card or a stale handle often clears.
+                save = storage::write_in_x4(sd, time_status::TIME_FILE, &buf[..n]);
+            }
+            if let Err(ref e) = save {
+                info!(
+                    "time: TIME.TXT save failed kind={:?} at {}",
+                    e.kind(),
+                    e.source_tag()
+                );
+            }
+            let save_ok = save.is_ok();
 
             let mut time_buf = [0u8; 72];
             let time_len = stack_fmt(&mut time_buf, |w| {
@@ -217,11 +230,20 @@ pub async fn run_time_sync_mode(
             });
             let date_line = core::str::from_utf8(&date_buf[..date_len]).unwrap_or("Date synced");
 
-            let status = if save_ok {
-                "Saved to /VAACHAK/TIME.TXT"
-            } else {
-                "Could not save to the SD card"
+            let status = match save.as_ref().map_err(|e| e.kind()) {
+                Ok(()) => "Saved to /VAACHAK/TIME.TXT",
+                Err(crate::vaachak_x4::x4_kernel::error::ErrorKind::OpenDir) => {
+                    "Not saved: the VAACHAK folder could not be opened. Clock works until restart."
+                }
+                Err(crate::vaachak_x4::x4_kernel::error::ErrorKind::OpenFile) => {
+                    "Not saved: TIME.TXT could not be opened. Clock works until restart."
+                }
+                Err(crate::vaachak_x4::x4_kernel::error::ErrorKind::NoCard) => {
+                    "Not saved: SD card busy. Clock works until restart."
+                }
+                Err(_) => "Not saved: writing TIME.TXT failed. Clock works until restart.",
             };
+            let _ = save_ok;
             render_time_screen(
                 epd,
                 strip,
@@ -290,6 +312,7 @@ pub fn save_time_result_to_sd(
     uptime_secs: u32,
     source: &'static str,
 ) -> bool {
+    time_status::remember_sync(result.unix, uptime_secs);
     let cache = time_status::TimeCache::synced(result.unix, uptime_secs, result.ip, source);
     let mut buf = [0u8; TIME_STATUS_BUF_LEN];
     let n = time_status::write_time_txt(&cache, &mut buf);

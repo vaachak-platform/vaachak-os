@@ -1917,6 +1917,7 @@ impl HomeApp {
             Ok((_size, n)) if n > 0 => time_status::parse_time_txt(&buf[..n]),
             _ => time_status::TimeCache::default(),
         };
+        time_status::apply_ram_sync(&mut self.time_cache);
         self.time_status_loaded = true;
         self.needs_load_time_status = false;
     }

@@ -790,3 +790,32 @@ mod tests {
         assert_eq!(parse_ntp_unix_seconds(&[0; 16]), None);
     }
 }
+
+// Last successful sync kept in RAM for this boot, so the clock works even
+// when TIME.TXT could not be written (for example a read-only or full card).
+static RAM_SYNC_UNIX: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+static RAM_SYNC_UPTIME: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+
+/// Remember a successful sync for the rest of this boot.
+pub fn remember_sync(unix: u64, uptime_secs: u32) {
+    use core::sync::atomic::Ordering;
+    RAM_SYNC_UPTIME.store(uptime_secs, Ordering::Relaxed);
+    RAM_SYNC_UNIX.store(unix.min(u64::from(u32::MAX)) as u32, Ordering::Relaxed);
+}
+
+/// Prefer this boot's in-memory sync over an older (or missing) TIME.TXT.
+pub fn apply_ram_sync(cache: &mut TimeCache) {
+    use core::sync::atomic::Ordering;
+    let unix = u64::from(RAM_SYNC_UNIX.load(Ordering::Relaxed));
+    if unix == 0 {
+        return;
+    }
+    let uptime = RAM_SYNC_UPTIME.load(Ordering::Relaxed);
+    let newer = match (cache.last_sync_unix, cache.last_sync_uptime_secs) {
+        (Some(file_unix), Some(_)) => unix > file_unix,
+        _ => true,
+    };
+    if newer || !cache.last_sync_ok {
+        *cache = TimeCache::synced(unix, uptime, None, "ntp");
+    }
+}
