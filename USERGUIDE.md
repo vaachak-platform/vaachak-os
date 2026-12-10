@@ -4,6 +4,28 @@
 
 See [`SCREENSHOTS.md`](SCREENSHOTS.md) for screen-by-screen references.
 
+## Install a release
+
+Download the files for your device from the [latest release](https://github.com/vaachak-platform/vaachak-os/releases/latest) and install [espflash](https://github.com/esp-rs/espflash) (`cargo install espflash --locked`). Connect the device by USB-C; wake it first if no port appears.
+
+Xteink X4:
+
+```bash
+sha256sum -c SHA256SUMS.txt
+espflash write-bin --chip esp32c3 0x0 rustfirmware.bin
+```
+
+Seeed reTerminal Sticky:
+
+```bash
+sha256sum -c SHA256SUMS-sticky.txt
+espflash write-bin --chip esp32s3 0x0 vaachak-sticky.bin
+```
+
+On macOS, check the files with `shasum -a 256 -c` instead of `sha256sum -c`. The `.bin` files are full flash images: bootloader, the standard X4 / CrossPoint partition table and Vaachak. Your SD card is not touched, so books, settings and reading positions stay. Settings > About shows the installed version.
+
+Coming from Vaachak 1.0.0, the partition table is the same, and first boot adds only the SD-card files that are missing. One change to know: a short press of Power now opens the quick menu when you let go, which makes room for the Power + Down screenshot chord.
+
 ## Build from source
 
 ```bash
@@ -134,7 +156,7 @@ tools/x4_screenshot.py long back              # long press
 tools/x4_screenshot.py run screens.txt --out screenshots/raw
 ```
 
-A `run` script has one command per line (`key ok`, `long back`, `wait 1.5`, `shot reader-library`, `shot-sd`), so a whole tour of the screens can be captured again after each UI change. [`docs/screens.txt`](docs/screens.txt) is the tour for release notes (36 screens, about 3 minutes): `tools/x4_screenshot.py run docs/screens.txt --out screenshots/release`. Close any serial monitor first, since only one program can hold the port. Any serial terminal works too: send `key down`, `shot`, `shot usb` or `help` followed by Enter.
+A `run` script has one command per line (`key ok`, `long back`, `wait 1.5`, `shot reader-library`, `shot-sd`), so a whole tour of the screens can be captured again after each UI change. [`docs/screens.txt`](docs/screens.txt) is the tour for release notes (38 screens, about 3 minutes): `tools/x4_screenshot.py run docs/screens.txt --out screenshots/release`. Close any serial monitor first, since only one program can hold the port. Any serial terminal works too: send `key down`, `shot`, `shot usb` or `help` followed by Enter.
 
 ## Add Lua apps
 
@@ -327,8 +349,4 @@ The repository contains an example SD card tree under:
 examples/sd-card/VAACHAK
 ```
 
-The release output also includes sleep images under:
-
-```text
-dist/vaachak-x4/sd-card/VAACHAK/SLEEP
-```
+Copy the folders you want from it to `/VAACHAK` on the card.

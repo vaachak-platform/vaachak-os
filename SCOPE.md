@@ -2,7 +2,7 @@
 
 ## In scope
 
-Vaachak is scoped as an Xteink X4 reader-first firmware.
+Vaachak is scoped as a reader-first firmware for the Xteink X4, with a build for the Seeed reTerminal Sticky.
 
 Current in-scope areas:
 
@@ -10,10 +10,14 @@ Current in-scope areas:
 - X4/CrossPoint-compatible partition table preservation.
 - TXT and EPUB reading with visible loading/cache progress, bookmarks, title cache, prepared cache metadata, reader settings, and footer-safe pagination.
 - Bionic Reading, Guide Dots, sunlight-fading mitigation, and reader font support.
-- Biscuit-style Home dashboard with CrossInk-style internal pages.
+- Home with a Continue reading card and category tiles, and consistent internal pages that follow docs/UI_DESIGN.md.
+- Get books from free OPDS catalogs (Project Gutenberg, Standard Ebooks and user-listed catalogs).
+- Screenshots on the device and over USB.
 - Wi-Fi setup, Wi-Fi Transfer, network time, and cached/live Date & Time behavior.
 - Optional Lua apps under `/VAACHAK/APPS`.
-- Dictionary prefix-shard SD data model.
+- Dictionary: StarDict dictionaries (X4) and the prefix-shard SD data model.
+- Flashcards with text and image topics, Anki `CARDS.TSV` and SM-2 spaced repetition.
+- Browser tools on vaachak.org (`website/`) for books, flashcards, dictionary packs and images.
 - Calendar with native month grid and SD-loaded event files.
 - Games catalog and game shells with consistent footer-safe UI.
 - Firmware artifact creation for GitHub Actions and new-device installation.

@@ -1,4 +1,7 @@
-name: Build Vaachak X4 rustfirmware.bin
+name: Build Vaachak release firmware
+
+# Builds the X4 and reTerminal Sticky images on a version tag, and attaches
+# them to the GitHub release when the release is published.
 
 on:
   workflow_dispatch:
@@ -50,3 +53,83 @@ jobs:
             dist/vaachak-x4/xteink_x4_standard.csv
             dist/vaachak-x4/xteink_x4_standard.bin
           if-no-files-found: error
+
+  sticky:
+    name: Build vaachak-sticky.bin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      # Same toolchain as the CI Sticky job: espup, pinned to 1.98.
+      - name: Install Xtensa Rust toolchain
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/espup" \
+            https://github.com/esp-rs/espup/releases/latest/download/espup-x86_64-unknown-linux-gnu
+          chmod +x "$RUNNER_TEMP/espup"
+          "$RUNNER_TEMP/espup" install --targets esp32s3 \
+            --toolchain-version 1.98.0.0 \
+            --export-file "$RUNNER_TEMP/export-esp.sh"
+          source "$RUNNER_TEMP/export-esp.sh"
+          echo "PATH=$PATH" >> "$GITHUB_ENV"
+          [ -n "${LIBCLANG_PATH:-}" ] && echo "LIBCLANG_PATH=$LIBCLANG_PATH" >> "$GITHUB_ENV" || true
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: sticky-release
+
+      - name: Install espflash
+        run: cargo +stable install espflash --locked
+
+      - name: Build vaachak-sticky.bin
+        run: ./scripts/create_sticky_firmware_bin.sh
+
+      - name: Upload Sticky firmware artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vaachak-sticky-firmware
+          path: |
+            dist/vaachak-sticky/vaachak-sticky.bin
+            dist/vaachak-sticky/vaachak-sticky.elf
+            dist/vaachak-sticky/SHA256SUMS.txt
+          if-no-files-found: error
+
+  attach:
+    name: Attach firmware to the release
+    if: github.event_name == 'release'
+    needs: [firmware, sticky]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download X4 firmware
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: vaachak-x4-rustfirmware
+          path: x4
+
+      - name: Download Sticky firmware
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: vaachak-sticky-firmware
+          path: sticky
+
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mv sticky/SHA256SUMS.txt sticky/SHA256SUMS-sticky.txt
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            x4/rustfirmware.bin \
+            x4/vaachak-x4.elf \
+            x4/README-RUSTFIRMWARE.txt \
+            x4/SHA256SUMS.txt \
+            x4/xteink_x4_standard.csv \
+            x4/xteink_x4_standard.bin \
+            sticky/vaachak-sticky.bin \
+            sticky/vaachak-sticky.elf \
+            sticky/SHA256SUMS-sticky.txt

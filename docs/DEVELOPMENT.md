@@ -71,6 +71,47 @@ scripts/flash_x4_vaachak_app0.sh /dev/ttyACM0
 
 The partition table is the standard X4 / CrossPoint layout, so moving from CrossPoint-compatible firmware needs only the app flash.
 
+## Flash the reTerminal Sticky
+
+The Sticky's USB-C goes through a CH343 serial bridge (`/dev/ttyACM0` or `/dev/ttyUSB0` on Linux).
+
+```bash
+# Full image from scripts/create_sticky_firmware_bin.sh or a release
+espflash write-bin --chip esp32s3 0x0 dist/vaachak-sticky/vaachak-sticky.bin
+
+# Or flash the ELF directly and watch the log
+espflash flash --chip esp32s3 --flash-size 32mb \
+  --partition-table partitions/xteink_x4_standard.bin --monitor \
+  target/xtensa-esp32s3-none-elf/release/target-xteink-x4
+```
+
+## Cut a release
+
+Versions follow `MAJOR.MINOR.PATCH`; tags are `vMAJOR.MINOR.PATCH`. The firmware reads its version from the workspace `Cargo.toml`, and Settings > About shows it.
+
+1. In a pull request:
+   - Set `version` under `[workspace.package]` in `Cargo.toml`, then run `cargo check -p target-xteink-x4 --target riscv32imc-unknown-none-elf` so `Cargo.lock` follows.
+   - Write `docs/releases/vX.Y.Z.md` (the GitHub release text) and add a section to `CHANGELOG.md`.
+   - Update README, the user guide and the roadmap for anything the release changes.
+2. Before merging, build both images and try the release on a device:
+   ```bash
+   scripts/create_rustfirmware_bin.sh
+   scripts/create_sticky_firmware_bin.sh
+   scripts/flash_x4_release_bin.sh dist/vaachak-x4/rustfirmware.bin /dev/ttyACM0
+   ```
+   Check boot, Home, opening and resuming a book, Wi-Fi Transfer and Settings > About. Refresh the screenshots with the tour in [`screens.txt`](screens.txt) if the screens changed.
+3. After the pull request is merged, tag `main` with an annotated (or signed) tag and push it:
+   ```bash
+   git checkout main && git pull
+   git tag -a vX.Y.Z -m "Vaachak OS vX.Y.Z"      # or: git tag -s ...
+   git push origin vX.Y.Z
+   ```
+4. Publish the release from the notes file:
+   ```bash
+   gh release create vX.Y.Z --title "Vaachak OS vX.Y.Z" --notes-file docs/releases/vX.Y.Z.md --verify-tag
+   ```
+   Publishing runs the [release workflow](../.github/workflows/x4-firmware-release.yml), which builds the X4 and Sticky images and attaches them to the release. Check that the assets appear (about 20 minutes) and that `SHA256SUMS.txt` matches.
+
 ## SD card
 
 Books can stay anywhere on the card. Vaachak keeps its own files under `/VAACHAK` (state, fonts, apps, sleep images, dictionary). On first boot it creates the folders it needs. See the SD-card layout in the [README](../README.md#sd-card-layout).

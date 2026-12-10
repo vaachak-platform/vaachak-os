@@ -15,11 +15,13 @@ Vaachak OS is open Rust firmware for small e-ink readers. It runs on the Xteink 
 
 Vaachak includes a reader, Wi-Fi transfer, first-boot SD provisioning, custom fonts, dictionary data, flashcards, random sleep images, and an SD-loaded Lua app model. Host-prepared EPUB caches add properly shaped books in Indian languages (Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali and Manipuri) without running a large Indic shaping engine on the device. The interface uses Atkinson Hyperlegible Next, sized per device, with one consistent e-ink design across Home, Library, Reader, Settings and apps.
 
-**Documentation:** [user guide](USERGUIDE.md) · [development and flashing](docs/DEVELOPMENT.md) · [UI design system](docs/UI_DESIGN.md) · [quality gates](docs/QUALITY_GATES.md) · [architecture](ARCHITECTURE.md) · [scope](SCOPE.md) · [roadmap](ROADMAP.md) · [screenshots](SCREENSHOTS.md) · [security](SECURITY.md) · [contributing](CONTRIBUTING.md)
+**Latest release:** [Vaachak OS 2.0.0](https://github.com/vaachak-platform/vaachak-os/releases/tag/v2.0.0): a new interface, Get books, nineteen Indian languages, spaced-repetition flashcards, StarDict dictionaries and screenshots. See the [release notes](docs/releases/v2.0.0.md) and the [changelog](CHANGELOG.md).
+
+**Documentation:** [user guide](USERGUIDE.md) · [development and flashing](docs/DEVELOPMENT.md) · [UI design system](docs/UI_DESIGN.md) · [quality gates](docs/QUALITY_GATES.md) · [architecture](ARCHITECTURE.md) · [scope](SCOPE.md) · [roadmap](ROADMAP.md) · [screenshots](SCREENSHOTS.md) · [changelog](CHANGELOG.md) · [security](SECURITY.md) · [contributing](CONTRIBUTING.md)
 
 ## Included capabilities
 
-- ESP32-C3 Rust firmware target for Xteink X4.
+- ESP32-C3 Rust firmware target for Xteink X4, and an ESP32-S3 build for the Seeed reTerminal Sticky.
 - SSD1677 display path for the 800 × 480 e-paper panel.
 - X4/CrossPoint-compatible partition table.
 - Reader with recent books, bookmarks, TXT/EPUB support, cache progress, reader settings, and host-prepared EPUB caches for English and eleven Indian scripts.
@@ -31,6 +33,8 @@ Vaachak includes a reader, Wi-Fi transfer, first-boot SD provisioning, custom fo
 - Dictionary: StarDict dictionaries (`.ifo`, `.idx`, `.dict` or `.dict.dz`) copied to `/dictionaries`, or prefix shards under `/VAACHAK/APPS/DICT`.
 - Flashcards with text and image topics under `/VAACHAK/APPS/FLASHCRD`, Anki exports read as `CARDS.TSV`, and SM-2 spaced repetition with progress saved per topic.
 - Random sleep images under `/VAACHAK/SLEEP`.
+- Screenshots: hold Power and press Down to save the screen as a BMP, or script a tour of the screens over USB.
+- Browser tools at [vaachak.org](https://vaachak.org/) to prepare books, flashcard decks, dictionary packs and sleep images, with nothing to install.
 
 ## Repository documentation
 
@@ -38,7 +42,7 @@ User-facing and release documentation lives in root files (`README.md`, `USERGUI
 
 ## Screenshots
 
-See [`SCREENSHOTS.md`](SCREENSHOTS.md) for reference screenshots of the home dashboard, reader, Hindi and Gujarati EPUB rendering, dictionary, calendar, network setup, system settings, and sleep-image screens. Screenshot images are stored in `screenshots/`.
+See [`SCREENSHOTS.md`](SCREENSHOTS.md) for reference screenshots of the home dashboard, reader, Hindi and Gujarati EPUB rendering, dictionary, calendar, network setup, system settings, and sleep-image screens. Screenshot images are stored in `screenshots/`. To capture a fresh set from a device, run the screenshot tour in [`docs/screens.txt`](docs/screens.txt) (see [Take screenshots](USERGUIDE.md#take-screenshots)).
 
 ## SD-card layout
 
@@ -130,7 +134,9 @@ dist/vaachak-x4/rustfirmware.bin
 
 ## Flashing
 
-Find the USB port:
+To install a release without building, download `rustfirmware.bin` from the [latest release](https://github.com/vaachak-platform/vaachak-os/releases/latest) and write it with `espflash write-bin --chip esp32c3 0x0 rustfirmware.bin`. The [user guide](USERGUIDE.md#install-a-release) has the details, including the reTerminal Sticky.
+
+To flash a build from this repository, find the USB port:
 
 ```bash
 ls /dev/ttyACM* 2>/dev/null || true
@@ -150,14 +156,14 @@ scripts/flash_x4_vaachak_app0.sh /dev/ttyACM0
 
 ## Release bundle
 
-Create the release firmware files with the repository script, then zip the generated folder for an optional GitHub release asset:
+Each GitHub release carries the X4 image (`rustfirmware.bin`, `vaachak-x4.elf`, the partition table and `SHA256SUMS.txt`) and the reTerminal Sticky image (`vaachak-sticky.bin`, `vaachak-sticky.elf` and `SHA256SUMS-sticky.txt`). The [release workflow](.github/workflows/x4-firmware-release.yml) builds them on a `v*` tag and attaches them when the release is published. The same files can be built locally:
 
 ```bash
-scripts/create_rustfirmware_bin.sh
-(cd dist && rm -f vaachak-x4-rustfirmware.zip && zip -r vaachak-x4-rustfirmware.zip vaachak-x4)
+scripts/create_rustfirmware_bin.sh      # dist/vaachak-x4/
+scripts/create_sticky_firmware_bin.sh   # dist/vaachak-sticky/
 ```
 
-The version-tag GitHub Actions workflow also builds `rustfirmware.bin`, the ELF file, checksums, flashing notes, `espflash.toml`, and the standard X4 partition files as a downloadable workflow artifact.
+How to cut a release is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#cut-a-release). Release notes live in [`docs/releases/`](docs/releases/) and a summary of every release is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Developer references and inspirations
 
