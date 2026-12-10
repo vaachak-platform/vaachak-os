@@ -10,7 +10,7 @@ resolver = "2"
 exclude = ["vendor/smol-epub"]
 [workspace.package]
 edition = "2024"
-version = "0.1.0"
+version = "2.0.0"
 license = "MIT"
 authors = ["Piyush Daiya"]
 

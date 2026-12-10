@@ -99,7 +99,7 @@ async fn main(spawner: embassy_executor::Spawner) -> ! {
     info!("app shell initialised: {:?}", app_shell.screen());
 
     let mut console = alloc::boxed::Box::new(BootConsole::new());
-    console.push("vaachak-os 0.1.0");
+    console.push(concat!("vaachak-os ", env!("CARGO_PKG_VERSION")));
     console.push(crate::vaachak_x4::x4_kernel::board::profile::DEVICE_NAME);
     console.push(crate::vaachak_x4::x4_kernel::board::profile::MCU);
     #[cfg(feature = "board-sticky")]

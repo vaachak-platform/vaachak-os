@@ -4,6 +4,28 @@
 
 See [`SCREENSHOTS.md`](SCREENSHOTS.md) for screen-by-screen references.
 
+## Install a release
+
+Download the files for your device from the [latest release](https://github.com/vaachak-platform/vaachak-os/releases/latest) and install [espflash](https://github.com/esp-rs/espflash) (`cargo install espflash --locked`). Connect the device by USB-C; wake it first if no port appears.
+
+Xteink X4:
+
+```bash
+sha256sum -c SHA256SUMS.txt
+espflash write-bin --chip esp32c3 0x0 rustfirmware.bin
+```
+
+Seeed reTerminal Sticky:
+
+```bash
+sha256sum -c SHA256SUMS-sticky.txt
+espflash write-bin --chip esp32s3 0x0 vaachak-sticky.bin
+```
+
+On macOS, check the files with `shasum -a 256 -c` instead of `sha256sum -c`. The `.bin` files are full flash images: bootloader, the standard X4 / CrossPoint partition table and Vaachak. Your SD card is not touched, so books, settings and reading positions stay. Settings > About shows the installed version.
+
+Coming from Vaachak 1.0.0, the partition table is the same, and first boot adds only the SD-card files that are missing. One change to know: a short press of Power now opens the quick menu when you let go, which makes room for the Power + Down screenshot chord.
+
 ## Build from source
 
 ```bash
@@ -327,8 +349,4 @@ The repository contains an example SD card tree under:
 examples/sd-card/VAACHAK
 ```
 
-The release output also includes sleep images under:
-
-```text
-dist/vaachak-x4/sd-card/VAACHAK/SLEEP
-```
+Copy the folders you want from it to `/VAACHAK` on the card.

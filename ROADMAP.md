@@ -21,10 +21,9 @@
 
 ### Reader Home and Library polish
 
-- Improve Continue Reading.
-- Stabilize recent-book ordering.
-- Improve title/metadata display.
+- Continue Reading card on Home, newest-first Library, Recent by last opened and real book titles (done in 2.0.0).
 - Improve broken-file and missing-cache handling.
+- Look up a word in the dictionary from inside a book.
 - Continue validating long-book open/resume responsiveness on device.
 
 ### Reader data model freeze
@@ -77,7 +76,7 @@ Freeze and document:
 
 ## Later work
 
-- Stronger OTA and release-channel workflow.
+- Stronger OTA and release-channel workflow. (2.0.0 attaches X4 and Sticky images to each GitHub release.)
 - Additional app data packs.
 - Expanded font packs.
 - Additional hardware targets after X4 remains stable.
