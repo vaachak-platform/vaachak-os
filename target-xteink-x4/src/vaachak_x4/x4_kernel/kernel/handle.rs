@@ -171,6 +171,44 @@ impl<'k> KernelHandle<'k> {
         storage::read_file_start_in_path(&self.kernel.sd, path, name, buf)
     }
 
+    /// Lists a folder by 8.3 path with long names, for StarDict
+    /// dictionaries under `/dictionaries/`.
+    #[inline]
+    pub fn list_dir_long_names(
+        &mut self,
+        path: &str,
+        max: usize,
+    ) -> Result<alloc::vec::Vec<storage::LongNameEntry>> {
+        storage::list_path_entries_long(&self.kernel.sd, path, max)
+    }
+
+    /// Reads part of a file by 8.3 path and name, from `offset`.
+    #[inline]
+    pub fn read_path_chunk(
+        &mut self,
+        path: &str,
+        name: &str,
+        offset: u32,
+        buf: &mut [u8],
+    ) -> Result<usize> {
+        storage::read_file_chunk_in_path(&self.kernel.sd, path, name, offset, buf)
+    }
+
+    #[inline]
+    pub fn read_path_start(
+        &mut self,
+        path: &str,
+        name: &str,
+        buf: &mut [u8],
+    ) -> Result<(u32, usize)> {
+        storage::read_file_start_in_path(&self.kernel.sd, path, name, buf)
+    }
+
+    #[inline]
+    pub fn write_path_file(&mut self, path: &str, name: &str, data: &[u8]) -> Result<()> {
+        storage::write_file_in_path(&self.kernel.sd, path, name, data)
+    }
+
     #[inline]
     pub fn write_file(&mut self, name: &str, data: &[u8]) -> Result<()> {
         storage::write_file(&self.kernel.sd, name, data)

@@ -16,6 +16,7 @@ pub const X4_KEYBOARD_CROSSPOINT_SESSION_REPAIR_MARKER: &str =
 pub const X4_KEYBOARD_CROSSPOINT_DIRTY_FIELD_COMPILE_REPAIR_MARKER: &str =
     "x4-keyboard-crosspoint-dirty-field-compile-repair-ok";
 
+use crate::vaachak_x4::apps::stardict_lookup::{self, StarDictAction, StarDictSession};
 use crate::vaachak_x4::lua::dictionary::{self, DictionaryState};
 use crate::vaachak_x4::lua::flashcards_script::{
     self, FlashcardsScreen, LUA_FLASHCARDS_APP_FOLDER, LUA_FLASHCARDS_APP_MARKER,
@@ -82,6 +83,31 @@ const DICTIONARY_KEYBOARD_COLS: usize = 6;
 const DICTIONARY_KEYBOARD_ROWS: usize = 5;
 const DICTIONARY_KEYBOARD_GAP: u16 = 6;
 const DICTIONARY_KEYBOARD_STATUS_GAP: u16 = 8;
+
+/// Status line and keyboard top of the Dictionary screen with a StarDict
+/// dictionary: the keyboard sits as low as it can, so the definition gets
+/// the most room.
+fn stardict_keyboard_layout() -> (u16, u16) {
+    let small_font = fonts::chrome_font();
+    let status_y = SCREEN_H.saturating_sub(BUTTON_BAR_H + small_font.line_height + 14);
+    (status_y, status_y.saturating_sub(118))
+}
+
+/// Definition lines that fit above the keyboard.
+fn stardict_lines_per_page() -> usize {
+    let title_font = fonts::ui_heading_font_fixed();
+    let body_font = fonts::ui_body_font_fixed();
+    let small_font = fonts::chrome_font();
+    let top = crossink_internal::LIST_TOP_NO_TABS
+        + title_font.line_height
+        + 2
+        + small_font.line_height
+        + 6
+        + 10;
+    let (_, keyboard_top) = stardict_keyboard_layout();
+    let room = keyboard_top.saturating_sub(top + 8);
+    ((room / (body_font.line_height + 2)) as usize).max(1)
+}
 
 // Home: a Continue reading card on top, then six destination tiles.
 // Item 0 is the card, items 1..=6 are the tiles (tile i opens category i-1).
@@ -312,6 +338,7 @@ pub struct HomeApp {
     lua_tool_screen: LuaToolStubScreen,
     needs_load_lua_tool_stub: bool,
     dictionary: DictionaryState,
+    stardict: StarDictSession,
     unit_converter: UnitConverterState,
     sudoku_game: SudokuState,
     mines_game: MinesweeperState,
@@ -435,6 +462,7 @@ impl HomeApp {
             lua_tool_screen: LuaToolStubScreen::fallback_for(0),
             needs_load_lua_tool_stub: false,
             dictionary: DictionaryState::default(),
+            stardict: StarDictSession::default(),
             unit_converter: UnitConverterState::default(),
             sudoku_game: SudokuState::default(),
             mines_game: MinesweeperState::default(),
@@ -3084,6 +3112,7 @@ impl HomeApp {
         self.lua_tool_index = idx.min(tool_stub_script::lua_tool_count().saturating_sub(1));
         if self.lua_tool_index == 0 {
             self.dictionary.reset();
+            self.stardict.reset();
         }
         if self.lua_tool_index == 1 {
             self.unit_converter.reset();
@@ -3249,6 +3278,17 @@ impl HomeApp {
     }
 
     fn load_lua_tool_stub(&mut self, k: &mut KernelHandle<'_>) {
+        // StarDict dictionaries in /dictionaries come before the JSON pack
+        if self.lua_tool_index == 0 && stardict_lookup::STARDICT_ENABLED {
+            self.stardict.scan(k);
+            if self.stardict.active() {
+                let query = String::from(self.dictionary.query_text());
+                let font = fonts::ui_body_font_fixed();
+                self.stardict
+                    .run(k, query.as_str(), font, crossink_internal::CONTENT_W as u32);
+                return;
+            }
+        }
         let app = tool_stub_script::lua_tool_app(self.lua_tool_index);
         let mut manifest_buf = [0u8; 768];
         let manifest_len =
@@ -3389,6 +3429,32 @@ impl HomeApp {
                 if self.lua_tool_index == 0 =>
             {
                 self.dictionary.move_keyboard_left();
+                ctx.request_full_redraw();
+                Transition::None
+            }
+            ActionEvent::Press(Action::Select)
+                if self.lua_tool_index == 0 && self.stardict.active() =>
+            {
+                match self
+                    .dictionary
+                    .keyboard_key(self.dictionary.keyboard_cursor())
+                {
+                    "GO" => {
+                        if !self.stardict.next_page(stardict_lines_per_page()) {
+                            self.stardict.pending = StarDictAction::NextWord;
+                            self.needs_load_lua_tool_stub = true;
+                        }
+                    }
+                    "*" => {
+                        self.stardict.next_book();
+                        self.needs_load_lua_tool_stub = true;
+                    }
+                    _ => {
+                        self.dictionary.select_keyboard_key();
+                        self.stardict.pending = StarDictAction::Lookup;
+                        self.needs_load_lua_tool_stub = true;
+                    }
+                }
                 ctx.request_full_redraw();
                 Transition::None
             }
@@ -6407,7 +6473,121 @@ impl HomeApp {
         }
     }
 
+    fn draw_stardict_tool(&self, strip: &mut StripBuffer) {
+        self.draw_screen_header(strip, "Dictionary", self.stardict.book_name());
+
+        let title_font = fonts::ui_heading_font_fixed();
+        let body_font = fonts::ui_body_font_fixed();
+        let small_font = fonts::chrome_font();
+        let x = crossink_internal::CONTENT_X;
+        let w = crossink_internal::CONTENT_W;
+        let mut y = crossink_internal::LIST_TOP_NO_TABS;
+        let per_page = stardict_lines_per_page();
+        let view = self.stardict.view.as_ref();
+
+        let mut word =
+            BitmapDynLabel::<96>::new(Region::new(x, y, w, title_font.line_height), title_font)
+                .alignment(Alignment::CenterLeft)
+                .semibold();
+        match view {
+            Some(v) => {
+                let _ = write!(word, "{}", v.word);
+            }
+            None => {
+                let _ = write!(word, "{}", self.dictionary.query_text());
+            }
+        }
+        word.draw(strip).unwrap();
+        y += title_font.line_height + 2;
+
+        let mut meta =
+            BitmapDynLabel::<128>::new(Region::new(x, y, w, small_font.line_height), small_font)
+                .alignment(Alignment::CenterLeft);
+        let _ = write!(meta, "{}", self.dictionary.search_label());
+        if view.is_some() {
+            let pages = self.stardict.page_count(per_page);
+            if pages > 1 {
+                let page = view.map(|v| v.page + 1).unwrap_or(1);
+                let _ = write!(meta, "   Page {}/{}", page, pages);
+            }
+        }
+        if self.stardict.book_count() > 1 {
+            let _ = write!(
+                meta,
+                "   Dictionary {}/{}",
+                self.stardict.book_number(),
+                self.stardict.book_count()
+            );
+        }
+        meta.draw(strip).unwrap();
+        y += small_font.line_height + 6;
+        Region::new(x, y, w, 2)
+            .to_rect()
+            .into_styled(PrimitiveStyle::with_fill(BinaryColor::On))
+            .draw(strip)
+            .unwrap();
+        y += 10;
+
+        if let Some(v) = view {
+            let start = v.page * per_page;
+            for line in v.lines.iter().skip(start).take(per_page) {
+                if !line.is_empty() {
+                    BitmapLabel::new(
+                        Region::new(x, y, w, body_font.line_height),
+                        line.as_str(),
+                        body_font,
+                    )
+                    .alignment(Alignment::CenterLeft)
+                    .draw(strip)
+                    .unwrap();
+                }
+                y += body_font.line_height + 2;
+            }
+        }
+
+        let (status_y, keyboard_top) = stardict_keyboard_layout();
+        let keyboard_bottom = status_y.saturating_sub(DICTIONARY_KEYBOARD_STATUS_GAP);
+        self.draw_dictionary_keyboard_grid(
+            strip,
+            Region::new(
+                x,
+                keyboard_top,
+                w,
+                keyboard_bottom.saturating_sub(keyboard_top),
+            ),
+            body_font,
+            small_font,
+        );
+
+        let mut status = BitmapDynLabel::<128>::new(
+            Region::new(x, status_y, w, small_font.line_height),
+            small_font,
+        )
+        .alignment(Alignment::CenterLeft);
+        if !self.stardict.status.is_empty() {
+            let _ = write!(status, "{}   ", self.stardict.status);
+        }
+        if view.is_some() {
+            let more = view
+                .map(|v| (v.page + 1) * per_page < v.lines.len())
+                .unwrap_or(false);
+            let _ = write!(
+                status,
+                "{}",
+                if more { "GO: more" } else { "GO: next word" }
+            );
+        }
+        if self.stardict.book_count() > 1 {
+            let _ = write!(status, "   *: next dictionary");
+        }
+        status.draw(strip).unwrap();
+    }
+
     fn draw_dictionary_tool(&self, strip: &mut StripBuffer) {
+        if self.stardict.active() {
+            self.draw_stardict_tool(strip);
+            return;
+        }
         let source = if self.dictionary.loaded_from_sd() {
             "SD pack"
         } else {

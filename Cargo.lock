@@ -2028,6 +2028,7 @@ dependencies = [
  "fontdue",
  "hal-xteink-x4",
  "log",
+ "miniz_oxide",
  "nb 1.1.0",
  "rand_core 0.6.4",
  "smol-epub",
