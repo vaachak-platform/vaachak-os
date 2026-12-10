@@ -114,6 +114,21 @@
     </div>
     <p class="status" id="prep-status" role="status" aria-live="polite"></p>
   </section>
+
+  <section class="panel" aria-labelledby="sp">
+    <p class="step">Or</p>
+    <h2 id="sp">Make an EPUB for phones</h2>
+    <p class="sub">Phones and tablets shape Indian scripts themselves, so they need no X4 cache. This turns a UTF-8 TXT book into a plain EPUB tagged with its language, for Vaachak Leisure or any EPUB reader. An EPUB book already opens on a phone as it is.</p>
+    <div class="grid-fields">
+      <div><label class="field" for="phone-language">Language</label><select id="phone-language"></select></div>
+      <div><label class="field" for="phone-author">Author</label><input type="text" id="phone-author" placeholder="Optional"></div>
+    </div>
+    <p class="hint">Chapters start at lines such as <span lang="hi">अध्याय 3</span> or Chapter 3. Devanagari books are guessed as Hindi; pick Marathi or Sanskrit if that is what they are.</p>
+    <div class="btn-row">
+      <button type="button" class="btn" id="phone-epub" disabled>Download EPUB for phones</button>
+    </div>
+    <p class="status" id="phone-status" role="status" aria-live="polite"></p>
+  </section>
 </div>
 
 <div>

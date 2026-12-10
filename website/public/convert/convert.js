@@ -3,6 +3,7 @@ import { extractEpubText, auditText } from "./extract.js";
 import { validateCache, isFat83, base36 } from "./validate.js";
 import { makeZip, download } from "../assets/zip.js";
 import { SCRIPTS, FONT_BASE, byKey } from "../assets/scripts.js";
+import { PHONE_LANGUAGES, languageFor, buildPhoneEpub, phoneFileName } from "./phone-epub.js";
 
 const $ = (id) => document.getElementById(id);
 const customFonts = new Map(); // script key -> File
@@ -82,6 +83,8 @@ async function loadBook(file) {
     );
     $("device-path").value = suggestDeviceName(file.name, kind);
     $("title").value = title;
+    $("phone-language").value = languageFor(audit);
+    setStatus($("phone-status"), kind === "txt" ? "" : "This is already an EPUB: copy it to the phone as it is.");
     const names = used.map((s) => s.name);
     const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
     setStatus($("load-status"), used.length
@@ -93,6 +96,26 @@ async function loadBook(file) {
     setStatus($("load-status"), err.message || String(err), "err");
   }
   checkDeviceName();
+  $("phone-epub").disabled = !(book && book.kind === "txt");
+}
+
+/** Downloads the loaded TXT book as a plain, language-tagged EPUB 3 for phone readers. */
+function downloadPhoneEpub() {
+  if (!book || book.kind !== "txt") return;
+  try {
+    const title = $("title").value.trim() || book.title;
+    const files = buildPhoneEpub({
+      title,
+      author: $("phone-author").value,
+      language: $("phone-language").value,
+      text: book.text,
+    });
+    download(makeZip(files, "application/epub+zip"), phoneFileName(title));
+    const chapters = files.filter((f) => /^OEBPS\/s\d+\.xhtml$/.test(f.name)).length;
+    setStatus($("phone-status"), `Done: ${chapters} ${chapters === 1 ? "section" : "sections"}. Copy the EPUB to your phone and open it in Vaachak Leisure.`, "ok");
+  } catch (err) {
+    setStatus($("phone-status"), err.message || String(err), "err");
+  }
 }
 
 /** Non-Latin scripts found in the book, in table order. */
@@ -278,6 +301,13 @@ drop.addEventListener("drop", (e) => { e.preventDefault(); const f = e.dataTrans
 $("device-path").addEventListener("input", () => { $("device-path").value = $("device-path").value.toUpperCase(); checkDeviceName(); });
 $("prepare").addEventListener("click", prepare);
 $("download").addEventListener("click", downloadZip);
+$("phone-epub").addEventListener("click", downloadPhoneEpub);
+for (const [code, name] of PHONE_LANGUAGES) {
+  const o = document.createElement("option");
+  o.value = code;
+  o.textContent = name;
+  $("phone-language").append(o);
+}
 $("include-book").addEventListener("change", () => { $("out-book-line").hidden = !$("include-book").checked; });
 $("prev-page").addEventListener("click", () => { previewPage--; drawPreview(); });
 
