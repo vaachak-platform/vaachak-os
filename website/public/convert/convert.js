@@ -404,5 +404,15 @@ $("ws-form").addEventListener("submit", (e) => {
 $("ws-prev").addEventListener("click", () => wsSearch && runWikisourceSearch(wsSearch.language, wsSearch.query, wsSearch.page.previousOffset));
 $("ws-next").addEventListener("click", () => wsSearch && runWikisourceSearch(wsSearch.language, wsSearch.query, wsSearch.page.nextOffset));
 
+// convert/#wikisource (linked from the Tools list) opens the Wikisource search.
+function openWikisourceFromHash() {
+  if (location.hash !== "#wikisource") return;
+  $("wikisource").open = true;
+  $("wikisource").scrollIntoView({ block: "start" });
+  requestAnimationFrame(() => $("ws-query").focus({ preventScroll: true }));
+}
+window.addEventListener("hashchange", openWikisourceFromHash);
+openWikisourceFromHash();
+
 // Test hook: lets an automated check compare output with the command-line tool.
 window.vaachakConverter = { extractEpubText, auditText, getResult: () => result };
