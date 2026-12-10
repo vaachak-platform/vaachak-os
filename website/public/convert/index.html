@@ -67,6 +67,21 @@
       <span><strong>Drop an EPUB or UTF-8 TXT file here</strong></span>
       <span>or click to browse</span>
     </label>
+    <details class="more" id="ws">
+      <summary>Or find a book on Wikisource</summary>
+      <p class="hint">Proofread public-domain books from Wikisource, made into EPUB by <a href="https://ws-export.wmcloud.org/">WS-Export</a>. Your search words go to Wikimedia; nothing else leaves this page.</p>
+      <form id="ws-form" class="grid-fields">
+        <div><label class="field" for="ws-language">Wikisource</label><select id="ws-language"></select></div>
+        <div><label class="field" for="ws-query">Title or author</label><input type="search" id="ws-query" placeholder="गोदान" autocomplete="off"></div>
+        <div class="btn-row"><button type="submit" class="btn small" id="ws-search">Search</button></div>
+      </form>
+      <ul class="ws-results" id="ws-results"></ul>
+      <div class="btn-row" id="ws-pages" hidden>
+        <button type="button" class="btn small" id="ws-prev">Previous</button>
+        <button type="button" class="btn small" id="ws-next">Next</button>
+      </div>
+      <p class="status" id="ws-status" role="status" aria-live="polite"></p>
+    </details>
     <div id="book" hidden>
       <p class="hint" id="book-name"></p>
       <div class="chips" id="audit"></div>

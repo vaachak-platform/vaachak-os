@@ -79,7 +79,7 @@ Indic shaping is prepared on a computer so the X4 can render Indian-language boo
 
 English can be mixed with any of them. Urdu, Kashmiri and Sindhi in Perso-Arabic script are not supported yet.
 
-The simplest way is the converter at [vaachak.org/convert](https://vaachak.org/convert/). Drop in the EPUB or TXT book, check the X4 file name it suggests, and download the ZIP. Unzip it at the SD card root: it holds `/FCACHE/<BOOKID>/` and the book under that file name. The page runs in the browser, includes the Noto fonts, and checks the cache against the X4's limits before you download it. Nothing is uploaded.
+The simplest way is the converter at [vaachak.org/convert](https://vaachak.org/convert/). Drop in the EPUB or TXT book, check the X4 file name it suggests, and download the ZIP. Unzip it at the SD card root: it holds `/FCACHE/<BOOKID>/` and the book under that file name. The page runs in the browser, includes the Noto fonts, and checks the cache against the X4's limits before you download it. Nothing is uploaded. To get a book, you can also open **Or find a book on Wikisource**, pick a language, search by title and choose **Use this book**: the page fetches a proofread public-domain EPUB from Wikisource through WS-Export. Only your search words and the chosen title go to Wikimedia.
 
 For a UTF-8 TXT book, the same generator also runs on the command line (Rust). Pass static Noto TTF files, one `--<script>-font` option from the table for each script the book uses, and the exact filename shown by the X4 file browser as `--device-path`:
 

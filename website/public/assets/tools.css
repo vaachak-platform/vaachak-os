@@ -20,7 +20,7 @@
 
 label.field{display:block;font-size:.88rem;font-weight:600;margin:.9rem 0 .3rem}
 .hint{font-size:.83rem;color:var(--muted);margin:.3rem 0 0}
-input[type=text],input[type=number],select,textarea{font:inherit;font-size:.95rem;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:.5rem .65rem;width:100%}
+input[type=text],input[type=search],input[type=number],select,textarea{font:inherit;font-size:.95rem;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:.5rem .65rem;width:100%}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 input.mono{font-family:ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase}
 .grid-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:.4rem .8rem}
@@ -65,3 +65,5 @@ label.btn{cursor:pointer;font:500 .88rem var(--sans)}
 .thumbs canvas{display:block;width:100%;height:auto;background:#fff;image-rendering:pixelated;border-radius:4px}
 .thumbs figcaption{font:.75rem ui-monospace,Menlo,Consolas,monospace;color:var(--muted);margin-top:.3rem;display:flex;justify-content:space-between;gap:.3rem}
 .thumbs figcaption button{font:inherit;border:0;background:none;color:var(--accent);cursor:pointer;padding:0}
+.ws-results{list-style:none;margin:.6rem 0;padding:0;display:flex;flex-direction:column;gap:.35rem}
+.ws-results li{display:flex;justify-content:space-between;align-items:center;gap:.6rem;border-bottom:1px solid var(--line);padding:.3rem 0}
