@@ -1316,6 +1316,64 @@ pub fn list_path_entries(
     })
 }
 
+/// A directory entry with its long file name, when it has one.
+#[derive(Clone, Debug)]
+pub struct LongNameEntry {
+    /// 8.3 name, used to open the entry.
+    pub short: String,
+    /// Long file name, or the short name when there is none.
+    pub long: String,
+    pub is_dir: bool,
+    pub size: u32,
+}
+
+/// Lists a directory (by 8.3 path) with long file names, at most `max`
+/// entries. `.` and `..` and volume labels are left out; hidden names such
+/// as `.dictionaries` are kept.
+pub fn list_path_entries_long(
+    sd: &SdStorage,
+    path: &str,
+    max: usize,
+) -> crate::vaachak_x4::x4_kernel::error::Result<alloc::vec::Vec<LongNameEntry>> {
+    poll_once(async {
+        let mut guard = borrow(sd)?;
+        let inner = &mut *guard;
+        let (dir, should_close) = open_nested_storage_dir(inner, path).await?;
+
+        let mut out = alloc::vec::Vec::new();
+        let mut lfn_storage = [0u8; 256];
+        let mut lfn = embedded_sdmmc::LfnBuffer::new(&mut lfn_storage);
+        let result = inner
+            .mgr
+            .iterate_dir_lfn(dir, &mut lfn, |entry, long| {
+                if entry.attributes.is_volume() {
+                    return ControlFlow::Continue(());
+                }
+                let mut name_buf = [0u8; 13];
+                let name_len = sfn_to_bytes(&entry.name, &mut name_buf) as usize;
+                let short = core::str::from_utf8(&name_buf[..name_len]).unwrap_or("");
+                if short.is_empty() || short == "." || short == ".." {
+                    return ControlFlow::Continue(());
+                }
+                if out.len() >= max {
+                    return ControlFlow::Break(());
+                }
+                out.push(LongNameEntry {
+                    short: String::from(short),
+                    long: String::from(long.unwrap_or(short)),
+                    is_dir: entry.attributes.is_directory(),
+                    size: entry.size,
+                });
+                ControlFlow::Continue(())
+            })
+            .await
+            .map_err(|_| Error::new(ErrorKind::ReadFailed, "list_path_entries_long"));
+
+        close_nested_storage_dir(inner, dir, should_close);
+        result.map(|_| out)
+    })
+}
+
 pub fn ensure_path(sd: &SdStorage, path: &str) -> crate::vaachak_x4::x4_kernel::error::Result<()> {
     let path = path.trim_matches('/');
     if path.is_empty() {

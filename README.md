@@ -28,7 +28,7 @@ Vaachak includes a reader, Wi-Fi transfer, first-boot SD provisioning, custom fo
 - First-boot SD setup under `/VAACHAK`.
 - SD-loaded Lua apps under `/VAACHAK/APPS`.
 - Custom VFN fonts under `/VAACHAK/FONTS`.
-- Dictionary prefix shards under `/VAACHAK/APPS/DICT`.
+- Dictionary: StarDict dictionaries (`.ifo`, `.idx`, `.dict` or `.dict.dz`) copied to `/dictionaries`, or prefix shards under `/VAACHAK/APPS/DICT`.
 - Flashcards with text and image topics under `/VAACHAK/APPS/FLASHCRD`, Anki exports read as `CARDS.TSV`, and SM-2 spaced repetition with progress saved per topic.
 - Random sleep images under `/VAACHAK/SLEEP`.
 

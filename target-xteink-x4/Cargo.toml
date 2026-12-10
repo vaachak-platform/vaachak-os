@@ -32,6 +32,8 @@ lua-vm = ["dep:vaachak-lua-vm"]
 lua-runtime-probe = []
 
 [dependencies]
+# Inflate for StarDict .dict.dz (dictzip) dictionaries.
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 vaachak-lua-vm = { path = "../support/vaachak-lua-vm", optional = true, default-features = false }
 
 [target.'cfg(target_os = "none")'.dependencies]

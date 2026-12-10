@@ -194,6 +194,25 @@ Use Settings to select SD font source where supported. Keep VFN file names 8.3-s
 
 ## Add dictionary data
 
+The Dictionary app reads two kinds of dictionary. A StarDict dictionary, the format CrossPoint and many other readers use, is the easiest: copy it to the card as it is. When none is on the card, the app uses the Vaachak dictionary pack described further down.
+
+### StarDict dictionaries
+
+Put each dictionary in its own folder under `/dictionaries` (or `/.dictionaries`) at the card root:
+
+```text
+/dictionaries/wordnet/wordnet.ifo
+/dictionaries/wordnet/wordnet.idx
+/dictionaries/wordnet/wordnet.dict.dz      # or wordnet.dict
+/dictionaries/hindi-english/...
+```
+
+Long file names are fine. The `.idx` and either `.dict` or `.dict.dz` are needed; the `.ifo` gives the dictionary its name. Up to eight dictionaries are found. The first time a dictionary is used, the X4 reads its whole `.idx` once (a few seconds for a large one) and saves a small `VAACHAK.QIX` file in its folder, so later lookups are quick. Replacing the dictionary makes the X4 build that file again.
+
+In the app, type a word on the on-screen keyboard. It shows the word, or the nearest word after what you typed, with its definition. **GO** shows more of a long definition, then the next word. **\*** switches to the next dictionary. HTML and XDXF definitions are shown as plain text. A compressed `.idx.gz`, `.syn` synonym files and dictionaries over 4 GB (64-bit offsets) are not read.
+
+### Vaachak dictionary pack
+
 Build the dictionary pack at [vaachak.org/dictionary](https://vaachak.org/dictionary/). Drop in a `dictionary.json` (one JSON object of words and definitions, such as `{"APPLE": [{"def": "A fruit.", "pos": "n"}]}`) and download the ZIP. On the SD card, delete the old `/VAACHAK/APPS/DICT/INDEX.TXT` and `DATA` folder (keep `APP.TOM` and `MAIN.LUA`), then unzip the download at the card root.
 
 The page splits the words into shards under the X4's 16 KB limit. It can also check a `DICT` folder or ZIP you already have, rebuild a damaged `INDEX.TXT` from the shards present, and look up a word.
