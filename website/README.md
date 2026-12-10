@@ -37,6 +37,10 @@ cd website && npx wrangler deploy   # publish to vaachak.org
 
 `convert/extract.js` extracts the EPUB text in spine order, with block tags, whitespace and entities handled the way the generator expects. `convert/worker.js` runs the WebAssembly engine off the main thread, and `convert/validate.js` ports the cache validator. The download holds `FCACHE/<BOOKID>/` and, by default, the book renamed to its X4 8.3 name so the Reader matches them.
 
+`convert/phone-epub.js` makes the page's second output, an EPUB for phones: a UTF-8 TXT book becomes a plain EPUB 3 with `dc:language` and `lang`/`xml:lang` set from its dominant script (Devanagari defaults to Hindi; the page lets the reader pick Marathi, Sanskrit and others). Chapters start at heading lines such as `अध्याय 3` or `Chapter 3`, or every 60,000 characters. No fonts are embedded and no letter spacing is set, since phone readers such as Vaachak Leisure shape Indian scripts themselves. `convert/wikisource.js` lets Step 1 find a book on Wikisource instead of a local file: it searches one language's Wikisource through the MediaWiki API (`origin=*`, anonymous) and fetches the chosen work as EPUB 3 from WS-Export, then loads it like a dropped file. If the browser cannot read WS-Export's answer, the page links to the EPUB so it can be downloaded and dropped in by hand.
+
+Tests: `node --test website/tests/*.test.mjs`.
+
 ## Flashcards details
 
 `flashcards/x4.js` writes `VAACHAK/APPS/FLASHCRD/TOPICS/INDEX.TXT` and one folder per topic, within the limits the firmware reads (2 KB index, 8 KB per `CARDS.TXT`, larger decks split into numbered topics). Decks whose text the X4 UI font cannot draw, such as any Indian script, are drawn as 480 × 800 one-bit `X4B1` image cards. `flashcards/anki.js` reads Anki `.apkg`/`.colpkg` files with a small built-in SQLite reader; the newest Anki format (`collection.anki21b`) needs a browser with zstd decompression, otherwise export from Anki with "Support older Anki versions".

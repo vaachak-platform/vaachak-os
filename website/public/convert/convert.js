@@ -3,6 +3,8 @@ import { extractEpubText, auditText } from "./extract.js";
 import { validateCache, isFat83, base36 } from "./validate.js";
 import { makeZip, download } from "../assets/zip.js";
 import { SCRIPTS, FONT_BASE, byKey } from "../assets/scripts.js";
+import { PHONE_LANGUAGES, languageFor, buildPhoneEpub, phoneFileName } from "./phone-epub.js";
+import { WIKISOURCE_LANGUAGES, searchWikisource, fetchWorkEpub, ExportBlockedError } from "./wikisource.js";
 
 const $ = (id) => document.getElementById(id);
 const customFonts = new Map(); // script key -> File
@@ -82,6 +84,8 @@ async function loadBook(file) {
     );
     $("device-path").value = suggestDeviceName(file.name, kind);
     $("title").value = title;
+    $("phone-language").value = languageFor(audit);
+    setStatus($("phone-status"), kind === "txt" ? "" : "This is already an EPUB: copy it to the phone as it is.");
     const names = used.map((s) => s.name);
     const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
     setStatus($("load-status"), used.length
@@ -93,6 +97,26 @@ async function loadBook(file) {
     setStatus($("load-status"), err.message || String(err), "err");
   }
   checkDeviceName();
+  $("phone-epub").disabled = !(book && book.kind === "txt");
+}
+
+/** Downloads the loaded TXT book as a plain, language-tagged EPUB 3 for phone readers. */
+function downloadPhoneEpub() {
+  if (!book || book.kind !== "txt") return;
+  try {
+    const title = $("title").value.trim() || book.title;
+    const files = buildPhoneEpub({
+      title,
+      author: $("phone-author").value,
+      language: $("phone-language").value,
+      text: book.text,
+    });
+    download(makeZip(files, "application/epub+zip"), phoneFileName(title));
+    const chapters = files.filter((f) => /^OEBPS\/s\d+\.xhtml$/.test(f.name)).length;
+    setStatus($("phone-status"), `Done: ${chapters} ${chapters === 1 ? "section" : "sections"}. Copy the EPUB to your phone and open it in Vaachak Leisure.`, "ok");
+  } catch (err) {
+    setStatus($("phone-status"), err.message || String(err), "err");
+  }
 }
 
 /** Non-Latin scripts found in the book, in table order. */
@@ -278,6 +302,13 @@ drop.addEventListener("drop", (e) => { e.preventDefault(); const f = e.dataTrans
 $("device-path").addEventListener("input", () => { $("device-path").value = $("device-path").value.toUpperCase(); checkDeviceName(); });
 $("prepare").addEventListener("click", prepare);
 $("download").addEventListener("click", downloadZip);
+$("phone-epub").addEventListener("click", downloadPhoneEpub);
+for (const [code, name] of PHONE_LANGUAGES) {
+  const o = document.createElement("option");
+  o.value = code;
+  o.textContent = name;
+  $("phone-language").append(o);
+}
 $("include-book").addEventListener("change", () => { $("out-book-line").hidden = !$("include-book").checked; });
 $("prev-page").addEventListener("click", () => { previewPage--; drawPreview(); });
 
@@ -306,6 +337,72 @@ $("font-file").addEventListener("change", (e) => {
   e.target.value = "";
 });
 $("next-page").addEventListener("click", () => { previewPage++; drawPreview(); });
+
+// Wikisource: search one language, then load the chosen work's WS-Export EPUB like a dropped file.
+let wsSearch = null; // { language, query, offset }
+for (const [code, name] of WIKISOURCE_LANGUAGES) {
+  const o = document.createElement("option");
+  o.value = code;
+  o.textContent = name;
+  $("ws-language").append(o);
+}
+
+async function runWikisourceSearch(language, query, offset) {
+  setStatus($("ws-status"), "Searching…");
+  $("ws-search").disabled = true;
+  try {
+    const page = await searchWikisource(language, query, offset);
+    wsSearch = { language, query, offset, page };
+    $("ws-results").replaceChildren(...page.works.map((title) => {
+      const li = document.createElement("li");
+      const t = document.createElement("span");
+      t.textContent = title;
+      t.lang = language;
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn small"; b.textContent = "Use this book";
+      b.addEventListener("click", () => useWikisourceWork(language, title, b));
+      li.append(t, b);
+      return li;
+    }));
+    $("ws-pages").hidden = page.nextOffset === null && page.previousOffset === null;
+    $("ws-prev").disabled = page.previousOffset === null;
+    $("ws-next").disabled = page.nextOffset === null;
+    setStatus($("ws-status"), page.works.length ? "" : "No books found. Try another spelling or the author's name.");
+  } catch (err) {
+    setStatus($("ws-status"), err.message || String(err), "err");
+  } finally {
+    $("ws-search").disabled = false;
+  }
+}
+
+async function useWikisourceWork(language, title, button) {
+  button.disabled = true;
+  setStatus($("ws-status"), `Asking WS-Export for ${title}. Long books can take a minute…`);
+  try {
+    const file = await fetchWorkEpub(language, title);
+    setStatus($("ws-status"), `Loaded ${title} from Wikisource.`, "ok");
+    await loadBook(file);
+  } catch (err) {
+    if (err instanceof ExportBlockedError) {
+      const a = document.createElement("a");
+      a.href = err.url; a.textContent = `Download ${title} from WS-Export`; a.rel = "noopener";
+      $("ws-status").className = "status err";
+      $("ws-status").replaceChildren(err.message + " ", a);
+    } else {
+      setStatus($("ws-status"), err.message || String(err), "err");
+    }
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$("ws-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const query = $("ws-query").value;
+  if (query.trim()) runWikisourceSearch($("ws-language").value, query, 0);
+});
+$("ws-prev").addEventListener("click", () => wsSearch && runWikisourceSearch(wsSearch.language, wsSearch.query, wsSearch.page.previousOffset));
+$("ws-next").addEventListener("click", () => wsSearch && runWikisourceSearch(wsSearch.language, wsSearch.query, wsSearch.page.nextOffset));
 
 // Test hook: lets an automated check compare output with the command-line tool.
 window.vaachakConverter = { extractEpubText, auditText, getResult: () => result };
