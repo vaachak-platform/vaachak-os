@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="tricolor">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sleep screens and card pictures for the X4 · Vaachak</title>
+<meta name="description" content="Convert photos and drawings into one-bit sleep screens (800 × 480 BMP) and flashcard pictures (X4B) for the Xteink X4 running Vaachak OS. Runs in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../assets/tools.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="../" aria-label="Vaachak home"><span class="dev" lang="hi">वाचक</span><span>Vaachak</span></a>
+  <nav aria-label="Primary">
+    <a href="../#tools">Tools</a>
+    <a href="../convert/">EPUB converter</a>
+    <a href="../flashcards/">Flashcards</a>
+    <a href="../dictionary/">Dictionary</a>
+    <a href="./" aria-current="page">Images</a>
+    <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+  </nav>
+</header>
+
+<main id="main">
+<section class="tool-hero">
+  <p class="eyebrow">Device Vaachak · Xteink X4</p>
+  <h1>Sleep screens and card pictures</h1>
+  <p class="lede">Turn photos and drawings into the one-bit pictures the X4 shows: sleep screens it picks at random when it goes to sleep, and pictures for flashcard topics.</p>
+  <p class="privacy">Runs in your browser. Your pictures are never uploaded.</p>
+</section>
+
+<div class="cols">
+<div>
+  <section class="panel" aria-labelledby="s1">
+    <p class="step">Step 1</p>
+    <h2 id="s1">Choose pictures</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="image/*" multiple>
+      <span><strong>Drop JPG, PNG, WebP or other pictures here</strong></span>
+      <span>or click to browse (several at once is fine)</span>
+    </label>
+    <p class="status" id="load-status" role="status"></p>
+    <div class="thumbs" id="thumbs"></div>
+  </section>
+</div>
+
+<div>
+  <section class="panel" aria-labelledby="s2">
+    <p class="step">Step 2</p>
+    <h2 id="s2">Make them for the X4</h2>
+    <label class="field" for="kind">Make</label>
+    <select id="kind">
+      <option value="sleep">Sleep screens (SLEEP00.BMP, SLEEP01.BMP, …)</option>
+      <option value="cards">Flashcard pictures (.X4B), paired front and back</option>
+    </select>
+    <div id="cards-opts" hidden>
+      <label class="field" for="topic">Topic folder</label>
+      <input type="text" class="mono" id="topic" value="PICTURES" maxlength="8" spellcheck="false" autocomplete="off">
+      <p class="hint">Pictures pair up in order: the first is a card's front, the second its back, and so on. An odd last picture is used for both sides.</p>
+    </div>
+    <div class="grid-fields">
+      <div><label class="field" for="fit">Fit</label><select id="fit"><option value="cover">Fill the screen (crop edges)</option><option value="contain">Show it all (white bars)</option></select></div>
+      <div><label class="field" for="mode">Shading</label><select id="mode"><option value="dither">Dots for grey (photos)</option><option value="threshold">Black and white only (drawings, text)</option></select></div>
+      <div><label class="field" for="brightness">Brightness</label><input type="range" id="brightness" min="-60" max="60" value="0"></div>
+      <div><label class="field" for="contrast">Contrast</label><input type="range" id="contrast" min="-60" max="60" value="0"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="turn"> <span>Turn wide pictures sideways to fill the tall screen</span></label>
+    <div class="btn-row"><button type="button" class="btn primary" id="download" disabled>Download ZIP</button></div>
+    <p class="status" id="out-status" role="status" aria-live="polite"></p>
+    <ol class="steps" id="sleep-steps">
+      <li>Unzip the download at the root of the SD card. It creates <code>/VAACHAK/SLEEP/SLEEP00.BMP</code> and onward.</li>
+      <li>The X4 picks one at random each time it sleeps. Up to 33 pictures: <code>SLEEP.BMP</code> and <code>SLEEP00.BMP</code> to <code>SLEEP32.BMP</code>.</li>
+      <li>Files with the same names on the card are replaced. Set the first number below to add to pictures you already have.</li>
+    </ol>
+    <div id="sleep-opts">
+      <label class="field" for="first">First number</label>
+      <input type="number" id="first" value="0" min="0" max="32" step="1">
+    </div>
+    <ol class="steps" id="cards-steps" hidden>
+      <li>Unzip the download at the root of the SD card. It creates <code>/VAACHAK/APPS/FLASHCRD/TOPICS/<span id="topic-name">PICTURES</span>/</code> with <code>CARDS.TXT</code> and an <code>IMG</code> folder.</li>
+      <li>Add the topic to <code>/VAACHAK/APPS/FLASHCRD/TOPICS/INDEX.TXT</code> with a row such as <code id="index-row">PICTURES|Pictures|IMAGE</code>.</li>
+    </ol>
+  </section>
+</div>
+</div>
+</main>
+
+<footer>
+  <p>© <span id="yr">2026</span> Vaachak Platform contributors</p>
+</footer>
+<script src="../assets/theme.js"></script>
+<script type="module" src="images.js"></script>
+</body>
+</html>

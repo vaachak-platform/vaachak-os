@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="tricolor">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dictionary packs for the X4 · Vaachak</title>
+<meta name="description" content="Turn a dictionary.json into the sharded dictionary pack the Vaachak Dictionary app reads on the Xteink X4, or check a pack you already have. Runs in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../assets/tools.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="../" aria-label="Vaachak home"><span class="dev" lang="hi">वाचक</span><span>Vaachak</span></a>
+  <nav aria-label="Primary">
+    <a href="../#tools">Tools</a>
+    <a href="../convert/">EPUB converter</a>
+    <a href="../flashcards/">Flashcards</a>
+    <a href="./" aria-current="page">Dictionary</a>
+    <a href="../images/">Images</a>
+    <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+  </nav>
+</header>
+
+<main id="main">
+<section class="tool-hero">
+  <p class="eyebrow">Device Vaachak · Xteink X4</p>
+  <h1>Dictionary packs for the X4</h1>
+  <p class="lede">The X4 Dictionary app looks words up in small files on the SD card. This page splits a <code>dictionary.json</code> into those files, each small enough for the X4 to load, and checks a pack you already have.</p>
+  <p class="privacy">Runs in your browser. Your dictionary is never uploaded.</p>
+</section>
+
+<div class="cols">
+<div>
+  <section class="panel" aria-labelledby="s1">
+    <p class="step">Build</p>
+    <h2 id="s1">Make a pack from dictionary.json</h2>
+    <p class="sub">The file is one JSON object of words and their definitions, for example <code>{"APPLE": [{"def": "A fruit.", "pos": "n"}]}</code>. Words are matched without regard to case.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".json,application/json">
+      <span><strong>Drop dictionary.json here</strong></span>
+      <span>or click to browse</span>
+    </label>
+    <p class="status" id="build-status" role="status" aria-live="polite"></p>
+    <div id="built" hidden>
+      <div class="stats" id="stats"></div>
+      <div class="btn-row"><button type="button" class="btn primary" id="download">Download ZIP</button></div>
+      <ol class="steps">
+        <li>On the SD card, delete the old <code>/VAACHAK/APPS/DICT/INDEX.TXT</code> and <code>DATA</code> folder. Keep <code>APP.TOM</code> and <code>MAIN.LUA</code>.</li>
+        <li>Unzip the download at the root of the SD card. It creates <code>/VAACHAK/APPS/DICT/INDEX.TXT</code> and <code>/VAACHAK/APPS/DICT/DATA/</code>.</li>
+        <li>Do not mix a new <code>INDEX.TXT</code> with old <code>DATA</code> files: the index must match the shards.</li>
+      </ol>
+      <label class="field" for="try">Try a word</label>
+      <input type="text" id="try" placeholder="Type a word" autocomplete="off" spellcheck="false">
+      <pre class="log" id="try-out" hidden></pre>
+    </div>
+  </section>
+</div>
+
+<div>
+  <section class="panel" aria-labelledby="s2">
+    <p class="step">Check</p>
+    <h2 id="s2">Check a pack</h2>
+    <p class="sub">Choose the <code>DICT</code> folder from the SD card, or a ZIP of it. The check finds index rows without a shard, shards that are too large or not valid JSON, and shards the index does not list.</p>
+    <div class="btn-row">
+      <label class="btn small" for="check-folder">Choose DICT folder<input type="file" id="check-folder" webkitdirectory hidden></label>
+      <label class="btn small" for="check-zip">Choose ZIP<input type="file" id="check-zip" accept=".zip" hidden></label>
+    </div>
+    <p class="status" id="check-status" role="status" aria-live="polite"></p>
+    <pre class="log" id="check-log" hidden></pre>
+    <div id="checked" hidden>
+      <div class="btn-row" id="repair-row" hidden>
+        <button type="button" class="btn small" id="repair">Download a rebuilt INDEX.TXT</button>
+      </div>
+      <p class="hint" id="repair-hint" hidden>The rebuilt index lists every usable shard in <code>DATA</code>. Words in missing shards stay unavailable, so rebuilding the pack from <code>dictionary.json</code> is better when you have it.</p>
+      <label class="field" for="try-pack">Try a word in this pack</label>
+      <input type="text" id="try-pack" placeholder="Type a word" autocomplete="off" spellcheck="false">
+      <pre class="log" id="try-pack-out" hidden></pre>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="about">
+    <h2 id="about">How it works</h2>
+    <ol class="steps">
+      <li>Uppercases every word and groups words by their first letter.</li>
+      <li>Splits any group over 14 KB by longer prefixes (up to five letters), then into numbered parts, so every shard stays under the X4's 16 KB limit.</li>
+      <li>Writes each shard as compact JSON with sorted keys, and lists them in <code>INDEX.TXT</code> as <code>NAME|DATA/NAME.JSN</code>.</li>
+    </ol>
+  </section>
+</div>
+</div>
+</main>
+
+<footer>
+  <p>© <span id="yr">2026</span> Vaachak Platform contributors</p>
+</footer>
+<script src="../assets/theme.js"></script>
+<script type="module" src="dictionary.js"></script>
+</body>
+</html>

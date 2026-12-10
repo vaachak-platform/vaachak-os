@@ -7,6 +7,8 @@ Static site served by Cloudflare Workers static assets (`wrangler.jsonc`, `publi
 | `public/index.html` | Project home page |
 | `public/convert/` | EPUB/TXT converter for the X4 in English and eleven Indian scripts (Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali, Manipuri) |
 | `public/flashcards/` | Flashcard maker and study page that exports topics for the X4 Flashcards app |
+| `public/dictionary/` | Dictionary pack builder and checker for the X4 Dictionary app (`/VAACHAK/APPS/DICT`) |
+| `public/images/` | Sleep screens (800 × 480 one-bit BMP) and flashcard pictures (X4B) from any picture |
 | `public/assets/` | Shared ZIP reader/writer, theme toggle and tool-page styles |
 
 Everything runs in the visitor's browser. Nothing is uploaded and there is no server code.
@@ -38,3 +40,11 @@ cd website && npx wrangler deploy   # publish to vaachak.org
 ## Flashcards details
 
 `flashcards/x4.js` writes `VAACHAK/APPS/FLASHCRD/TOPICS/INDEX.TXT` and one folder per topic, within the limits the firmware reads (2 KB index, 8 KB per `CARDS.TXT`, larger decks split into numbered topics). Decks whose text the X4 UI font cannot draw, such as any Indian script, are drawn as 480 × 800 one-bit `X4B1` image cards. `flashcards/anki.js` reads Anki `.apkg`/`.colpkg` files with a small built-in SQLite reader; the newest Anki format (`collection.anki21b`) needs a browser with zstd decompression, otherwise export from Anki with "Support older Anki versions".
+
+## Dictionary details
+
+`dictionary/dictpack.js` uppercases each word, groups words by first letter, splits any group over 14 KB by longer prefixes (up to five letters) and then into numbered parts, and writes compact sorted-key JSON shards with `INDEX.TXT` rows `NAME|DATA/NAME.JSN`. Its output is byte-identical to the earlier Python builder (checked on an 80,000-word dictionary). The checker reports missing, oversized, invalid and unlisted shards, and can rebuild `INDEX.TXT` from the shards present.
+
+## Images details
+
+`images/imgconv.js` makes 480 × 800 portrait one-bit pictures (Floyd–Steinberg dithering or a threshold). Sleep screens are stored as 800 × 480 bottom-up BMPs with a black/white palette, turned a quarter turn counterclockwise like the samples in `examples/sd-card/VAACHAK/SLEEP` (decoding and re-encoding those samples gives the same bytes). Flashcard pictures are `X4B1` files, as the flashcards page writes.

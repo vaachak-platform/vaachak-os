@@ -1,4 +1,4 @@
-// Port of the page-local cache validator in tools/font_prepare/prepare_book.py.
+// Page-local cache validator: checks a cache against the X4 Reader limits.
 // Input: Map of file name -> Uint8Array for one /FCACHE/<BOOKID>/ folder.
 
 const MAX_PAGE_BYTES = 24 * 1024;
