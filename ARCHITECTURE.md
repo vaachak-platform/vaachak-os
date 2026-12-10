@@ -122,6 +122,7 @@ When `/.dictionaries` or `/dictionaries` holds dictionary folders, the Dictionar
 
 - The `.idx` is sorted the StarDict way (ASCII case-insensitive, then exact). The first lookup reads it once and keeps a quick index: the first word and idx offset of every block of entries, with at most 1,024 blocks, saved as `VAACHAK.QIX` beside the dictionary and rebuilt when the `.idx` size changes. A lookup binary searches the quick index, then reads one block of the idx.
 - A `.dict.dz` is dictzip: the chunk table in its gzip header gives where each chunk starts, and the reader inflates from the chunk holding the entry through a 32 KB window, crossing chunks when the entry does.
+- StarDict reading is built only for the X4 (`STARDICT_ENABLED`). The reTerminal Sticky image is at the edge of its 4 MB flash code window, so its Dictionary app keeps to the Vaachak pack.
 - Definitions are cut at 12 KB, turned into text by type (`sametypesequence` or per-field types; HTML, XDXF and Pango tags stripped, entities decoded) and wrapped to the screen.
 
 ### Vaachak dictionary pack

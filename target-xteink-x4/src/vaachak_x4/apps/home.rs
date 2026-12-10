@@ -16,7 +16,7 @@ pub const X4_KEYBOARD_CROSSPOINT_SESSION_REPAIR_MARKER: &str =
 pub const X4_KEYBOARD_CROSSPOINT_DIRTY_FIELD_COMPILE_REPAIR_MARKER: &str =
     "x4-keyboard-crosspoint-dirty-field-compile-repair-ok";
 
-use crate::vaachak_x4::apps::stardict_lookup::{StarDictAction, StarDictSession};
+use crate::vaachak_x4::apps::stardict_lookup::{self, StarDictAction, StarDictSession};
 use crate::vaachak_x4::lua::dictionary::{self, DictionaryState};
 use crate::vaachak_x4::lua::flashcards_script::{
     self, FlashcardsScreen, LUA_FLASHCARDS_APP_FOLDER, LUA_FLASHCARDS_APP_MARKER,
@@ -3279,7 +3279,7 @@ impl HomeApp {
 
     fn load_lua_tool_stub(&mut self, k: &mut KernelHandle<'_>) {
         // StarDict dictionaries in /dictionaries come before the JSON pack
-        if self.lua_tool_index == 0 {
+        if self.lua_tool_index == 0 && stardict_lookup::STARDICT_ENABLED {
             self.stardict.scan(k);
             if self.stardict.active() {
                 let query = String::from(self.dictionary.query_text());
