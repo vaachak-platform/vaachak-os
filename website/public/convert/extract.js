@@ -1,13 +1,13 @@
 // EPUB/TXT text extraction for the in-browser converter.
 //
-// This mirrors tools/font_prepare/prepare_book.py (extract_epub_text and TextExtractor)
-// so that the same EPUB produces the same BOOK.TXT, and therefore the same FCACHE bytes,
-// whether it is prepared on the command line or on vaachak.org.
+// It keeps the rules of the earlier command-line tool (prepare_book.py, now removed), so
+// an EPUB gives the same BOOK.TXT, and therefore the same FCACHE bytes, as caches made
+// before this page existed.
 
 import { openZip } from "../assets/zip.js";
 import { SCRIPTS, scriptOf } from "../assets/scripts.js";
 
-// Python's `\s` and str.strip() whitespace for Unicode strings (JS `\s` differs: it adds U+FEFF
+// Whitespace set of the earlier tool (Python `\s` and str.strip()) for Unicode strings (JS `\s` differs: it adds U+FEFF
 // and lacks U+001C..U+001F and U+0085).
 const PY_WS = "\\t\\n\\v\\f\\r \\x1c-\\x1f\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
 const WS_RUN = new RegExp("[" + PY_WS + "]+", "g");
@@ -31,7 +31,7 @@ export function unescapeHtml(s) {
   return s.replace(ENTITY, (m) => decodeEntity(m));
 }
 
-/** Port of prepare_book.TextExtractor: feed() + text(). */
+/** HTML text extractor: feed() + text(). */
 export function htmlToText(src) {
   const parts = [];
   let skipDepth = 0;
@@ -157,7 +157,7 @@ function resolveOpfPath(opfPath, href) {
   return normpath((dir ? dir + "/" : "") + unquote(path));
 }
 
-/** Returns { text, title } like prepare_book.extract_epub_text. */
+/** Returns { text, title } for an EPUB. */
 export async function extractEpubText(buffer, fallbackTitle) {
   const zip = openZip(buffer);
   if (!zip.has("META-INF/container.xml")) throw new Error("This EPUB has no META-INF/container.xml");
@@ -197,7 +197,7 @@ export async function extractEpubText(buffer, fallbackTitle) {
 
 const PY_SPACE = new RegExp("^[" + PY_WS + "]$");
 
-/** Port of prepare_book.audit_text, with a count for every supported script. */
+/** Counts characters of every supported script. */
 export function auditText(text) {
   const c = { characters: 0, utf8_bytes: new TextEncoder().encode(text).length, lines: 0, latin_ascii: 0, whitespace: 0, other: 0, scripts: {} };
   for (const s of SCRIPTS) if (s.id !== 1) c.scripts[s.key] = 0;

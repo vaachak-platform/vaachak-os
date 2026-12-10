@@ -20,6 +20,8 @@
     <a href="../#tools">Tools</a>
     <a href="./" aria-current="page">EPUB converter</a>
     <a href="../flashcards/">Flashcards</a>
+    <a href="../dictionary/">Dictionary</a>
+    <a href="../images/">Images</a>
     <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
   </nav>
 </header>
@@ -94,7 +96,7 @@
 
     <details class="more">
       <summary>Layout</summary>
-      <p class="hint">Defaults match <code>prepare_book.py</code> and the X4 Reader page. Sizes are in pixels.</p>
+      <p class="hint">Defaults match the X4 Reader page. Sizes are in pixels.</p>
       <div class="grid-fields">
         <div><label class="field" for="latin-size">Latin size</label><input type="number" id="latin-size" value="18" min="8" max="64" step="1"></div>
         <div><label class="field" for="indic-size">Indian script size</label><input type="number" id="indic-size" value="22" min="8" max="64" step="1"></div>
@@ -143,9 +145,9 @@
 
   <section class="panel" aria-labelledby="about">
     <h2 id="about">How it works</h2>
-    <p class="sub">This is the same generator as <code>tools/font_prepare/prepare_book.py</code> in vaachak-os, compiled to WebAssembly. Text is shaped with rustybuzz and drawn with fontdue, so the cache is byte-for-byte what the command line makes.</p>
+    <p class="sub">This is the vaachak-os generator (<code>tools/prepared_txt_real_vfnt</code>), compiled to WebAssembly. Text is shaped with rustybuzz and drawn with fontdue, so the cache is byte-for-byte what its command line makes.</p>
     <ol class="steps">
-      <li>Reads the EPUB spine and pulls out the text, the same way the Python tool does.</li>
+      <li>Reads the EPUB spine in order and pulls out the text, one paragraph per block.</li>
       <li>Splits the text into runs by script (Latin, Devanagari, Gujarati, Bengali, Gurmukhi, Odia, Tamil, Telugu, Kannada, Malayalam, Ol Chiki, Meetei Mayek) and shapes each with its font, keeping conjuncts and vowel signs together.</li>
       <li>Paginates to the X4 Reader page and writes one page file plus small page-local fonts per page, within the X4's memory limits (at most three fonts on one page).</li>
     </ol>

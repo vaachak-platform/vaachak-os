@@ -194,24 +194,15 @@ Use Settings to select SD font source where supported. Keep VFN file names 8.3-s
 
 ## Add dictionary data
 
-Build dictionary shards on your computer:
+Build the dictionary pack at [vaachak.org/dictionary](https://vaachak.org/dictionary/). Drop in a `dictionary.json` (one JSON object of words and definitions, such as `{"APPLE": [{"def": "A fruit.", "pos": "n"}]}`) and download the ZIP. On the SD card, delete the old `/VAACHAK/APPS/DICT/INDEX.TXT` and `DATA` folder (keep `APP.TOM` and `MAIN.LUA`), then unzip the download at the card root.
 
-```bash
-python3 tools/build_dictionary_sd_pack.py dictionary.json out-dict
-python3 tools/check_dictionary_sd_layout.py out-dict
-```
-
-Copy the generated files to:
-
-```text
-/VAACHAK/APPS/DICT
-```
+The page splits the words into shards under the X4's 16 KB limit. It can also check a `DICT` folder or ZIP you already have, rebuild a damaged `INDEX.TXT` from the shards present, and look up a word.
 
 Required layout:
 
 ```text
 /VAACHAK/APPS/DICT/INDEX.TXT
-/VAACHAK/APPS/DICT/DICT.JSN
+/VAACHAK/APPS/DICT/DICT.JSN        # optional single-file fallback
 /VAACHAK/APPS/DICT/DATA/A.JSN
 /VAACHAK/APPS/DICT/DATA/B.JSN
 ...
@@ -272,7 +263,7 @@ Image topic example:
 /VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/IMG/IMG01B.X4B
 ```
 
-The flashcards page writes these image topics for you: it draws each card as a 480 × 800 one-bit `.X4B` picture and puts them in the topic's `IMG` folder.
+The flashcards page writes these image topics for you: it draws each card as a 480 × 800 one-bit `.X4B` picture and puts them in the topic's `IMG` folder. To use your own pictures instead, make a topic at [vaachak.org/images](https://vaachak.org/images/): it pairs the pictures as card fronts and backs and writes `CARDS.TXT` and the `IMG` folder.
 
 Controls:
 
@@ -307,13 +298,7 @@ Required image format:
 uncompressed BMP
 ```
 
-Convert images on your computer:
-
-```bash
-python3 tools/convert_sleep_images.py input-images out-sleep
-```
-
-Then copy generated BMP files into `/VAACHAK/SLEEP`. Vaachak always selects randomly from that folder. No settings change is required.
+Make them at [vaachak.org/images](https://vaachak.org/images/): drop in photos or drawings, choose how to fit and shade them, and download a ZIP that unzips to `/VAACHAK/SLEEP/SLEEP00.BMP` and onward. Pictures are shaded with dots for grey, the way e-ink shows photos. Vaachak always selects randomly from that folder. No settings change is required.
 
 ## Manual SD-card starter pack
 

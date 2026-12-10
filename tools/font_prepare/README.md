@@ -80,9 +80,7 @@ Optional: `--title`, `--<script>-size`, `--line-height`, `--page-width`, `--page
 ## Repository validation
 
 ```bash
-scripts/validate_prepared_indic_epub_support.sh \
-  /path/to/DEVANAGARI.EPUB \
-  /path/to/GUJARATI.EPUB
+scripts/validate_prepared_indic_epub_support.sh /path/to/BOOK1.TXT /path/to/BOOK2.TXT
 ```
 
-When Cargo is installed, the script also runs host-shaper unit tests. Use the standard root firmware build commands for the target build.
+The script runs the generator's tests, checks the cache contract shared with the firmware, and builds a cache for each UTF-8 TXT book given, with the Noto fonts from `website/public/fonts/noto` (run `scripts/build_website.sh` first) or `$NOTO_FONTS_DIR`. Use the standard root firmware build commands for the target build.
