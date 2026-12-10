@@ -5,7 +5,8 @@
 # Before running:
 #   - X4 on the Home dashboard, default (right-handed) button layout
 #   - SD card with at least one book that has been opened (Continue reading),
-#     a bookmark, flashcard topics and the Lua apps installed
+#     a bookmark, flashcard topics (the first with a card due today, so
+#     its study session opens on a card) and the Lua apps installed
 #   - close any serial monitor; only one program can hold the USB port
 #
 # Buttons are the physical ones: up/down are the side buttons, left/right
@@ -16,7 +17,8 @@
 # Not covered: Wi-Fi Transfer, Wi-Fi networks and the Get books catalogs
 # (Project Gutenberg, Standard Ebooks, My catalogs) run in their own screen
 # loop, so screenshots (USB or Power + Down) can't reach them yet. The Wi-Fi
-# Transfer web page can be captured from the browser.
+# Transfer web page can be captured from the browser. The Dictionary shot
+# shows the opening screen only, since a lookup needs typing a word.
 
 # ---------------------------------------------------------------- Home
 key left 7                  # select the Continue reading card
@@ -105,6 +107,14 @@ key down                    # Flashcards
 key ok
 wait 3
 shot 15-flashcards
+key ok                      # study the first topic (SM-2 session)
+wait 3
+shot 15a-flashcards-question
+key ok                      # show the answer and the grading buttons
+wait 2
+shot 15b-flashcards-answer
+key back                    # leave the session without grading
+wait 2
 key back
 wait 1.5
 key back                    # Productivity list -> Home
