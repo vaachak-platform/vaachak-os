@@ -79,25 +79,20 @@ Indic shaping is prepared on a computer so the X4 can render Indian-language boo
 
 English can be mixed with any of them. Urdu, Kashmiri and Sindhi in Perso-Arabic script are not supported yet.
 
-The simplest way is the converter at [vaachak.org/convert](https://vaachak.org/convert/). Drop in the EPUB or TXT book, check the X4 file name it suggests, and download the ZIP. Unzip it at the SD card root: it holds `/FCACHE/<BOOKID>/` and the book under that file name. The page runs in the browser, includes the Noto fonts, and writes the same files as the command below.
+The simplest way is the converter at [vaachak.org/convert](https://vaachak.org/convert/). Drop in the EPUB or TXT book, check the X4 file name it suggests, and download the ZIP. Unzip it at the SD card root: it holds `/FCACHE/<BOOKID>/` and the book under that file name. The page runs in the browser, includes the Noto fonts, and checks the cache against the X4's limits before you download it. Nothing is uploaded.
 
-To use the command line instead, generate a cache with local static Noto TTF faces, using the exact filename shown by the X4 file browser as `--device-path`:
+For a UTF-8 TXT book, the same generator also runs on the command line (Rust). Pass static Noto TTF files, one `--<script>-font` option from the table for each script the book uses, and the exact filename shown by the X4 file browser as `--device-path`:
 
 ```bash
-python3 tools/font_prepare/prepare_book.py epub \
-  --book /path/to/BOOK.EPUB \
-  --device-path GARUDPUR.EPU \
-  --fonts-dir /path/to/noto-font-folder \
+cargo run --release --manifest-path tools/prepared_txt_real_vfnt/Cargo.toml -- \
+  --book /path/to/BOOK.TXT \
+  --device-path BOOK.TXT \
+  --latin-font /path/to/NotoSans-Regular.ttf \
+  --devanagari-font /path/to/NotoSansDevanagari-Regular.ttf \
   --out /tmp/FCACHE
 ```
 
-Copy the generated book directory to:
-
-```text
-/FCACHE/<BOOKID>/
-```
-
-Keep the original book at the exact `--device-path`. New caches use page-local 8.3-safe assets (`P00000.VRN`, plus one `.VFN` font file per script the page uses, named by the prefix in the table, such as `L00000.VFN`, `D00000.VFN` or `T00000.VFN`). A page holds at most three scripts. Host pagination also starts a new page before a shaped cluster would exceed a firmware-safe page budget, so dense Sanskrit, Tamil or Malayalam pages do not overflow the device loader.
+Copy the generated book directory to `/FCACHE/<BOOKID>/` and keep the book at the exact `--device-path`. For EPUB books, use the converter page, which extracts the text first. New caches use page-local 8.3-safe assets (`P00000.VRN`, plus one `.VFN` font file per script the page uses, named by the prefix in the table, such as `L00000.VFN`, `D00000.VFN` or `T00000.VFN`). A page holds at most three scripts. Host pagination also starts a new page before a shaped cluster would exceed a firmware-safe page budget, so dense Sanskrit, Tamil or Malayalam pages do not overflow the device loader.
 
 ## Get books from catalogs
 
@@ -277,13 +272,7 @@ Image topic example:
 /VAACHAK/APPS/FLASHCRD/TOPICS/IMGDEMO/IMG/IMG01B.X4B
 ```
 
-Convert images on your computer:
-
-```bash
-python3 tools/convert_flashcard_images.py input-images out-images
-```
-
-Copy the generated `.X4B` files into the topic `IMG` folder.
+The flashcards page writes these image topics for you: it draws each card as a 480 × 800 one-bit `.X4B` picture and puts them in the topic's `IMG` folder.
 
 Controls:
 

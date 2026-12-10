@@ -5,7 +5,7 @@ Static site served by Cloudflare Workers static assets (`wrangler.jsonc`, `publi
 | Path | What it is |
 |------|------------|
 | `public/index.html` | Project home page |
-| `public/convert/` | EPUB/TXT converter for the X4 in English and eleven Indian scripts (Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali, Manipuri) (in-browser replacement for `tools/font_prepare/prepare_book.py`) |
+| `public/convert/` | EPUB/TXT converter for the X4 in English and eleven Indian scripts (Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali, Manipuri) |
 | `public/flashcards/` | Flashcard maker and study page that exports topics for the X4 Flashcards app |
 | `public/assets/` | Shared ZIP reader/writer, theme toggle and tool-page styles |
 
@@ -27,13 +27,13 @@ It needs a Rust toolchain (it adds the `wasm32-unknown-unknown` target) and `cur
 ## Preview and deploy
 
 ```bash
-python3 -m http.server 8080 --directory website/public   # preview at http://localhost:8080/
-cd website && npx wrangler deploy                          # publish to vaachak.org
+cd website && npx wrangler dev      # preview at http://localhost:8787/
+cd website && npx wrangler deploy   # publish to vaachak.org
 ```
 
 ## Converter details
 
-`convert/extract.js` ports the EPUB text extraction of `prepare_book.py` (spine order, block tags, whitespace and entity handling), so an EPUB gives the same `BOOK.TXT` in both tools. `convert/worker.js` runs the WebAssembly engine off the main thread, and `convert/validate.js` ports the cache validator. The download holds `FCACHE/<BOOKID>/` and, by default, the book renamed to its X4 8.3 name so the Reader matches them.
+`convert/extract.js` extracts the EPUB text in spine order, with block tags, whitespace and entities handled the way the generator expects. `convert/worker.js` runs the WebAssembly engine off the main thread, and `convert/validate.js` ports the cache validator. The download holds `FCACHE/<BOOKID>/` and, by default, the book renamed to its X4 8.3 name so the Reader matches them.
 
 ## Flashcards details
 

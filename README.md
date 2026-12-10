@@ -85,30 +85,19 @@ Vaachak supports host-prepared EPUB and TXT caches for English and eleven Indian
 
 Complex shaping is performed on a computer with Rustybuzz; the X4 loads compact page-local assets from the SD card. A page can use up to three scripts (for example English, Hindi and Sanskrit); the generator starts a new page before a fourth would be needed, so the reader's memory use does not grow with the number of languages.
 
-The easiest way to prepare a book is the converter at [vaachak.org/convert](https://vaachak.org/convert/), which runs in the browser and includes all the fonts. The command line below writes the same files.
+Prepare a book with the converter at [vaachak.org/convert](https://vaachak.org/convert/). It runs in your browser and includes all the fonts: drop in an EPUB or TXT, then unzip the download at the SD card root. The ZIP holds `/FCACHE/<BOOKID>/` and the book renamed to the 8.3 name the cache was made for, so keep both as they are.
 
-Use static Noto TTF files and the exact FAT 8.3 filename shown by the X4 file browser as `--device-path`. Generate caches directly into the top-level `/FCACHE` directory on the mounted SD card:
-
-```bash
-python3 tools/font_prepare/prepare_book.py epub \
-  --book "/path/to/book.epub" \
-  --device-path GARUDPUR.EPU \
-  --latin-font "/path/to/NotoSans-Regular.ttf" \
-  --devanagari-font "/path/to/NotoSansDevanagari-Medium.ttf" \
-  --out "/Volumes/<SDCARD>/FCACHE" \
-  --clean
-```
-
-For other scripts, add the matching option from the table, for example:
+The converter is the Rust generator in `tools/prepared_txt_real_vfnt`, compiled to WebAssembly. For a UTF-8 TXT book it also runs on the command line, with one `--<script>-font` option from the table for each script the book uses:
 
 ```bash
-  --gujarati-font "/path/to/NotoSansGujarati-Regular.ttf" \
-  --tamil-font "/path/to/NotoSansTamil-Regular.ttf"
+cargo run --release --manifest-path tools/prepared_txt_real_vfnt/Cargo.toml -- \
+  --book /path/to/BOOK.TXT \
+  --device-path BOOK.TXT \
+  --latin-font /path/to/NotoSans-Regular.ttf \
+  --devanagari-font /path/to/NotoSansDevanagari-Regular.ttf \
+  --out "/Volumes/<SDCARD>/FCACHE"
 ```
-
-Or pass `--fonts-dir` with a folder that holds the Noto files, and the tool picks the ones the book needs.
-
-Keep the renamed `.EPU` source book on the SD card and preserve the generated `/FCACHE/<BOOKID>` directory. The cache generator emits FAT 8.3-safe page-local files and cleans macOS AppleDouble sidecars before validation. Full preparation instructions are in [`USERGUIDE.md`](USERGUIDE.md#read-books-in-indian-languages).
+ Full preparation instructions are in [`USERGUIDE.md`](USERGUIDE.md#read-books-in-indian-languages).
 
 Validated device screenshots:
 
