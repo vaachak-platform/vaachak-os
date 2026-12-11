@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vaachak</title>
-<meta name="claude:search" content="Project site for Vaachak, an open-source, privacy-first reading ecosystem for Android and e-ink devices. It has a live reader preview where you switch paper, e-ink and night modes, text size, and sample text in English and twelve Indian languages (Hindi, Marathi, Gujarati, Bengali, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali and Manipuri), plus Device Vaachak for the Xteink X4 with its multi-script reader, the in-browser EPUB converter and flashcards tools, product status, principles, repositories and how to contribute. Quiet paper-and-ink look with light and dark themes.">
+<meta name="claude:search" content="Project site for Vaachak, an open-source, privacy-first reading ecosystem for Android and e-ink devices. It has a live reader preview where you switch paper, e-ink and night modes, text size, and sample text in English and twelve Indian languages (Hindi, Marathi, Gujarati, Bengali, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali and Manipuri), plus Vaachak for Supernote tablets, Device Vaachak for the Xteink X4 with its multi-script reader, the in-browser EPUB converter and flashcards tools, product status, principles, repositories and how to contribute. Quiet paper-and-ink look with light and dark themes.">
 <meta name="description" content="Vaachak is an open-source reading ecosystem for calm, focused, privacy-first reading on modern devices, with offline-first apps, encrypted sync and Indian-language support.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -104,6 +104,7 @@
     <li data-s="now"><span class="badge now">Available now</span><h3>Leisure Vaachak for Android</h3><p>EPUB reading and audiobooks, an offline-first library, sync of progress, highlights, bookmarks and settings, e-ink-aware design, and Android text-to-speech including Hindi and Gujarati where available.</p><a href="https://github.com/vaachak-platform/vaachak-mobile">vaachak-mobile</a></li>
     <li data-s="now"><span class="badge now">Available now</span><h3>Vaachak Sync Server</h3><p>A privacy-preserving relay for encrypted reading metadata and sync state, with a serverless, edge-native backend.</p><a href="https://github.com/vaachak-platform/vaachak-sync-server">vaachak-sync-server</a></li>
     <li data-s="now"><span class="badge now">Available now</span><h3>Vaachak Text Reader</h3><p>A lightweight Android app that pulls text from a plain file or the clipboard and reads it aloud with the native text-to-speech engine.</p><a href="https://github.com/vaachak-platform/vaachak-textreader">vaachak-textreader</a></li>
+    <li data-s="now"><span class="badge now">Available now</span><h3>Vaachak for Supernote</h3><p>An offline-first reading app for Supernote e-ink tablets (A5X and A6X on Android 8.1, and newer models): EPUB books, CBZ and CBR comics, and free catalogs from Project Gutenberg, Standard Ebooks, ManyBooks, Wikisource and your own OPDS server.</p><a href="https://github.com/vaachak-platform/vaachak-supernote">vaachak-supernote</a></li>
     <li data-s="dev"><span class="badge dev">In development</span><h3>Study Vaachak</h3><p>A reading app designed to help with study and work reading.</p><a href="https://github.com/vaachak-platform/vaachak-study">vaachak-study</a></li>
     <li data-s="dev"><span class="badge dev">In development</span><h3>Device Vaachak</h3><p>A shared-core operating system for ESP32-family e-paper devices, written in Rust. On the Xteink X4 it has a Reader for EPUB and text books in English and eleven Indian scripts, a Flashcards app and a home screen of small apps.</p><a href="https://github.com/vaachak-platform/vaachak-os">vaachak-os</a></li>
     <li data-s="dev"><span class="badge plan">Planned</span><h3>PDF and iOS</h3><p>PDF support in Leisure Vaachak, and an iOS version of the app.</p><a href="https://github.com/orgs/vaachak-platform/projects">Project board</a></li>
@@ -129,12 +130,13 @@
   <div class="block-head">
     <p class="eyebrow">Code</p>
     <h2>Built in the open</h2>
-    <p class="sub">Six public repositories under the <a href="https://github.com/vaachak-platform">vaachak-platform</a> organization on GitHub.</p>
+    <p class="sub">Seven public repositories under the <a href="https://github.com/vaachak-platform">vaachak-platform</a> organization on GitHub.</p>
   </div>
   <table class="tech">
     <thead><tr><th scope="col">Repository</th><th scope="col">Language</th><th scope="col">Purpose</th></tr></thead>
     <tbody>
       <tr><td><a href="https://github.com/vaachak-platform/vaachak-mobile">vaachak-mobile</a></td><td>Kotlin</td><td>Flagship app, built with Jetpack Compose, Room and Readium, on a Kotlin Multiplatform-ready core.</td></tr>
+      <tr><td><a href="https://github.com/vaachak-platform/vaachak-supernote">vaachak-supernote</a></td><td>Kotlin</td><td>Reading app for Supernote e-ink tablets, with books, comics and free catalogs.</td></tr>
       <tr><td><a href="https://github.com/vaachak-platform/vaachak-sync-server">vaachak-sync-server</a></td><td>TypeScript</td><td>Relay for encrypted reading metadata and sync state.</td></tr>
       <tr><td><a href="https://github.com/vaachak-platform/vaachak-study">vaachak-study</a></td><td>Python</td><td>Study-focused reading app.</td></tr>
       <tr><td><a href="https://github.com/vaachak-platform/vaachak-os">vaachak-os</a></td><td>Rust</td><td>Shared-core system for ESP32-family e-paper devices, with a multi-script reader for Indian languages.</td></tr>
