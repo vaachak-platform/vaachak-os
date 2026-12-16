@@ -4,6 +4,10 @@ Each release's full notes, as published on GitHub, are in [`docs/releases/`](doc
 
 ## Unreleased
 
+### vaachak.org tools
+- The converter makes XTC books for the reTerminal Sticky (Vaachak for the Sticky): the same engine shapes the text, every page is drawn at 480 × 800, and the Sticky's reader opens the `.xtc` file. Indian scripts show correctly on the Sticky this way.
+- The engine has an opt-in `word-wrap` option that breaks lines between words. The XTC output uses it; X4 caches are unchanged.
+
 ### Removed
 - The reTerminal Sticky build, its touch input and its board switches. Vaachak for the Sticky now lives in [vaachak-sticky](https://github.com/vaachak-platform/vaachak-sticky); this repository builds for the Xteink X4 only. The X4 firmware is unchanged.
 

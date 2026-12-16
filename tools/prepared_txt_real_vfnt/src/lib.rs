@@ -219,6 +219,9 @@ pub struct Options {
     pub page_height: i16,
     pub margin_x: i16,
     pub margin_y: i16,
+    /// Break lines between words instead of between any two clusters. Off by
+    /// default so X4 caches keep their bytes; the Sticky XTC output turns it on.
+    pub word_wrap: bool,
 }
 
 impl Options {
@@ -232,6 +235,7 @@ impl Options {
             page_height: 730,
             margin_x: 0,
             margin_y: 4,
+            word_wrap: false,
         }
     }
 
@@ -621,6 +625,52 @@ fn layout_text(
                 while cluster_end < shaped.len() && shaped[cluster_end].cluster == cluster_id {
                     cluster_end += 1;
                 }
+                if args.word_wrap {
+                    let space = is_space_at(run.text, cluster_id);
+                    let word_start = !space
+                        && (cluster_start == 0
+                            || is_space_at(run.text, shaped[cluster_start - 1].cluster));
+                    if space {
+                        let advance = shaped[cluster_start..cluster_end]
+                            .iter()
+                            .fold(0i16, |a, g| a.saturating_add(g.advance_x));
+                        if x.saturating_add(advance) > args.page_width && x > args.margin_x {
+                            // The space that ends a full line is not drawn, so
+                            // the next line starts flush with the margin.
+                            if next_line(
+                                &mut pages,
+                                &mut page_index,
+                                &mut x,
+                                &mut baseline,
+                                args,
+                                line_height,
+                                baseline_start,
+                            ) {
+                                page_budget = PageBudget::default();
+                            }
+                            cluster_start = cluster_end;
+                            continue;
+                        }
+                    } else if word_start {
+                        let word = word_advance(run.text, &shaped[cluster_start..]);
+                        let room = args.page_width.saturating_sub(args.margin_x);
+                        if x.saturating_add(word) > args.page_width
+                            && x > args.margin_x
+                            && word <= room
+                            && next_line(
+                                &mut pages,
+                                &mut page_index,
+                                &mut x,
+                                &mut baseline,
+                                args,
+                                line_height,
+                                baseline_start,
+                            )
+                        {
+                            page_budget = PageBudget::default();
+                        }
+                    }
+                }
                 let measured = measure_cluster(&shaped[cluster_start..cluster_end], args, fonts)?;
                 let cluster_advance = measured.iter().fold(0i16, |advance, glyph| {
                     advance.saturating_add(glyph.shaped.advance_x)
@@ -741,6 +791,22 @@ fn font_budget_slot(font_id: u32) -> Result<usize, String> {
     Script::from_font_id(font_id)
         .map(Script::index)
         .ok_or_else(|| format!("unknown font slot: {font_id}"))
+}
+
+/// True when the run's text at a cluster's byte offset is whitespace.
+fn is_space_at(text: &str, cluster: u32) -> bool {
+    text.get(cluster as usize..)
+        .and_then(|rest| rest.chars().next())
+        .is_some_and(char::is_whitespace)
+}
+
+/// Width of the word starting at `shaped[0]`: every glyph up to the next
+/// whitespace cluster in the run.
+fn word_advance(text: &str, shaped: &[ShapedGlyph]) -> i16 {
+    shaped
+        .iter()
+        .take_while(|g| !is_space_at(text, g.cluster))
+        .fold(0i16, |a, g| a.saturating_add(g.advance_x))
 }
 
 fn next_line(

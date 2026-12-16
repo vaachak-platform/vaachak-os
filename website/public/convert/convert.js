@@ -4,6 +4,7 @@ import { validateCache, isFat83, base36 } from "./validate.js";
 import { makeZip, download } from "../assets/zip.js";
 import { SCRIPTS, FONT_BASE, byKey } from "../assets/scripts.js";
 import { PHONE_LANGUAGES, languageFor, buildPhoneEpub, phoneFileName } from "./phone-epub.js";
+import { XTC_WIDTH, XTC_HEIGHT, parseVfnt, renderPage, buildXtc, xtcFileName } from "./xtc.js";
 import { WIKISOURCE_LANGUAGES, searchWikisource, fetchWorkEpub, ExportBlockedError } from "./wikisource.js";
 
 const $ = (id) => document.getElementById(id);
@@ -98,6 +99,7 @@ async function loadBook(file) {
   }
   checkDeviceName();
   $("phone-epub").disabled = !(book && book.kind === "txt");
+  $("sticky-xtc").disabled = !book;
 }
 
 /** Downloads the loaded TXT book as a plain, language-tagged EPUB 3 for phone readers. */
@@ -155,6 +157,70 @@ function runWorker(message, transfer) {
   });
 }
 
+/** Engine options shared by the X4 cache and the Sticky XTC: fonts, sizes, title and page geometry. */
+function engineOptions(devicePath, geometry) {
+  const indicSize = numberOption("indic-size") ?? 22;
+  const options = {
+    "device-path": devicePath,
+    title: $("title").value.trim() || book.title,
+    "latin-size": numberOption("latin-size") ?? 18,
+    ...Object.fromEntries(SCRIPTS.filter((s) => s.id !== 1).map((s) => [`${s.key}-size`, indicSize])),
+    ...geometry,
+  };
+  const lh = numberOption("line-height");
+  if (lh !== null) options["line-height"] = lh;
+  return options;
+}
+
+// The Sticky's XTC page: text inside fixed margins on a 480 x 800 page.
+const STICKY_MARGIN_X = 16;
+const STICKY_MARGIN_TOP = 24;
+const STICKY_MARGIN_BOTTOM = 40;
+
+/** Shapes the book with the same engine, draws every page, and downloads an XTC for the Sticky. */
+async function downloadStickyXtc() {
+  if (!book) return;
+  const btn = $("sticky-xtc");
+  btn.disabled = true;
+  try {
+    const scripts = [byKey.get("latin"), ...usedScripts(book.audit)];
+    setStatus($("sticky-status"), "Loading fonts…");
+    const fonts = await Promise.all(scripts.map(fontBytes));
+    const options = engineOptions("BOOK.TXT", {
+      "page-width": XTC_WIDTH - 2 * STICKY_MARGIN_X,
+      "page-height": XTC_HEIGHT - STICKY_MARGIN_TOP - STICKY_MARGIN_BOTTOM,
+      "margin-x": 0,
+      "margin-y": 0,
+      "word-wrap": 1,
+    });
+    setStatus($("sticky-status"), "Shaping and drawing pages. Large books can take a minute…");
+    const res = await runWorker({ text: book.text, fonts: fonts.map((f) => [f.script.id, f.bytes]), options });
+    if (!res.ok) throw new Error(res.error);
+    const files = new Map(res.files);
+    const summary = Object.fromEntries(res.summary.trim().split("\n").map((l) => l.split("=")));
+    const count = Number(summary.pages);
+    const pages = [];
+    for (let p = 0; p < count; p++) {
+      const vrun = files.get(`P${base36(p)}.VRN`);
+      if (!vrun) throw new Error(`Page ${p + 1} is missing from the converter output.`);
+      const pageFonts = {};
+      for (const sc of SCRIPTS) {
+        const f = files.get(`${sc.prefix}${base36(p)}.VFN`);
+        if (f) pageFonts[sc.id] = { data: f, glyphs: parseVfnt(f) };
+      }
+      pages.push(renderPage(vrun, pageFonts, STICKY_MARGIN_X, STICKY_MARGIN_TOP));
+    }
+    const title = options.title;
+    const xtc = buildXtc({ title, author: $("sticky-author").value.trim(), pages });
+    download(new Blob([xtc], { type: "application/octet-stream" }), xtcFileName(title));
+    setStatus($("sticky-status"), `Done: ${count} pages, ${(xtc.length / 1024 / 1024).toFixed(1)} MB. Copy it to the Sticky's SD card.`, "ok");
+  } catch (err) {
+    setStatus($("sticky-status"), err.message || String(err), "err");
+  } finally {
+    btn.disabled = !book;
+  }
+}
+
 async function prepare() {
   const devicePath = checkDeviceName();
   if (!book || !devicePath) return;
@@ -166,19 +232,12 @@ async function prepare() {
     const scripts = [byKey.get("latin"), ...usedScripts(book.audit)];
     setStatus($("prep-status"), "Loading fonts…");
     const fonts = await Promise.all(scripts.map(fontBytes));
-    const indicSize = numberOption("indic-size") ?? 22;
-    const options = {
-      "device-path": devicePath,
-      title: $("title").value.trim() || book.title,
-      "latin-size": numberOption("latin-size") ?? 18,
-      ...Object.fromEntries(SCRIPTS.filter((s) => s.id !== 1).map((s) => [`${s.key}-size`, indicSize])),
+    const options = engineOptions(devicePath, {
       "page-width": numberOption("page-width") ?? 464,
       "page-height": numberOption("page-height") ?? 730,
       "margin-x": numberOption("margin-x") ?? 0,
       "margin-y": numberOption("margin-y") ?? 4,
-    };
-    const lh = numberOption("line-height");
-    if (lh !== null) options["line-height"] = lh;
+    });
 
     setStatus($("prep-status"), "Shaping and laying out pages. Large books can take a minute…");
     const res = await runWorker({ text: book.text, fonts: fonts.map((f) => [f.script.id, f.bytes]), options });
@@ -244,17 +303,6 @@ function downloadZip() {
 }
 
 // Preview: draw one VRUN page with its page-local VFNT fonts, 1 bit per pixel.
-function parseVfnt(data) {
-  const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  const count = v.getUint32(20, true), metrics = v.getUint32(24, true), index = v.getUint32(28, true), bits = v.getUint32(32, true);
-  const glyphs = new Map();
-  for (let i = 0; i < count; i++) {
-    const m = metrics + i * 16, b = index + i * 16;
-    glyphs.set(v.getUint32(m, true), { w: v.getUint16(m + 12, true), h: v.getUint16(m + 14, true), off: bits + v.getUint32(b + 4, true), stride: v.getUint16(b + 12, true) });
-  }
-  return glyphs;
-}
-
 function drawPreview() {
   if (!result) return;
   const pages = Number(result.summary.pages);
@@ -303,6 +351,7 @@ $("device-path").addEventListener("input", () => { $("device-path").value = $("d
 $("prepare").addEventListener("click", prepare);
 $("download").addEventListener("click", downloadZip);
 $("phone-epub").addEventListener("click", downloadPhoneEpub);
+$("sticky-xtc").addEventListener("click", downloadStickyXtc);
 for (const [code, name] of PHONE_LANGUAGES) {
   const o = document.createElement("option");
   o.value = code;
