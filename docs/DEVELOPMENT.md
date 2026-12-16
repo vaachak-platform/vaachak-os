@@ -14,11 +14,11 @@ Both boards build from the same crate, `target-xteink-x4`. Board differences liv
 ## Toolchain
 
 - **X4:** stable Rust from `rust-toolchain.toml` (rustfmt, Clippy and the RISC-V target are installed automatically by rustup).
-- **Sticky:** the Espressif Xtensa toolchain, pinned to 1.98. Rust 1.99 and newer mis-place the literals of esp-hal 1.0's naked `__pre_init` and fail to link (`l32r: literal placed after use`).
+- **Sticky:** the Espressif Xtensa toolchain, pinned to 1.98.1.0 (1.98.0.0 has no Apple silicon build). Rust 1.99 and newer mis-place the literals of esp-hal 1.0's naked `__pre_init` and fail to link (`l32r: literal placed after use`).
 
 ```bash
 cargo install espup --locked
-espup install --targets esp32s3 --toolchain-version 1.98.0.0
+espup install --targets esp32s3 --toolchain-version 1.98.1.0
 . ~/export-esp.sh
 ```
 
