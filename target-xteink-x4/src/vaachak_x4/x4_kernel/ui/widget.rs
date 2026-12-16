@@ -56,6 +56,10 @@ impl Region {
         }
     }
 
+    pub fn contains(self, x: u16, y: u16) -> bool {
+        x >= self.x && x < self.x + self.w && y >= self.y && y < self.y + self.h
+    }
+
     pub fn intersects(self, other: Region) -> bool {
         self.x < other.x + other.w
             && self.x + self.w > other.x

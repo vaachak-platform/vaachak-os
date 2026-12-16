@@ -76,6 +76,23 @@ Vaachak creates this SD-card layout automatically:
 
 Provisioning seeds missing default files only. Existing user files are preserved.
 
+## Touch on the reTerminal Sticky
+
+The Sticky is used by touch, the way CrossPoint works on its touch boards, so it shows no button labels along the bottom.
+
+| Gesture | Does |
+| --- | --- |
+| Tap a row, card or tab | Opens it (a setting steps to its next value) |
+| Swipe in from the left edge | Back |
+| Swipe up from the bottom edge | Home |
+| Swipe down from the top edge | Menu (on a page: the reading menu) |
+| Swipe up / down | Next / previous row |
+| Swipe left / right | Next / previous tab or value |
+| Long tap | Long OK (delete a character, rescan Wi-Fi) |
+| On a page: tap the left / right half, or swipe | Previous / next page |
+
+The three side buttons still work: Up and Down move, OK selects, Up + Down is Back, and OK + Up or Down opens the menu (hold it to sleep). Settings > Controls lists the same.
+
 ## Reader loading and cache progress
 
 When opening EPUB books, Vaachak shows loading and cache progress such as `Cache 1/33` while the current chapter is prepared. The reader yields between bounded work units so Back can leave the reader during a long open or resume.

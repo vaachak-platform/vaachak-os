@@ -11,9 +11,8 @@
 //   * three active-low GPIO buttons instead of two ADC ladders
 //   * battery voltage comes from a BQ27220 fuel gauge over I2C
 //   * deep sleep wakes on the OK button through EXT1
-//
-// The GT911 touch panel (I2C0, GPIO2/3, INT 21, RST 41, EN 42) is left
-// powered off here; the touch home screen builds on top of this board.
+//   * a GT911 touch panel (I2C0 on GPIO2/3, INT 21, RST 41, EN 42), polled
+//     by the input task; deep sleep powers it off again
 
 use core::cell::RefCell;
 
@@ -34,6 +33,8 @@ use static_cell::StaticCell;
 
 use super::button::Button;
 use super::{DisplayDriver, SPI_FREQ_MHZ, SdStorage, SyncSdCard};
+use crate::vaachak_x4::x4_kernel::drivers::gt911::Gt911;
+use crate::vaachak_x4::x4_kernel::drivers::touch::{PANEL_H, PANEL_W, TouchPoint, TouchSample};
 use crate::vaachak_x4::x4_kernel::kernel::timing;
 
 // GPIO numbers, for logs and the pad-hold masks
@@ -56,6 +57,9 @@ pub mod pins {
     pub const EPD_EN: u8 = 47;
     pub const SD_CS: u8 = 8;
     pub const SD_EN: u8 = 10;
+    pub const TOUCH_SDA: u8 = 2;
+    pub const TOUCH_SCL: u8 = 3;
+    pub const TOUCH_INT: u8 = 21;
     pub const TOUCH_EN: u8 = 42;
     pub const TOUCH_RST: u8 = 41;
     pub const BUZZER: u8 = 48;
@@ -104,6 +108,7 @@ pub struct InputHw {
     pub up: Input<'static>,
     pub down: Input<'static>,
     pub gauge: Option<I2c<'static, Blocking>>,
+    pub touch: Option<Gt911>,
 }
 
 pub struct DisplayHw {
@@ -230,6 +235,10 @@ impl Board {
     // GPIO0   sensor I2C SCL           GPIO13  SPI SCK
     // GPIO1   sensor I2C SDA           GPIO14  SPI MOSI
     // I2C1                             GPIO15  EPD CS
+    // GPIO2/3 touch I2C (I2C0)
+    // GPIO21  touch INT
+    // GPIO41  touch RST
+    // GPIO42  touch power enable
     //                                  GPIO16  EPD DC
     // early_init: GPIO4/39/45/46       GPIO17  EPD RST
     //                                  GPIO18  EPD BUSY
@@ -266,12 +275,82 @@ impl Board {
 
         info!("sticky: buttons OK=GPIO4 UP=GPIO5 DOWN=GPIO6, gauge BQ27220@0x55");
 
+        let touch = Self::init_touch(p);
+
         InputHw {
             ok,
             up,
             down,
             gauge,
+            touch,
         }
+    }
+
+    // Powers the GT911 and resets it with INT held low, which selects I2C
+    // address 0x5D, then probes it. Seeed's pin list names GPIO2/3 without
+    // saying which is SDA, so both ways round are tried.
+    fn init_touch(p: &Peripherals) -> Option<Gt911> {
+        let delay = Delay::new();
+        // safety: GPIO21/41/42 are used only here and, after all input
+        // stops, by enter_deep_sleep
+        drive(unsafe { p.GPIO42.clone_unchecked() }, Level::High);
+        let mut rst = Output::new(
+            unsafe { p.GPIO41.clone_unchecked() },
+            Level::Low,
+            OutputConfig::default(),
+        );
+        let mut int = Output::new(
+            unsafe { p.GPIO21.clone_unchecked() },
+            Level::Low,
+            OutputConfig::default(),
+        );
+        delay.delay_millis(10);
+        rst.set_high();
+        delay.delay_millis(55);
+        int.set_low();
+        // let INT float again: the chip drives it from now on
+        let _int = Input::new(
+            unsafe { p.GPIO21.clone_unchecked() },
+            InputConfig::default().with_pull(Pull::None),
+        );
+        delay.delay_millis(50);
+
+        let cfg = I2cConfig::default().with_frequency(Rate::from_khz(400));
+        for swapped in [false, true] {
+            // safety: I2C0 and GPIO2/3 are used only for the touch bus;
+            // a failed probe drops its bus before the next is made
+            let Ok(bus) = I2c::new(unsafe { p.I2C0.clone_unchecked() }, cfg) else {
+                break;
+            };
+            let bus = if swapped {
+                bus.with_sda(unsafe { p.GPIO3.clone_unchecked() })
+                    .with_scl(unsafe { p.GPIO2.clone_unchecked() })
+            } else {
+                bus.with_sda(unsafe { p.GPIO2.clone_unchecked() })
+                    .with_scl(unsafe { p.GPIO3.clone_unchecked() })
+            };
+            match Gt911::probe(bus) {
+                Ok(dev) => {
+                    info!(
+                        "sticky: touch GT911 on SDA=GPIO{} SCL=GPIO{}",
+                        if swapped {
+                            pins::TOUCH_SCL
+                        } else {
+                            pins::TOUCH_SDA
+                        },
+                        if swapped {
+                            pins::TOUCH_SDA
+                        } else {
+                            pins::TOUCH_SCL
+                        },
+                    );
+                    return Some(dev);
+                }
+                Err(_bus) => {}
+            }
+        }
+        warn!("sticky: GT911 touch panel did not answer; buttons only");
+        None
     }
 
     // 400 kHz for SD probe, then 20 MHz; DMA-backed
@@ -389,6 +468,65 @@ pub fn read_buttons(hw: &mut InputHw) -> Option<Button> {
 // combination left over; screenshots are X4-only for now
 pub fn read_power_chord(_hw: &mut InputHw) -> Option<Button> {
     None
+}
+
+// ---------------------------------------------------------------- touch
+
+// How the GT911's own frame sits on the panel. The controller reports in
+// the range it was configured for: a landscape range is taken as the
+// panel-RAM frame, a portrait range as the upright portrait screen. These
+// switches correct a mirrored or swapped panel once it is checked on a
+// device: tap a corner and compare the logged point.
+const TOUCH_SWAP_XY: bool = false;
+const TOUCH_FLIP_X: bool = false;
+const TOUCH_FLIP_Y: bool = false;
+
+fn scale(v: u16, from_max: u16, to: u16) -> u16 {
+    if from_max == 0 {
+        return v.min(to - 1);
+    }
+    ((v as u32 * (to as u32 - 1)) / from_max as u32).min(to as u32 - 1) as u16
+}
+
+// GT911 point to panel-RAM point
+fn touch_to_panel(raw: TouchPoint, x_max: u16, y_max: u16) -> TouchPoint {
+    let (mut x, mut y, mut xm, mut ym) = (raw.x, raw.y, x_max, y_max);
+    if TOUCH_SWAP_XY {
+        core::mem::swap(&mut x, &mut y);
+        core::mem::swap(&mut xm, &mut ym);
+    }
+    let portrait = ym > xm;
+    // frame size the range stands for
+    let (fw, fh) = if portrait {
+        (PANEL_H, PANEL_W)
+    } else {
+        (PANEL_W, PANEL_H)
+    };
+    let mut fx = scale(x, if xm == 0 { fw - 1 } else { xm }, fw);
+    let mut fy = scale(y, if ym == 0 { fh - 1 } else { ym }, fh);
+    if TOUCH_FLIP_X {
+        fx = fw - 1 - fx;
+    }
+    if TOUCH_FLIP_Y {
+        fy = fh - 1 - fy;
+    }
+    if portrait {
+        // upright portrait (logical Deg270) back to panel RAM, as
+        // ssd1677::transform_region does for Deg270
+        TouchPoint::new(fy, PANEL_H - 1 - fx)
+    } else {
+        TouchPoint::new(fx, fy)
+    }
+}
+
+pub fn read_touch(hw: &mut InputHw) -> TouchSample {
+    let Some(dev) = hw.touch.as_mut() else {
+        return TouchSample::NoChange;
+    };
+    match dev.read() {
+        TouchSample::Down(raw) => TouchSample::Down(touch_to_panel(raw, dev.x_max, dev.y_max)),
+        other => other,
+    }
 }
 
 // cell voltage in mV from the BQ27220 (0 when the gauge does not answer;

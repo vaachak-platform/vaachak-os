@@ -106,6 +106,11 @@ impl VaachakActiveInputSemanticMapper {
             ImportedInputEvent::PowerChord(button) => {
                 ImportedActionEvent::Release(Self::map_button(swap, button))
             }
+            ImportedInputEvent::Touch(gesture) => {
+                let mut mapper = crate::vaachak_x4::x4_kernel::board::action::ButtonMapper::new();
+                mapper.set_swap(swap);
+                mapper.map_touch(gesture)
+            }
         }
     }
 

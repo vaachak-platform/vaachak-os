@@ -660,7 +660,10 @@ impl super::Kernel {
                     .draw(s);
                     let _ = BitmapLabel::new(
                         Region::new(0, 368 + title.line_height, SCREEN_W, hint.line_height),
-                        "Press the power button to wake",
+                        crate::vaachak_x4::ui::ui_metrics::by_board_str(
+                            "Press the power button to wake",
+                            "Press OK to wake",
+                        ),
                         hint,
                     )
                     .alignment(Alignment::Center)

@@ -167,7 +167,7 @@ pub async fn run_catalog_mode(
             title,
             "No catalogs added yet",
             "Add OPDS catalog addresses on the Catalogs tab of Wi-Fi Transfer, or in VAACHAK/CATALOGS.TXT on the SD card, one per line, like: Calibre | http://192.168.1.20:8080/opds",
-            "Press Back to leave.",
+            crate::vaachak_x4::ui::ui_metrics::by_board_str("Press Back to leave.", "Swipe in from the left edge to leave."),
             true,
         )
         .await;
@@ -181,7 +181,10 @@ pub async fn run_catalog_mode(
             title,
             "No Wi-Fi network saved yet",
             "Open Settings > Wi-Fi networks and join your network first. Then come back here.",
-            "Press Back to leave.",
+            crate::vaachak_x4::ui::ui_metrics::by_board_str(
+                "Press Back to leave.",
+                "Swipe in from the left edge to leave.",
+            ),
             true,
         )
         .await;
@@ -196,7 +199,10 @@ pub async fn run_catalog_mode(
         title,
         &msg,
         "Wi-Fi stays on only while this catalog is open.",
-        "Press Back to cancel.",
+        crate::vaachak_x4::ui::ui_metrics::by_board_str(
+            "Press Back to cancel.",
+            "Swipe in from the left edge to cancel.",
+        ),
         true,
     )
     .await;
@@ -210,7 +216,10 @@ pub async fn run_catalog_mode(
                 screen,
                 &mapper,
                 title,
-                fail("The Wi-Fi radio did not start. Press Back, then try again."),
+                fail(crate::vaachak_x4::ui::ui_metrics::by_board_str(
+                    "The Wi-Fi radio did not start. Press Back, then try again.",
+                    "The Wi-Fi radio did not start. Swipe back, then try again.",
+                )),
             )
             .await;
         }
@@ -223,7 +232,10 @@ pub async fn run_catalog_mode(
                 screen,
                 &mapper,
                 title,
-                "The Wi-Fi radio did not start. Press Back, then try again.",
+                crate::vaachak_x4::ui::ui_metrics::by_board_str(
+                    "The Wi-Fi radio did not start. Press Back, then try again.",
+                    "The Wi-Fi radio did not start. Swipe back, then try again.",
+                ),
             )
             .await;
         }
@@ -373,7 +385,10 @@ async fn fail_and_wait(
         title,
         "Could not connect",
         text,
-        "Press Back to leave.",
+        crate::vaachak_x4::ui::ui_metrics::by_board_str(
+            "Press Back to leave.",
+            "Swipe in from the left edge to leave.",
+        ),
         false,
     )
     .await;
@@ -505,7 +520,10 @@ impl Session<'_> {
                     self.source.title(),
                     "Loading...",
                     "",
-                    "Press Back to stop.",
+                    crate::vaachak_x4::ui::ui_metrics::by_board_str(
+                        "Press Back to stop.",
+                        "Swipe in from the left edge to stop.",
+                    ),
                     false,
                 )
                 .await;
@@ -812,7 +830,10 @@ impl Session<'_> {
                 self.source.title(),
                 "Searching...",
                 "",
-                "Press Back to stop.",
+                crate::vaachak_x4::ui::ui_metrics::by_board_str(
+                    "Press Back to stop.",
+                    "Swipe in from the left edge to stop.",
+                ),
                 false,
             )
             .await;
@@ -1223,7 +1244,10 @@ impl Session<'_> {
             fonts::chrome_font(),
         );
         let note = if self.note.is_empty() {
-            "Arrows move. OK types. Hold OK deletes. Done searches."
+            crate::vaachak_x4::ui::ui_metrics::by_board_str(
+                "Arrows move. OK types. Hold OK deletes. Done searches.",
+                "Swipe to move. OK types. Long tap deletes. Done searches.",
+            )
         } else {
             self.note
         };
@@ -1345,7 +1369,10 @@ async fn show_progress(
         crossink_internal::draw_note_box(
             s,
             panel.y + panel.h + crossink_internal::BLOCK_GAP,
-            &["Press Back to stop."],
+            &[crate::vaachak_x4::ui::ui_metrics::by_board_str(
+                "Press Back to stop.",
+                "Swipe in from the left edge to stop.",
+            )],
         );
         screen.bumps.draw(s);
     };

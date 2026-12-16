@@ -16,6 +16,7 @@ use crate::vaachak_x4::x4_kernel::board::action::{Action, ActionEvent};
 use crate::vaachak_x4::x4_kernel::board::{SCREEN_H, SCREEN_W};
 use crate::vaachak_x4::x4_kernel::drivers::storage::DirEntry;
 use crate::vaachak_x4::x4_kernel::drivers::strip::StripBuffer;
+use crate::vaachak_x4::x4_kernel::drivers::touch::TouchPoint;
 
 pub const UI_SELECTION_FLASH_REDUCTION_MARKER: &str = "ui-selection-flash-reduction-files-ok";
 pub const FILES_LIBRARY_VISUAL_PARITY_MARKER: &str =
@@ -931,6 +932,47 @@ impl App<AppId> for FilesApp {
             }
             _ => {}
         }
+    }
+
+    // Tap a tab to open it; tap a book to open it, as OK does.
+    fn on_tap(&mut self, p: TouchPoint, ctx: &mut AppContext) -> Option<Transition> {
+        let tabs = crossink_internal::READER_TABS.len();
+        for t in 0..tabs {
+            if crossink_internal::tab_region(t, tabs).contains(p.x, p.y) {
+                if t != self.reader_tab {
+                    self.switch_reader_tab(t as isize - self.reader_tab as isize, ctx);
+                }
+                return Some(Transition::None);
+            }
+        }
+        let row = (0..self.page_size).find(|&i| self.row_region(i).contains(p.x, p.y))?;
+        match self.reader_tab {
+            0 => {
+                let idx = self.recent_scroll + row;
+                if row >= self.bookmark_visible_rows() || idx >= self.recent_records.len() {
+                    return None;
+                }
+                self.recent_selected = idx;
+            }
+            1 | 2 => {
+                if row >= self.count {
+                    return None;
+                }
+                self.selected = row;
+                self.rebuild_quick_actions();
+            }
+            3 => {
+                let idx = self.bookmark_scroll + row;
+                if row >= self.bookmark_visible_rows() || idx >= self.bookmark_entries.len() {
+                    return None;
+                }
+                self.bookmark_selected = idx;
+            }
+            _ => return None,
+        }
+        self.focus_tabs = false;
+        ctx.mark_dirty(self.list_region());
+        Some(self.on_event(ActionEvent::Press(Action::Select), ctx))
     }
 
     fn quick_actions(&self) -> &[QuickAction] {
