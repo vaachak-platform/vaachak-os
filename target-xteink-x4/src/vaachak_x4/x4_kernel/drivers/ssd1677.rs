@@ -82,7 +82,7 @@ where
     BUSY: InputPin,
 {
     pub fn new(spi: SPI, dc: DC, rst: RST, busy: BUSY) -> Self {
-        Self {
+        let driver = Self {
             spi,
             dc,
             rst,
@@ -91,7 +91,19 @@ where
             power_is_on: false,
             init_done: false,
             initial_refresh: true,
-        }
+        };
+        driver.sync_touch_rotation();
+        driver
+    }
+
+    // touch input maps panel points back through the same rotation
+    fn sync_touch_rotation(&self) {
+        super::touch::set_panel_quarter_turns(match self.panel_rotation() {
+            Rotation::Deg0 => 0,
+            Rotation::Deg90 => 1,
+            Rotation::Deg180 => 2,
+            Rotation::Deg270 => 3,
+        });
     }
 
     pub fn set_rotation(&mut self, rotation: Rotation) {
@@ -99,6 +111,7 @@ where
             self.rotation = rotation;
             self.initial_refresh = true;
         }
+        self.sync_touch_rotation();
     }
 
     pub const fn rotation(&self) -> Rotation {
@@ -106,7 +119,7 @@ where
     }
 
     // rotation as addressed in panel RAM: the logical rotation plus the
-    // board's mounting offset (half a turn on the reTerminal Sticky)
+    // board's mounting offset (none on either board today; see board::profile)
     pub const fn panel_rotation(&self) -> Rotation {
         if crate::vaachak_x4::x4_kernel::board::profile::PANEL_ROTATE_180 {
             match self.rotation {

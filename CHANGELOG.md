@@ -2,6 +2,11 @@
 
 Each release's full notes, as published on GitHub, are in [`docs/releases/`](docs/releases/).
 
+## Unreleased
+
+### Firmware
+- reTerminal Sticky: touch input from its GT911 panel, used the way CrossPoint uses touch boards: tap rows, cards and tabs, edge swipes for Back, Home and Menu, tap or swipe to turn pages. The X4 button labels and hints are gone from the Sticky, and Settings > Controls lists the touch and side-button controls. The X4 is unchanged.
+
 ## 2.0.0 (2026-12-10)
 
 [Release notes](docs/releases/v2.0.0.md) · [compare with 1.0.0](https://github.com/vaachak-platform/vaachak-os/compare/v1.0.0...v2.0.0)

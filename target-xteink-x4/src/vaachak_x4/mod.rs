@@ -12,7 +12,6 @@ pub mod io;
 pub mod library;
 pub mod lua;
 pub mod physical;
-pub mod ring_remote;
 pub mod runtime_adapter_contracts;
 
 // Vaachak-owned progress state boundary.

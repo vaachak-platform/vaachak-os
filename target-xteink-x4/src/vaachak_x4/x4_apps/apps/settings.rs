@@ -19,6 +19,7 @@ use crate::vaachak_x4::x4_apps::ui::{
 use crate::vaachak_x4::x4_kernel::board::action::{Action, ActionEvent};
 use crate::vaachak_x4::x4_kernel::board::{SCREEN_H, SCREEN_W};
 use crate::vaachak_x4::x4_kernel::drivers::strip::StripBuffer;
+use crate::vaachak_x4::x4_kernel::drivers::touch::TouchPoint;
 use crate::vaachak_x4::x4_kernel::kernel::KernelHandle;
 use crate::vaachak_x4::x4_kernel::kernel::config::{
     self, ReaderPreferences, SystemSettings, WifiConfig, parse_settings_txt, write_settings_txt,
@@ -180,6 +181,8 @@ const READER_ROWS: [SettingsRow; 12] = [
     },
 ];
 
+// X4: what its power, front and side buttons do.
+#[cfg(not(feature = "board-sticky"))]
 const CONTROLS_ROWS: [SettingsRow; 10] = [
     SettingsRow {
         label: "POWER BUTTON",
@@ -220,6 +223,61 @@ const CONTROLS_ROWS: [SettingsRow; 10] = [
     SettingsRow {
         label: "Long-press Action",
         kind: SettingsRowKind::StaticValue("Chapter Skip"),
+    },
+];
+
+// Sticky: a touch screen and three side buttons, used the way CrossPoint
+// uses its touch boards; the X4's power and front button options do not
+// apply, so the tab lists what touch and the side buttons do instead.
+#[cfg(feature = "board-sticky")]
+const CONTROLS_ROWS: [SettingsRow; 12] = [
+    SettingsRow {
+        label: "TOUCH",
+        kind: SettingsRowKind::Section("TOUCH"),
+    },
+    SettingsRow {
+        label: "Tap a row, card or tab",
+        kind: SettingsRowKind::StaticValue("Open"),
+    },
+    SettingsRow {
+        label: "Swipe in from left edge",
+        kind: SettingsRowKind::StaticValue("Back"),
+    },
+    SettingsRow {
+        label: "Swipe up from bottom",
+        kind: SettingsRowKind::StaticValue("Home"),
+    },
+    SettingsRow {
+        label: "Swipe down from top",
+        kind: SettingsRowKind::StaticValue("Menu"),
+    },
+    SettingsRow {
+        label: "Page: tap left / right",
+        kind: SettingsRowKind::StaticValue("Turn page"),
+    },
+    SettingsRow {
+        label: "Page: long tap",
+        kind: SettingsRowKind::StaticValue("Bookmark"),
+    },
+    SettingsRow {
+        label: "SIDE BUTTONS",
+        kind: SettingsRowKind::Section("SIDE BUTTONS"),
+    },
+    SettingsRow {
+        label: "Up / Down",
+        kind: SettingsRowKind::StaticValue("Prev / Next"),
+    },
+    SettingsRow {
+        label: "OK",
+        kind: SettingsRowKind::StaticValue("Select"),
+    },
+    SettingsRow {
+        label: "Up + Down",
+        kind: SettingsRowKind::StaticValue("Back"),
+    },
+    SettingsRow {
+        label: "OK + Up or Down",
+        kind: SettingsRowKind::StaticValue("Menu; hold: sleep"),
     },
 ];
 
@@ -964,6 +1022,44 @@ impl App<AppId> for SettingsApp {
         }
     }
 
+    // Tap a tab to open it; tap a row to step its value, as OK does.
+    fn on_tap(&mut self, p: TouchPoint, ctx: &mut AppContext) -> Option<Transition> {
+        if p.y >= TAB_Y && p.y < TAB_Y + TAB_H {
+            let box_x: u16 = 20;
+            let box_w = SCREEN_W - box_x * 2;
+            if p.x < box_x || p.x >= box_x + box_w {
+                return None;
+            }
+            let tab = (((p.x - box_x) as usize * TAB_COUNT as usize) / box_w as usize)
+                .min(TAB_COUNT as usize - 1) as isize;
+            let delta = tab - self.selected_tab as isize;
+            if delta != 0 {
+                self.switch_tab(delta, ctx);
+            }
+            return Some(Transition::None);
+        }
+        if !self.loaded || p.y < self.rows_top {
+            return None;
+        }
+        let rows = self.active_rows();
+        let visible = self
+            .visible_rows()
+            .min(rows.len().saturating_sub(self.scroll));
+        for vi in 0..visible {
+            if !self.row_region(vi).contains(p.x, p.y) {
+                continue;
+            }
+            let idx = self.scroll + vi;
+            if matches!(rows[idx].kind, SettingsRowKind::Section(_)) {
+                return None;
+            }
+            self.move_to(idx, ctx);
+            self.cycle_selected(1, ctx);
+            return Some(Transition::None);
+        }
+        None
+    }
+
     async fn background(&mut self, ctx: &mut AppContext, k: &mut KernelHandle<'_>) {
         let battery_mv = k.battery_mv();
         if battery_mv != self.device_battery_mv {
@@ -1063,7 +1159,11 @@ impl SettingsApp {
         if let Some(pct) = battery_percent_value(self.device_battery_mv) {
             let _ = write!(status, "{}%", pct);
         } else {
-            let _ = write!(status, "x4");
+            let _ = write!(
+                status,
+                "{}",
+                crate::vaachak_x4::x4_kernel::board::profile::BOARD_ID
+            );
         }
         BitmapLabel::new(status_region, status.as_str(), fonts::chrome_font())
             .alignment(Alignment::CenterRight)

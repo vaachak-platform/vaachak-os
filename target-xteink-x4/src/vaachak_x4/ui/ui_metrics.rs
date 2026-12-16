@@ -30,3 +30,13 @@ pub const READER_LIST_ROW_H: u16 = by_board(62, 70);
 
 // Two-line rows (name on top, description underneath)
 pub const TWO_LINE_ROW_H: u16 = by_board(74, 86);
+
+/// Picks the X4 or the Sticky wording of a hint at compile time: the X4
+/// names its buttons, the Sticky is used by touch.
+pub const fn by_board_str(x4: &'static str, sticky: &'static str) -> &'static str {
+    if cfg!(feature = "board-sticky") {
+        sticky
+    } else {
+        x4
+    }
+}

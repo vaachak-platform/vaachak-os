@@ -273,6 +273,12 @@ pub fn read_power_chord(hw: &mut InputHw) -> Option<Button> {
     decode_ladder(mv2, ROW2_THRESHOLDS).or_else(|| decode_ladder(mv1, ROW1_THRESHOLDS))
 }
 
+// the X4 has no touch panel
+#[inline]
+pub fn read_touch(_hw: &mut InputHw) -> crate::vaachak_x4::x4_kernel::drivers::touch::TouchSample {
+    crate::vaachak_x4::x4_kernel::drivers::touch::TouchSample::NoChange
+}
+
 // ADC millivolts at the divider; drivers::battery scales to the cell
 pub fn read_battery_adc_mv(hw: &mut InputHw) -> u16 {
     read_averaged!(hw.adc, &mut hw.battery)

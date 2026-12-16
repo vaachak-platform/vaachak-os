@@ -9,6 +9,10 @@ fn main() {
     }
     if target == "xtensa-esp32s3-none-elf" {
         println!("cargo:rustc-link-arg=-nostartfiles");
+        // The ESP32-S3 runs code from RAM, so esp-hal's memory map has a
+        // writable and executable segment by design; newer Espressif GNU ld
+        // (esp-16.x) warns about it on every build.
+        println!("cargo:rustc-link-arg=-Wl,--no-warn-rwx-segments");
     }
 
     generate_bitmap_fonts();
