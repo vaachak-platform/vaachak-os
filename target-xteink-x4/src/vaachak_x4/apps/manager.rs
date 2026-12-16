@@ -632,8 +632,8 @@ impl AppManager {
 
     // On a page: tap the left side to go back a page and the right side to
     // go forward; swipe left or up for the next page, right or down for
-    // the previous one. The menu is the top-edge swipe (or OK), closing
-    // the book the left-edge swipe.
+    // the previous one; long tap to add or remove a bookmark. The menu is
+    // the top-edge swipe, closing the book the left-edge swipe.
     fn dispatch_reading_touch(
         &mut self,
         gesture: Gesture,
@@ -651,7 +651,10 @@ impl AppManager {
                 dir: SwipeDir::Right | SwipeDir::Down,
                 ..
             } => Action::Prev,
-            Gesture::LongTap(_) => return Transition::None,
+            // a long tap adds or removes a bookmark here, as a long OK does
+            Gesture::LongTap(_) => {
+                return self.dispatch_action(ActionEvent::LongPress(Action::Select), bm_cache);
+            }
         };
         self.dispatch_key(action, bm_cache)
     }

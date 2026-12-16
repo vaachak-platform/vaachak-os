@@ -230,7 +230,7 @@ const CONTROLS_ROWS: [SettingsRow; 10] = [
 // uses its touch boards; the X4's power and front button options do not
 // apply, so the tab lists what touch and the side buttons do instead.
 #[cfg(feature = "board-sticky")]
-const CONTROLS_ROWS: [SettingsRow; 11] = [
+const CONTROLS_ROWS: [SettingsRow; 12] = [
     SettingsRow {
         label: "TOUCH",
         kind: SettingsRowKind::Section("TOUCH"),
@@ -254,6 +254,10 @@ const CONTROLS_ROWS: [SettingsRow; 11] = [
     SettingsRow {
         label: "Page: tap left / right",
         kind: SettingsRowKind::StaticValue("Turn page"),
+    },
+    SettingsRow {
+        label: "Page: long tap",
+        kind: SettingsRowKind::StaticValue("Bookmark"),
     },
     SettingsRow {
         label: "SIDE BUTTONS",
