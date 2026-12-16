@@ -2026,7 +2026,6 @@ dependencies = [
  "esp-radio",
  "esp-rtos",
  "fontdue",
- "hal-xteink-x4",
  "log",
  "miniz_oxide",
  "nb 1.1.0",

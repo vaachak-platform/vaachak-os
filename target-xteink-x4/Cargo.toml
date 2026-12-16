@@ -37,14 +37,13 @@ miniz_oxide = { version = "0.8", default-features = false, features = ["with-all
 vaachak-lua-vm = { path = "../support/vaachak-lua-vm", optional = true, default-features = false }
 
 [target.'cfg(target_os = "none")'.dependencies]
-log = "0.4.27"
+log = { workspace = true }
 esp-rtos = { version = "0.2.0", features = ["embassy", "esp-radio", "log-04"] }
 embassy-executor = "0.9"
 static_cell = "2.1.1"
-esp-alloc = { version = "0.9.0", features = ["internal-heap-stats"] }
+esp-alloc = { workspace = true }
 vaachak-core = { path = "../core" }
-hal-xteink-x4 = { path = "../hal-xteink-x4" }
-nb = "1"
+nb = { workspace = true }
 smol-epub = { path = "../vendor/smol-epub", features = ["async"] }
 esp-hal = { workspace = true }
 esp-backtrace = { workspace = true }

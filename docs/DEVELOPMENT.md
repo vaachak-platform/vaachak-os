@@ -39,10 +39,11 @@ scripts/create_sticky_firmware_bin.sh       # dist/vaachak-sticky/vaachak-sticky
 
 ## Test
 
-Pure logic (titles, book types, reading state records, remote input, core models) is tested on the host:
+Pure logic (titles, book types, reading state records, touch gestures, core models) is tested on the host:
 
 ```bash
-cargo test -p vaachak-core -p target-xteink-x4 --target x86_64-unknown-linux-gnu --tests
+# the host's own target: x86_64-unknown-linux-gnu, aarch64-apple-darwin, ...
+cargo test -p vaachak-core -p target-xteink-x4 --target "$(rustc -vV | sed -n 's/host: //p')" --tests
 ```
 
 Screens are checked on the device. Attach photos of every changed screen to the pull request.
