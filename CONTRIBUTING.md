@@ -25,7 +25,7 @@ Thank you for helping. Vaachak OS runs on real e-ink hardware with very little m
 ```bash
 cargo fmt --all --check
 scripts/check_repo_hygiene.sh
-cargo test -p vaachak-core -p target-xteink-x4 --target x86_64-unknown-linux-gnu --tests
+cargo test -p vaachak-core -p target-xteink-x4 --target "$(rustc -vV | sed -n 's/host: //p')" --tests
 cargo build -p target-xteink-x4 --release --target riscv32imc-unknown-none-elf
 ```
 
