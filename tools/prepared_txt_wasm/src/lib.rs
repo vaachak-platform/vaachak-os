@@ -137,6 +137,7 @@ fn parse_options(opts: &str) -> Result<Options, String> {
             "page-height" => options.page_height = value.parse().map_err(|_| bad())?,
             "margin-x" => options.margin_x = value.parse().map_err(|_| bad())?,
             "margin-y" => options.margin_y = value.parse().map_err(|_| bad())?,
+            "word-wrap" => options.word_wrap = matches!(value, "1" | "true" | "yes"),
             _ => {
                 let script = SCRIPTS
                     .into_iter()

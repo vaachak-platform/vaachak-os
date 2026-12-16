@@ -123,6 +123,7 @@ fn parse_args() -> Result<Args, String> {
     options.page_height = optional_i16(&values, "--page-height")?.unwrap_or(730);
     options.margin_x = optional_i16(&values, "--margin-x")?.unwrap_or(0);
     options.margin_y = optional_i16(&values, "--margin-y")?.unwrap_or(4);
+    options.word_wrap = optional_i16(&values, "--word-wrap")?.unwrap_or(0) != 0;
 
     let mut font_paths: [Option<PathBuf>; SCRIPT_COUNT] = Default::default();
     font_paths[Script::Latin.index()] = Some(required_path(&values, "--latin-font")?);
