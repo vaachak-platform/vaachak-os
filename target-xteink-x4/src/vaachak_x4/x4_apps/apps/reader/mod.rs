@@ -36,7 +36,6 @@ use crate::vaachak_x4::x4_kernel::board::action::{Action, ActionEvent};
 use crate::vaachak_x4::x4_kernel::board::{SCREEN_H, SCREEN_W};
 use crate::vaachak_x4::x4_kernel::drivers::ssd1677::Rotation;
 use crate::vaachak_x4::x4_kernel::drivers::strip::StripBuffer;
-use crate::vaachak_x4::x4_kernel::drivers::touch::TouchPoint;
 use crate::vaachak_x4::x4_kernel::error::{Error, ErrorKind};
 use crate::vaachak_x4::x4_kernel::kernel::KernelHandle;
 
@@ -2854,27 +2853,6 @@ impl ReaderApp {
 }
 
 impl App<AppId> for ReaderApp {
-    // Tap a chapter or a bookmark in those lists to go there, as OK does.
-    // Pages themselves are handled by the app manager (tap zones).
-    fn on_tap(&mut self, p: TouchPoint, ctx: &mut AppContext) -> Option<Transition> {
-        let (scroll, len) = match self.state {
-            State::ShowToc => (
-                self.epub.toc_scroll,
-                self.epub.toc.as_ref().map_or(0, |t| t.len()),
-            ),
-            State::ShowBookmarks => (self.bookmark_scroll, self.bookmarks.len()),
-            _ => return None,
-        };
-        let visible = self.overlay_visible_rows().min(len.saturating_sub(scroll));
-        let row = (0..visible).find(|&i| self.overlay_row_region(i).contains(p.x, p.y))?;
-        if self.state == State::ShowToc {
-            self.epub.toc_selected = scroll + row;
-        } else {
-            self.bookmark_selected = scroll + row;
-        }
-        Some(self.on_event(ActionEvent::Press(Action::Select), ctx))
-    }
-
     fn on_enter(&mut self, ctx: &mut AppContext, k: &mut KernelHandle<'_>) {
         let msg = ctx.message_str();
         let bookmark_jump = reader_state::decode_bookmark_jump(msg);

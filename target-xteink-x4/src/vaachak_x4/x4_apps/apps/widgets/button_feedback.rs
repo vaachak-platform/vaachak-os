@@ -1,5 +1,4 @@
-// CrossInk-style footer labels for the X4 physical button row. The
-// reTerminal Sticky is touch first and shows none (SHOW_BUTTON_HINTS).
+// CrossInk-style footer labels for the X4 physical button row.
 //
 // Renders the bottom soft-key bar as four equal tab-like boxes using the
 // same fixed Inter UI typography path as Home, Settings, and internal pages.
@@ -25,13 +24,6 @@ const BOTTOM_INSET: u16 = 8;
 const FOOTER_X4_POSITIONS: [u16; FOOTER_TAB_COUNT] = [25, 130, 245, 350];
 
 pub const BUTTON_BAR_H: u16 = TAB_H + BOTTOM_INSET;
-
-// Sticky: touch first, like CrossPoint's touch boards (which build with
-// CROSSPOINT_SHOW_BUTTON_HINTS=0): no button hint labels at all. Rows,
-// cards and tabs are tapped, Back/Home/Menu are edge swipes, and the
-// three side buttons need no labels. The bar's height stays reserved so
-// every layout keeps the same bottom margin.
-pub const SHOW_BUTTON_HINTS: bool = !cfg!(feature = "board-sticky");
 
 // X4: the four bezel buttons under the screen.
 const FOOTER_BUTTONS: [Button; FOOTER_TAB_COUNT] =
@@ -202,9 +194,6 @@ impl ButtonFeedback {
         strip: &mut StripBuffer,
         reader_quick_menu_open: bool,
     ) {
-        if !SHOW_BUTTON_HINTS {
-            return;
-        }
         let font = fonts::ui_body_font_fixed();
         let mapper = if self.swap {
             let mut m = ButtonMapper::new();

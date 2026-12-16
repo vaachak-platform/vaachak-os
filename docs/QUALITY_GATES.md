@@ -4,7 +4,7 @@ Every pull request to `main` must pass these checks. Do not weaken a gate to mak
 
 | Workflow | What it checks | Fails on |
 |---|---|---|
-| [CI](../.github/workflows/ci.yml) | Repository hygiene, partition policy, rustfmt, host tests, X4 check and release build, Sticky release build | Any failure |
+| [CI](../.github/workflows/ci.yml) | Repository hygiene, partition policy, rustfmt, host tests, X4 check and release build | Any failure |
 | [Lint & Static Analysis](../.github/workflows/lint.yml) | Hygiene, rustfmt, Clippy for the X4 firmware and host crates | Formatting, Clippy correctness lints |
 | [SonarCloud](../.github/workflows/sonar.yml) | Code smells, bugs, security hotspots, duplication; imports the Clippy JSON report and host-test LCOV coverage | Scan errors; the quality gate is shown on the badge and the pull request |
 | [CodeQL](../.github/workflows/codeql.yml) | Security queries (`security-extended`) for Rust and for the GitHub Actions workflows | New high-severity alerts (reviewed in the Security tab) |
@@ -24,7 +24,7 @@ Ignored RustSec advisories are listed in [`deny.toml`](../deny.toml) with a reas
 
 ## Device acceptance
 
-CI cannot see the e-ink panel. Any change to a screen needs photos from an X4 (and a Sticky when available) in the pull request, and a check that Wi-Fi stays off when the feature does not need it.
+CI cannot see the e-ink panel. Any change to a screen needs photos from an X4 in the pull request, and a check that Wi-Fi stays off when the feature does not need it.
 
 ## SonarCloud setup
 

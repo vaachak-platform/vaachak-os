@@ -23,7 +23,6 @@ use crate::vaachak_x4::x4_kernel::drivers::sdcard::SdStorage;
 use crate::vaachak_x4::x4_kernel::drivers::ssd1677::Rotation;
 #[allow(unused_imports)]
 use crate::vaachak_x4::x4_kernel::drivers::strip::StripBuffer;
-use crate::vaachak_x4::x4_kernel::drivers::touch::TouchPoint;
 use crate::vaachak_x4::x4_kernel::ui::Region;
 
 use super::KernelHandle;
@@ -292,13 +291,6 @@ pub trait App<Id> {
     }
 
     fn on_event(&mut self, event: ActionEvent, ctx: &mut AppContext) -> Transition<Id>;
-
-    // a tap on the app's own content (the footer keys are handled before
-    // this), in logical screen coordinates; None when nothing there is a
-    // target. Only boards with a touch panel ever call it.
-    fn on_tap(&mut self, _p: TouchPoint, _ctx: &mut AppContext) -> Option<Transition<Id>> {
-        None
-    }
 
     fn quick_actions(&self) -> &[QuickAction] {
         &[]

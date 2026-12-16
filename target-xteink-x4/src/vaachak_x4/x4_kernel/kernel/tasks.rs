@@ -49,8 +49,6 @@ pub async fn input_task(mut input: InputDriver) -> ! {
             let _ = INPUT_EVENTS.try_send(ev);
             IDLE_RESET.signal(());
             idle_ticks = 0; // reset to fast polling on any event
-        } else if input.touch_active() {
-            idle_ticks = 0;
         } else {
             idle_ticks = idle_ticks.saturating_add(1);
         }

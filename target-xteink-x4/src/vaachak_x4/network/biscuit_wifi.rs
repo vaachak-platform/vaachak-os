@@ -55,7 +55,7 @@ const BODY_W: u16 = SCREEN_W - BODY_X * 2;
 const FOOTER_Y: u16 = SCREEN_H - 124;
 
 const SETUP_ROW_TOP: u16 = CONTENT_TOP + 88;
-const SETUP_ROW_H: u16 = crate::vaachak_x4::ui::ui_metrics::by_board(54, 62);
+const SETUP_ROW_H: u16 = 54;
 const SETUP_ROW_GAP: u16 = 10;
 const SETUP_ROW_COUNT: usize = 4;
 const ROW_PROFILE: usize = 0;
@@ -373,18 +373,12 @@ impl WifiSetupSession {
         }
         if is_down(ev) {
             self.selected_row = (self.selected_row + 1).min(SETUP_ROW_COUNT - 1);
-            self.message = crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "OK selects row; Left/Right changes value",
-                "OK selects row; swipe sideways to change",
-            );
+            self.message = "OK selects row; Left/Right changes value";
             return true;
         }
         if is_up(ev) {
             self.selected_row = self.selected_row.saturating_sub(1);
-            self.message = crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "OK selects row; Left/Right changes value",
-                "OK selects row; swipe sideways to change",
-            );
+            self.message = "OK selects row; Left/Right changes value";
             return true;
         }
 
@@ -826,10 +820,7 @@ async fn render_screen(
                 s,
                 body,
                 &[session.message],
-                crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                    "Press OK or Back to leave, then open Wi-Fi setup again to retry.",
-                    "Press OK or swipe back to leave, then open Wi-Fi setup again to retry.",
-                ),
+                "Press OK or Back to leave, then open Wi-Fi setup again to retry.",
             ),
             SetupState::ProfileSetup => draw_profile_setup(s, body, session),
             SetupState::SsidPicker => draw_ssid_picker(s, body, session),
@@ -882,13 +873,7 @@ fn draw_profile_setup(s: &mut StripBuffer, _body: &'static BitmapFont, session: 
     if !session.message.is_empty() {
         crossink_internal::draw_note_box(s, y + crossink_internal::BLOCK_GAP, &[session.message]);
     }
-    crossink_internal::draw_hint_line(
-        s,
-        crate::vaachak_x4::ui::ui_metrics::by_board_str(
-            "Up/Down: row. OK: edit. Left/Right: change.",
-            "Swipe up/down: row. OK: edit. Sideways: change.",
-        ),
-    );
+    crossink_internal::draw_hint_line(s, "Up/Down: row. OK: edit. Left/Right: change.");
 }
 
 fn draw_setup_row(s: &mut StripBuffer, session: &WifiSetupSession, row: usize, y: u16) -> u16 {
@@ -959,13 +944,7 @@ fn draw_ssid_picker(s: &mut StripBuffer, body: &'static BitmapFont, session: &Wi
             idx == session.selected_network,
         );
     }
-    crossink_internal::draw_hint_line(
-        s,
-        crate::vaachak_x4::ui::ui_metrics::by_board_str(
-            "Up/Down: network. OK: use it. Back: setup.",
-            "Up/Down: network. OK: use it. Swipe back: setup.",
-        ),
-    );
+    crossink_internal::draw_hint_line(s, "Up/Down: network. OK: use it. Back: setup.");
 }
 
 fn draw_password_entry(s: &mut StripBuffer, body: &'static BitmapFont, session: &WifiSetupSession) {
@@ -979,13 +958,7 @@ fn draw_password_entry(s: &mut StripBuffer, body: &'static BitmapFont, session: 
     let _ = crossink_internal::draw_info_row(s, y, "Password", pass_text);
 
     draw_keyboard(s, body, session);
-    crossink_internal::draw_hint_line(
-        s,
-        crate::vaachak_x4::ui::ui_metrics::by_board_str(
-            "OK types. Hold OK deletes. Back cancels. Done saves.",
-            "OK types. Long tap deletes. Swipe back cancels. Done saves.",
-        ),
-    );
+    crossink_internal::draw_hint_line(s, "OK types. Hold OK deletes. Back cancels. Done saves.");
 }
 
 fn draw_keyboard(s: &mut StripBuffer, body: &'static BitmapFont, session: &WifiSetupSession) {

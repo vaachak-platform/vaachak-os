@@ -117,10 +117,7 @@ pub async fn run_upload_mode(
                 "and join your network first.",
                 "Then come back here.",
             ],
-            Some(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "Press Back to leave",
-                "Swipe in from the left edge to leave",
-            )),
+            Some("Press Back to leave"),
             bumps,
             false,
         )
@@ -153,15 +150,9 @@ pub async fn run_upload_mode(
                 body,
                 &[
                     "The Wi-Fi radio did not start.",
-                    crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                        "Press Back, then try again.",
-                        "Swipe back, then try again.",
-                    ),
+                    "Press Back, then try again.",
                 ],
-                Some(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                    "Press Back to leave",
-                    "Swipe in from the left edge to leave",
-                )),
+                Some("Press Back to leave"),
                 bumps,
                 false,
             )
@@ -183,15 +174,9 @@ pub async fn run_upload_mode(
                 body,
                 &[
                     "The Wi-Fi radio did not start.",
-                    crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                        "Press Back, then try again.",
-                        "Swipe back, then try again.",
-                    ),
+                    "Press Back, then try again.",
                 ],
-                Some(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                    "Press Back to leave",
-                    "Swipe in from the left edge to leave",
-                )),
+                Some("Press Back to leave"),
                 bumps,
                 false,
             )
@@ -218,10 +203,7 @@ pub async fn run_upload_mode(
                 "could not be used. Join the",
                 "network again in Settings.",
             ],
-            Some(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "Press Back to leave",
-                "Swipe in from the left edge to leave",
-            )),
+            Some("Press Back to leave"),
             bumps,
             false,
         )
@@ -240,15 +222,9 @@ pub async fn run_upload_mode(
             body,
             &[
                 "The Wi-Fi radio did not start.",
-                crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                    "Press Back, then try again.",
-                    "Swipe back, then try again.",
-                ),
+                "Press Back, then try again.",
             ],
-            Some(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "Press Back to leave",
-                "Swipe in from the left edge to leave",
-            )),
+            Some("Press Back to leave"),
             bumps,
             false,
         )
@@ -272,10 +248,7 @@ pub async fn run_upload_mode(
                 "Check the password in",
                 "Settings > Wi-Fi networks.",
             ],
-            Some(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "Press Back to leave",
-                "Swipe in from the left edge to leave",
-            )),
+            Some("Press Back to leave"),
             bumps,
             false,
         )
@@ -342,10 +315,7 @@ pub async fn run_upload_mode(
         heading,
         body,
         &["On a computer, open", "http://x4.local/", ip_str, sync_line],
-        Some(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-            "Press Back to leave",
-            "Swipe in from the left edge to leave",
-        )),
+        Some("Press Back to leave"),
         bumps,
         false,
     )
@@ -439,10 +409,7 @@ pub async fn run_upload_mode(
                         ip_str,
                         "Clock set from the internet",
                     ],
-                    Some(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                        "Press Back to leave",
-                        "Swipe in from the left edge to leave",
-                    )),
+                    Some("Press Back to leave"),
                     bumps,
                     false,
                 )

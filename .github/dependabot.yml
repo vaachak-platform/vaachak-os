@@ -6,8 +6,8 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
-      # ESP crates are pinned to exact versions that are tested together with
-      # the pinned Xtensa toolchain; upgrade them as one reviewed change.
+      # ESP crates are pinned to exact versions that are tested together;
+      # upgrade them as one reviewed change.
       - dependency-name: "esp-*"
       - dependency-name: "embassy-*"
     groups:

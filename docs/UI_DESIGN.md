@@ -7,15 +7,15 @@ Vaachak OS uses one design language on every screen: Home, Library, Reader, Sett
 - **Family:** Atkinson Hyperlegible Next, Regular and SemiBold, rasterised to 1-bit at build time (`build.rs`). Book text uses the reader's own fonts and is separate from OS chrome.
 - **Roles and sizes (px):**
 
-| Role | Use | X4 | Sticky |
-|---|---|---|---|
-| chrome | Status text, section labels, details, notes, footer | 19 | 22 |
-| body | Info rows, paragraphs | 23 | 26 |
-| heading | Page titles, large clock | 27 | 31 |
-| list | List and settings rows | 28 | 32 |
+| Role | Use | Size |
+|---|---|---|
+| chrome | Status text, section labels, details, notes, footer | 19 |
+| body | Info rows, paragraphs | 23 |
+| heading | Page titles, large clock | 27 |
+| list | List and settings rows | 28 |
 
 - Headings and selected rows use SemiBold. Never use a heavier weight; Bold reads as smudged on e-ink.
-- Sizes per board come from `build.rs` (`UI_PX_X4`, `UI_PX_STICKY`); geometry per board comes from `ui/ui_metrics.rs` (`by_board`). Never hard-code a board difference in a screen.
+- Sizes come from `build.rs` (`UI_PX_X4`); shared geometry comes from `ui/ui_metrics.rs`. Never hard-code either in a screen.
 
 ## Page anatomy
 

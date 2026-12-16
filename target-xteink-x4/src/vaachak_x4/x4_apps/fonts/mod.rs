@@ -208,12 +208,8 @@ fn inter_bold_body_font(idx: u8) -> &'static BitmapFont {
 }
 
 // OS chrome uses Atkinson Hyperlegible Next, rasterised by build.rs at one
-// pixel size per role and board:
-//   X4      chrome 19, body 23, heading 27, list 28 px
-//   Sticky  chrome 22, body 26, heading 31, list 32 px
-// The Sticky packs the same pixels into a smaller panel, so its chrome is
-// a step larger. If the family is missing, every role falls back to the
-// Inter tier with the X4 size. Row strides in ui::ui_metrics follow these
+// pixel size per role: chrome 19, body 23, heading 27, list 28 px. If the
+// family is missing, every role falls back to the Inter tier. Row strides in ui::ui_metrics follow these
 // sizes.
 pub const UI_BODY_SIZE_IDX: u8 = 2;
 pub const UI_HEADING_SIZE_IDX: u8 = 1;
