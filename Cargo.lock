@@ -1942,7 +1942,7 @@ dependencies = [
  "log",
  "miniz_oxide",
  "nb 1.1.0",
- "rand_core 0.6.4",
+ "rand_core 0.9.5",
  "smol-epub",
  "static_cell",
  "vaachak-core",
