@@ -106,7 +106,7 @@ where
     }
 
     // rotation as addressed in panel RAM: the logical rotation plus the
-    // board's mounting offset (half a turn on the reTerminal Sticky)
+    // board's mounting offset (none on either board today; see board::profile)
     pub const fn panel_rotation(&self) -> Rotation {
         if crate::vaachak_x4::x4_kernel::board::profile::PANEL_ROTATE_180 {
             match self.rotation {
