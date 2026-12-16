@@ -148,10 +148,7 @@ impl LuaToolStubScreen {
             title: LuaToolText::from_str(app.display_name),
             line1: LuaToolText::from_str(app.detail),
             line2: LuaToolText::from_str("Copy this tool's folder again with Wi-Fi."),
-            line3: LuaToolText::from_str(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "Press Back to return",
-                "Swipe in from the left edge to return",
-            )),
+            line3: LuaToolText::from_str("Press Back to return"),
             footer,
         }
     }
@@ -168,12 +165,7 @@ impl LuaToolStubScreen {
         screen.title.set(app.display_name);
         screen.line1.set(primary);
         screen.line2.set(remediation);
-        screen
-            .line3
-            .set(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "Press Back to return",
-                "Swipe in from the left edge to return",
-            ));
+        screen.line3.set("Press Back to return");
         screen
             .footer
             .set("App folders live in /VAACHAK/APPS on the SD card");

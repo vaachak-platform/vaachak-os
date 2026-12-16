@@ -163,10 +163,7 @@ pub async fn run_time_sync_mode(
                 "and pick your network first",
                 "",
             ],
-            Some(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "Press Back to leave",
-                "Swipe in from the left edge to leave",
-            )),
+            Some("Press Back to leave"),
             bumps,
             false,
         )
@@ -187,13 +184,7 @@ pub async fn run_time_sync_mode(
             delay,
             heading,
             body,
-            &[
-                msg,
-                crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                    "Press BACK to cancel",
-                    "Swipe in from the left edge to cancel",
-                ),
-            ],
+            &[msg, "Press BACK to cancel"],
             None,
             bumps,
             true,
@@ -260,10 +251,7 @@ pub async fn run_time_sync_mode(
                 heading,
                 body,
                 &["Time synced", time_line, date_line, status],
-                Some(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                    "Press Back to leave",
-                    "Swipe in from the left edge to leave",
-                )),
+                Some("Press Back to leave"),
                 bumps,
                 false,
             )
@@ -294,10 +282,7 @@ pub async fn run_time_sync_mode(
                     "Wi-Fi Transfer can still be used",
                     "Try again later",
                 ],
-                Some(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                    "Press Back to leave",
-                    "Swipe in from the left edge to leave",
-                )),
+                Some("Press Back to leave"),
                 bumps,
                 false,
             )
@@ -409,10 +394,7 @@ async fn sync_now_with_peripheral(
         &[
             "Wi-Fi connected",
             "Waiting for DHCP...",
-            crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "Press BACK to cancel",
-                "Swipe in from the left edge to cancel",
-            ),
+            "Press BACK to cancel",
         ],
         None,
         bumps,

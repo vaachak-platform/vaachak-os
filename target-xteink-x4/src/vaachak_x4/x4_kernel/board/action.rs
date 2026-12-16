@@ -3,7 +3,6 @@
 
 use crate::vaachak_x4::x4_kernel::board::button::Button;
 use crate::vaachak_x4::x4_kernel::drivers::input::Event;
-use crate::vaachak_x4::x4_kernel::drivers::touch::{self, EdgeGesture, Gesture, SwipeDir};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -111,40 +110,6 @@ impl ButtonMapper {
             // the kernel handles chords itself; anything that maps one
             // anyway sees a harmless release
             Event::PowerChord(b) => ActionEvent::Release(self.map_button(b)),
-            Event::Touch(g) => self.map_touch(g),
         }
-    }
-
-    // Touch for screens that only read actions (Wi-Fi, Transfer, catalogs
-    // and the other full-screen modes), as CrossPoint reads it: an edge
-    // swipe from the left goes back (so does the home swipe, which leaves
-    // the mode), other swipes move Up/Down or Left/Right, and a long tap is
-    // a long OK. Plain taps do nothing there; the app manager handles taps
-    // on rows, cards and tabs itself.
-    pub fn map_touch(&self, gesture: Gesture) -> ActionEvent {
-        let (w, h) = touch::logical_size(touch::panel_quarter_turns());
-        match touch::edge_gesture(gesture, w, h) {
-            Some(EdgeGesture::Back) | Some(EdgeGesture::Home) => {
-                return ActionEvent::Press(Action::Back);
-            }
-            Some(EdgeGesture::Menu) => return ActionEvent::Press(Action::Menu),
-            None => {}
-        }
-        match gesture {
-            Gesture::Tap(_) => ActionEvent::Release(Action::Menu),
-            Gesture::LongTap(_) => ActionEvent::LongPress(Action::Select),
-            Gesture::Swipe { dir, .. } => ActionEvent::Press(swipe_action(dir)),
-        }
-    }
-}
-
-/// The action a swipe stands for in lists and menus: finger up shows what
-/// is below (Next), finger left shows what is to the right (NextJump).
-pub fn swipe_action(dir: SwipeDir) -> Action {
-    match dir {
-        SwipeDir::Up => Action::Next,
-        SwipeDir::Down => Action::Prev,
-        SwipeDir::Left => Action::NextJump,
-        SwipeDir::Right => Action::PrevJump,
     }
 }

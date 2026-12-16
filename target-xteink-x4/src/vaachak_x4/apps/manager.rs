@@ -20,16 +20,13 @@ use crate::vaachak_x4::x4_apps::apps::widgets::quick_menu::QuickMenuResult;
 use crate::vaachak_x4::x4_apps::apps::widgets::{ButtonFeedback, QuickMenu};
 use crate::vaachak_x4::x4_apps::fonts;
 use crate::vaachak_x4::x4_apps::ui::Region;
-use crate::vaachak_x4::x4_kernel::board::action::{
-    Action, ActionEvent, ButtonMapper, swipe_action,
-};
+use crate::vaachak_x4::x4_kernel::board::action::{Action, ActionEvent, ButtonMapper};
 use crate::vaachak_x4::x4_kernel::board::{Epd, SCREEN_H, SCREEN_W};
 use crate::vaachak_x4::x4_kernel::drivers::input::Event;
 use crate::vaachak_x4::x4_kernel::drivers::sdcard::SdStorage;
 use crate::vaachak_x4::x4_kernel::drivers::ssd1677::Rotation;
 use crate::vaachak_x4::x4_kernel::drivers::storage;
 use crate::vaachak_x4::x4_kernel::drivers::strip::StripBuffer;
-use crate::vaachak_x4::x4_kernel::drivers::touch::{self, EdgeGesture, Gesture, SwipeDir};
 use crate::vaachak_x4::x4_kernel::kernel::KernelHandle;
 use crate::vaachak_x4::x4_kernel::kernel::app::AppLayer;
 use crate::vaachak_x4::x4_kernel::kernel::bookmarks::BookmarkCache;
@@ -503,19 +500,9 @@ impl AppManager {
     // power-button long-press must be intercepted by the scheduler
     // before calling this method
     pub fn dispatch_event(&mut self, hw_event: Event, bm_cache: &mut BookmarkCache) -> Transition {
-        if let Event::Touch(gesture) = hw_event {
-            let transition = self.dispatch_touch(gesture, bm_cache);
-            self.sync_shell_from_runtime();
-            return transition;
-        }
         let event = self.mapper.map_event(hw_event);
-        let transition = self.dispatch_action(event, bm_cache);
-        self.sync_shell_from_runtime();
-        transition
-    }
 
-    fn dispatch_action(&mut self, event: ActionEvent, bm_cache: &mut BookmarkCache) -> Transition {
-        if self.quick_menu.open {
+        let transition = if self.quick_menu.open {
             self.handle_quick_menu(event, bm_cache)
         } else if matches!(event, ActionEvent::Press(Action::Menu)) {
             let active = self.launcher.active();
@@ -547,116 +534,10 @@ impl AppManager {
             }
 
             transition
-        }
-    }
-
-    // A touch that stands for a key is that key pressed and let go.
-    fn dispatch_key(&mut self, action: Action, bm_cache: &mut BookmarkCache) -> Transition {
-        let t = self.dispatch_action(ActionEvent::Press(action), bm_cache);
-        if t != Transition::None {
-            return t;
-        }
-        self.dispatch_action(ActionEvent::Release(action), bm_cache)
-    }
-
-    // Touch on the Sticky, modelled on CrossPoint's touch boards: edge
-    // swipes first (left edge rightward = Back, bottom edge upward = Home,
-    // top edge downward = Menu), then the quick menu sheet if open, then
-    // the page being read, then the active app's rows, cards and tabs.
-    fn dispatch_touch(&mut self, gesture: Gesture, bm_cache: &mut BookmarkCache) -> Transition {
-        let active = self.launcher.active();
-        let (w, h) = touch::logical_size(touch::panel_quarter_turns());
-
-        match touch::edge_gesture(gesture, w, h) {
-            Some(EdgeGesture::Back) => return self.dispatch_key(Action::Back, bm_cache),
-            Some(EdgeGesture::Home) => {
-                if self.quick_menu.open {
-                    let region = self.quick_menu.region();
-                    self.quick_menu.hide();
-                    self.sync_quick_menu();
-                    self.launcher.ctx.mark_dirty(region);
-                }
-                return if active == AppId::Home {
-                    // already home: back to the dashboard itself
-                    self.dispatch_key(Action::Back, bm_cache)
-                } else {
-                    Transition::Home
-                };
-            }
-            Some(EdgeGesture::Menu) => {
-                return if self.quick_menu.open {
-                    Transition::None
-                } else {
-                    self.dispatch_action(ActionEvent::Press(Action::Menu), bm_cache)
-                };
-            }
-            None => {}
-        }
-
-        if self.quick_menu.open {
-            return match gesture {
-                Gesture::Tap(p) => match self.quick_menu.on_tap(p) {
-                    Some(result) => self.apply_quick_menu_result(result, bm_cache),
-                    None => Transition::None,
-                },
-                Gesture::Swipe { dir, .. } => {
-                    self.dispatch_action(ActionEvent::Press(swipe_action(dir)), bm_cache)
-                }
-                Gesture::LongTap(_) => Transition::None,
-            };
-        }
-
-        let reading = active == AppId::Reader && self.reader.shows_progress_footer();
-        if reading {
-            return self.dispatch_reading_touch(gesture, w, bm_cache);
-        }
-
-        match gesture {
-            Gesture::Tap(p) => {
-                let transition = with_app!(active, self, |app| {
-                    app.on_tap(p, &mut self.launcher.ctx)
-                });
-                if active == AppId::Settings {
-                    self.sync_active_pending_setting();
-                    self.propagate_fonts();
-                    self.sync_button_config();
-                }
-                transition.unwrap_or(Transition::None)
-            }
-            Gesture::Swipe { dir, .. } => self.dispatch_key(swipe_action(dir), bm_cache),
-            Gesture::LongTap(_) => {
-                self.dispatch_action(ActionEvent::LongPress(Action::Select), bm_cache)
-            }
-        }
-    }
-
-    // On a page: tap the left side to go back a page and the right side to
-    // go forward; swipe left or up for the next page, right or down for
-    // the previous one; long tap to add or remove a bookmark. The menu is
-    // the top-edge swipe, closing the book the left-edge swipe.
-    fn dispatch_reading_touch(
-        &mut self,
-        gesture: Gesture,
-        w: u16,
-        bm_cache: &mut BookmarkCache,
-    ) -> Transition {
-        let action = match gesture {
-            Gesture::Tap(p) if p.x < w / 2 => Action::Prev,
-            Gesture::Tap(_) => Action::Next,
-            Gesture::Swipe {
-                dir: SwipeDir::Left | SwipeDir::Up,
-                ..
-            } => Action::Next,
-            Gesture::Swipe {
-                dir: SwipeDir::Right | SwipeDir::Down,
-                ..
-            } => Action::Prev,
-            // a long tap adds or removes a bookmark here, as a long OK does
-            Gesture::LongTap(_) => {
-                return self.dispatch_action(ActionEvent::LongPress(Action::Select), bm_cache);
-            }
         };
-        self.dispatch_key(action, bm_cache)
+
+        self.sync_shell_from_runtime();
+        transition
     }
 
     fn handle_quick_menu(
@@ -670,14 +551,7 @@ impl AppManager {
         };
 
         let result = self.quick_menu.on_action(action);
-        self.apply_quick_menu_result(result, bm_cache)
-    }
 
-    fn apply_quick_menu_result(
-        &mut self,
-        result: QuickMenuResult,
-        bm_cache: &mut BookmarkCache,
-    ) -> Transition {
         match result {
             QuickMenuResult::Consumed => {
                 if self.quick_menu.dirty {

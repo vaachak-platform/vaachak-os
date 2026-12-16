@@ -6,10 +6,7 @@ license = { workspace = true }
 authors = { workspace = true }
 
 [features]
-# Exactly one board feature must be enabled for a firmware build.
-#   Xteink X4 (ESP32-C3, riscv32imc-unknown-none-elf):  default
-#   Seeed reTerminal Sticky (ESP32-S3, xtensa-esp32s3-none-elf):
-#     --no-default-features --features board-sticky
+# The Xteink X4 (ESP32-C3, riscv32imc-unknown-none-elf) is the only board.
 default = ["board-x4"]
 board-x4 = [
     "esp-hal/esp32c3",
@@ -18,15 +15,6 @@ board-x4 = [
     "esp-bootloader-esp-idf/esp32c3",
     "esp-rtos/esp32c3",
     "esp-radio/esp32c3",
-]
-board-sticky = [
-    "esp-hal/esp32s3",
-    "esp-hal/psram",
-    "esp-backtrace/esp32s3",
-    "esp-println/esp32s3",
-    "esp-bootloader-esp-idf/esp32s3",
-    "esp-rtos/esp32s3",
-    "esp-radio/esp32s3",
 ]
 lua-vm = ["dep:vaachak-lua-vm"]
 lua-runtime-probe = []

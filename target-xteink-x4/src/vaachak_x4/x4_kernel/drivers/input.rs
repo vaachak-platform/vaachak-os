@@ -1,17 +1,12 @@
-// debounced button input, board-neutral
-// the board decides which Button (if any) is down right now:
-//   X4:     ADC ladders + power button, one button at a time
-//   Sticky: three GPIO buttons, two-button chords for Back and Power
-// this driver turns that into Press / Release / LongPress / Repeat
-//
-// boards with a touch panel (Sticky) also report touch samples; those go
-// through touch::GestureRecognizer and come out as Event::Touch
+// debounced button input
+// the board decides which Button (if any) is down right now (on the X4:
+// ADC ladders + power button, one button at a time); this driver turns
+// that into Press / Release / LongPress / Repeat
 
 use esp_hal::time::{Duration, Instant};
 
 use crate::vaachak_x4::x4_kernel::board::button::Button;
 use crate::vaachak_x4::x4_kernel::board::{self, InputHw};
-use crate::vaachak_x4::x4_kernel::drivers::touch::{self, Gesture, GestureRecognizer, TouchSample};
 use crate::vaachak_x4::x4_kernel::kernel::timing;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,9 +18,6 @@ pub enum Event {
     // a second button pressed while Power is held (Power + Down takes a
     // screenshot); the kernel consumes it, apps never see it
     PowerChord(Button),
-    // a tap, long tap or swipe on the touch panel, in logical screen
-    // coordinates for the rotation on screen when it happened
-    Touch(Gesture),
 }
 
 struct EventQueue {
@@ -72,7 +64,6 @@ pub struct InputDriver {
     chord_candidate: Option<Button>,
     chord_since: Instant,
     chord_fired: bool,
-    gestures: GestureRecognizer,
     queue: EventQueue,
 }
 
@@ -91,7 +82,6 @@ impl InputDriver {
             chord_candidate: None,
             chord_since: now,
             chord_fired: false,
-            gestures: GestureRecognizer::new(),
             queue: EventQueue::new(),
         }
     }
@@ -105,12 +95,8 @@ impl InputDriver {
             return self.queue.pop();
         }
 
-        let now = Instant::now();
-        if let Some(gesture) = self.poll_touch(now) {
-            return Some(Event::Touch(gesture));
-        }
-
         let raw = self.read_raw();
+        let now = Instant::now();
 
         if raw != self.candidate {
             // raw deviated from stable; restart hold timer so
@@ -195,31 +181,6 @@ impl InputDriver {
         self.hold_consumed = true;
         log::info!("input: PowerChord({:?})", btn);
         Some(Event::PowerChord(btn))
-    }
-
-    fn poll_touch(&mut self, now: Instant) -> Option<Gesture> {
-        let sample = match board::read_touch(&mut self.hw) {
-            TouchSample::Down(p) => {
-                TouchSample::Down(touch::panel_to_logical(p, touch::panel_quarter_turns()))
-            }
-            other => {
-                // nothing pending and no finger down: skip the timer check
-                if other == TouchSample::NoChange && !self.gestures.is_down() {
-                    return None;
-                }
-                other
-            }
-        };
-        let now_ms = now.duration_since_epoch().as_millis();
-        let gesture = self.gestures.update(sample, now_ms)?;
-        log::info!("input: touch {:?}", gesture);
-        Some(gesture)
-    }
-
-    /// True while a finger is on the panel: the input task keeps its fast
-    /// poll rate so a swipe is sampled finely.
-    pub fn touch_active(&self) -> bool {
-        self.gestures.is_down()
     }
 
     fn read_raw(&mut self) -> Option<Button> {

@@ -2,26 +2,17 @@
 
 This guide covers building Vaachak OS from source, running the host tests and flashing a device. For using the device, see the [user guide](../USERGUIDE.md).
 
-## Boards
+## Board
 
 | Board | Chip | Rust target | Feature | Panel (logical) | UI font |
 |---|---|---|---|---|---|
-| Xteink X4 | ESP32-C3 (RISC-V) | `riscv32imc-unknown-none-elf` | `board-x4` (default) | 480 × 800 portrait / 800 × 480 landscape | Atkinson Hyperlegible Next, compact sizes |
-| Seeed reTerminal Sticky | ESP32-S3 (Xtensa) | `xtensa-esp32s3-none-elf` | `board-sticky` | 480 × 800, portrait first | Atkinson Hyperlegible Next, larger sizes |
+| Xteink X4 | ESP32-C3 (RISC-V) | `riscv32imc-unknown-none-elf` | `board-x4` (default) | 480 × 800 portrait / 800 × 480 landscape | Atkinson Hyperlegible Next |
 
-Both boards build from the same crate, `target-xteink-x4`. Board differences live in `ui/ui_metrics.rs` (`by_board`) and the board feature, not in copied screens.
+The firmware crate is `target-xteink-x4`.
 
 ## Toolchain
 
 - **X4:** stable Rust from `rust-toolchain.toml` (rustfmt, Clippy and the RISC-V target are installed automatically by rustup).
-- **Sticky:** the Espressif Xtensa toolchain, pinned to 1.98.1.0 (1.98.0.0 has no Apple silicon build). Rust 1.99 and newer mis-place the literals of esp-hal 1.0's naked `__pre_init` and fail to link (`l32r: literal placed after use`).
-
-```bash
-cargo install espup --locked
-espup install --targets esp32s3 --toolchain-version 1.98.1.0
-. ~/export-esp.sh
-```
-
 - **Flashing:** `cargo install espflash --locked`.
 
 ## Build
@@ -30,16 +21,13 @@ espup install --targets esp32s3 --toolchain-version 1.98.1.0
 # X4 firmware
 cargo build -p target-xteink-x4 --release --target riscv32imc-unknown-none-elf
 scripts/create_rustfirmware_bin.sh          # dist/vaachak-x4/rustfirmware.bin
-
-# reTerminal Sticky firmware
-scripts/create_sticky_firmware_bin.sh       # dist/vaachak-sticky/vaachak-sticky.bin
 ```
 
 `build.rs` rasterises the UI fonts in `target-xteink-x4/assets/fonts-static/atkinson-next` (Regular and SemiBold) into 1-bit bitmaps at build time, so a font change needs only a rebuild.
 
 ## Test
 
-Pure logic (titles, book types, reading state records, touch gestures, core models) is tested on the host:
+Pure logic (titles, book types, reading state records, core models) is tested on the host:
 
 ```bash
 # the host's own target: x86_64-unknown-linux-gnu, aarch64-apple-darwin, ...
@@ -72,20 +60,6 @@ scripts/flash_x4_vaachak_app0.sh /dev/ttyACM0
 
 The partition table is the standard X4 / CrossPoint layout, so moving from CrossPoint-compatible firmware needs only the app flash.
 
-## Flash the reTerminal Sticky
-
-The Sticky's USB-C goes through a CH343 serial bridge (`/dev/ttyACM0` or `/dev/ttyUSB0` on Linux).
-
-```bash
-# Full image from scripts/create_sticky_firmware_bin.sh or a release
-espflash write-bin --chip esp32s3 0x0 dist/vaachak-sticky/vaachak-sticky.bin
-
-# Or flash the ELF directly and watch the log
-espflash flash --chip esp32s3 --flash-size 32mb \
-  --partition-table partitions/xteink_x4_standard.bin --monitor \
-  target/xtensa-esp32s3-none-elf/release/target-xteink-x4
-```
-
 ## Cut a release
 
 Versions follow `MAJOR.MINOR.PATCH`; tags are `vMAJOR.MINOR.PATCH`. The firmware reads its version from the workspace `Cargo.toml`, and Settings > About shows it.
@@ -94,10 +68,9 @@ Versions follow `MAJOR.MINOR.PATCH`; tags are `vMAJOR.MINOR.PATCH`. The firmware
    - Set `version` under `[workspace.package]` in `Cargo.toml`, then run `cargo check -p target-xteink-x4 --target riscv32imc-unknown-none-elf` so `Cargo.lock` follows.
    - Write `docs/releases/vX.Y.Z.md` (the GitHub release text) and add a section to `CHANGELOG.md`.
    - Update README, the user guide and the roadmap for anything the release changes.
-2. Before merging, build both images and try the release on a device:
+2. Before merging, build the image and try the release on a device:
    ```bash
    scripts/create_rustfirmware_bin.sh
-   scripts/create_sticky_firmware_bin.sh
    scripts/flash_x4_release_bin.sh dist/vaachak-x4/rustfirmware.bin /dev/ttyACM0
    ```
    Check boot, Home, opening and resuming a book, Wi-Fi Transfer and Settings > About. Refresh the screenshots with the tour in [`screens.txt`](screens.txt) if the screens changed.
@@ -111,7 +84,7 @@ Versions follow `MAJOR.MINOR.PATCH`; tags are `vMAJOR.MINOR.PATCH`. The firmware
    ```bash
    gh release create vX.Y.Z --title "Vaachak OS vX.Y.Z" --notes-file docs/releases/vX.Y.Z.md --verify-tag
    ```
-   Publishing runs the [release workflow](../.github/workflows/x4-firmware-release.yml), which builds the X4 and Sticky images and attaches them to the release. Check that the assets appear (about 20 minutes) and that `SHA256SUMS.txt` matches.
+   Publishing runs the [release workflow](../.github/workflows/x4-firmware-release.yml), which builds the X4 image and attaches it to the release. Check that the assets appear and that `SHA256SUMS.txt` matches.
 
 ## SD card
 

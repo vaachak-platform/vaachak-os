@@ -660,10 +660,7 @@ impl super::Kernel {
                     .draw(s);
                     let _ = BitmapLabel::new(
                         Region::new(0, 368 + title.line_height, SCREEN_W, hint.line_height),
-                        crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                            "Press the power button to wake",
-                            "Press OK to wake",
-                        ),
+                        "Press the power button to wake",
                         hint,
                     )
                     .alignment(Alignment::Center)
@@ -821,9 +818,6 @@ impl super::Kernel {
     // reduces sd current from ~150 µa to ~10 µa during deep sleep.
     // call after all sd i/o is done and before epd sleep-screen render
     fn sd_card_sleep(&self) {
-        // the X4's chip select needs the trait; esp-hal's Output on the
-        // Sticky has the methods built in
-        #[cfg(feature = "board-x4")]
         use embedded_hal::digital::OutputPin;
 
         self.sd.flush_and_close();

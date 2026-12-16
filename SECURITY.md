@@ -8,7 +8,7 @@ Only the latest release and the `main` branch receive security fixes. Older firm
 
 ## Reporting a vulnerability
 
-Report privately through [GitHub security advisories](https://github.com/vaachak-platform/vaachak-os/security/advisories/new). Do not open a public issue, and do not attach credentials, private books or full SD-card images. Include the board (X4 or Sticky), firmware version or commit, and the smallest steps that reproduce the problem. There is no promised response time, but reports are triaged before feature work.
+Report privately through [GitHub security advisories](https://github.com/vaachak-platform/vaachak-os/security/advisories/new). Do not open a public issue, and do not attach credentials, private books or full SD-card images. Include the firmware version or commit, and the smallest steps that reproduce the problem. There is no promised response time, but reports are triaged before feature work.
 
 ## Security model
 

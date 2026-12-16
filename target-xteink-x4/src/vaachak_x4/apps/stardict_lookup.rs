@@ -17,11 +17,6 @@ use crate::vaachak_x4::lua::stardict::{
 use crate::vaachak_x4::x4_apps::fonts::bitmap::BitmapFont;
 use crate::vaachak_x4::x4_kernel::kernel::KernelHandle;
 
-/// StarDict reading is built for the X4. The reTerminal Sticky build is at
-/// the edge of its 4 MB flash code window, so there the Dictionary app
-/// keeps to the Vaachak pack and this code is left out of the image.
-pub const STARDICT_ENABLED: bool = cfg!(not(feature = "board-sticky"));
-
 const MAX_ROOT_ENTRIES: usize = 128;
 const MAX_FOLDER_ENTRIES: usize = 32;
 /// Largest saved quick index read back (1025 blocks of 53 bytes fit).
@@ -75,7 +70,7 @@ impl StarDictSession {
     }
 
     pub fn active(&self) -> bool {
-        STARDICT_ENABLED && !self.books.is_empty()
+        !self.books.is_empty()
     }
 
     pub fn book_name(&self) -> &str {
@@ -125,7 +120,7 @@ impl StarDictSession {
 
     /// Looks for dictionaries once per opening of the app.
     pub fn scan(&mut self, k: &mut KernelHandle<'_>) {
-        if self.scanned || !STARDICT_ENABLED {
+        if self.scanned {
             return;
         }
         self.scanned = true;

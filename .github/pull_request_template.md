@@ -3,9 +3,8 @@
 
 ## Scope and non-goals
 
-## Boards and testing
+## Testing
 - [ ] Xteink X4 tested on device (photos attached for changed screens)
-- [ ] reTerminal Sticky build checked (device test if available)
 - Commands run:
   ```
   cargo fmt --all --check

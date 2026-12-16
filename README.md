@@ -1,4 +1,4 @@
-# Vaachak OS (वाचक) for Xteink X4 and reTerminal Sticky
+# Vaachak OS (वाचक) for Xteink X4
 
 [![CI](https://github.com/vaachak-platform/vaachak-os/actions/workflows/ci.yml/badge.svg)](https://github.com/vaachak-platform/vaachak-os/actions/workflows/ci.yml)
 [![Lint & Static Analysis](https://github.com/vaachak-platform/vaachak-os/actions/workflows/lint.yml/badge.svg)](https://github.com/vaachak-platform/vaachak-os/actions/workflows/lint.yml)
@@ -8,12 +8,12 @@
 [![Releases](https://img.shields.io/github/v/release/vaachak-platform/vaachak-os?label=Releases)](https://github.com/vaachak-platform/vaachak-os/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Language: Rust no_std](https://img.shields.io/badge/Rust-no__std-orange.svg)](https://docs.rust-embedded.org/book/)
-[![Hardware: Xteink X4 · Sticky](https://img.shields.io/badge/Hardware-Xteink_X4_·_reTerminal_Sticky-black.svg)](docs/DEVELOPMENT.md)
+[![Hardware: Xteink X4](https://img.shields.io/badge/Hardware-Xteink_X4-black.svg)](docs/DEVELOPMENT.md)
 [![Target: E-Ink](https://img.shields.io/badge/Optimized_for-E--Ink-black.svg)](docs/UI_DESIGN.md)
 
-Vaachak OS is open Rust firmware for small e-ink readers. It runs on the Xteink X4 (ESP32-C3, 800 × 480) and builds for the Seeed reTerminal Sticky (ESP32-S3). It is part of the Vaachak platform alongside [Leisure Vaachak](https://github.com/vaachak-platform/vaachak-mobile) for Android and [Vaachak Study](https://github.com/vaachak-platform/vaachak-study).
+Vaachak OS is open Rust firmware for the Xteink X4 e-ink reader (ESP32-C3, 800 × 480). It is part of the Vaachak platform alongside [Leisure Vaachak](https://github.com/vaachak-platform/vaachak-mobile) for Android and [Vaachak Study](https://github.com/vaachak-platform/vaachak-study).
 
-Vaachak includes a reader, Wi-Fi transfer, first-boot SD provisioning, custom fonts, dictionary data, flashcards, random sleep images, and an SD-loaded Lua app model. Host-prepared EPUB caches add properly shaped books in Indian languages (Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali and Manipuri) without running a large Indic shaping engine on the device. The interface uses Atkinson Hyperlegible Next, sized per device, with one consistent e-ink design across Home, Library, Reader, Settings and apps.
+Vaachak includes a reader, Wi-Fi transfer, first-boot SD provisioning, custom fonts, dictionary data, flashcards, random sleep images, and an SD-loaded Lua app model. Host-prepared EPUB caches add properly shaped books in Indian languages (Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali and Manipuri) without running a large Indic shaping engine on the device. The interface uses Atkinson Hyperlegible Next, with one consistent e-ink design across Home, Library, Reader, Settings and apps.
 
 **Latest release:** [Vaachak OS 2.0.0](https://github.com/vaachak-platform/vaachak-os/releases/tag/v2.0.0): a new interface, Get books, nineteen Indian languages, spaced-repetition flashcards, StarDict dictionaries and screenshots. See the [release notes](docs/releases/v2.0.0.md) and the [changelog](CHANGELOG.md).
 
@@ -21,7 +21,7 @@ Vaachak includes a reader, Wi-Fi transfer, first-boot SD provisioning, custom fo
 
 ## Included capabilities
 
-- ESP32-C3 Rust firmware target for Xteink X4, and an ESP32-S3 build for the Seeed reTerminal Sticky.
+- ESP32-C3 Rust firmware target for Xteink X4.
 - SSD1677 display path for the 800 × 480 e-paper panel.
 - X4/CrossPoint-compatible partition table.
 - Reader with recent books, bookmarks, TXT/EPUB support, cache progress, reader settings, and host-prepared EPUB caches for English and eleven Indian scripts.
@@ -111,7 +111,7 @@ Validated device screenshots:
 
 ## Build latest firmware
 
-See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the full setup, host tests and the reTerminal Sticky build. Install Rust and the X4 target, then build:
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the full setup and host tests. Install Rust and the X4 target, then build:
 
 ```bash
 rustup target add riscv32imc-unknown-none-elf
@@ -134,7 +134,7 @@ dist/vaachak-x4/rustfirmware.bin
 
 ## Flashing
 
-To install a release without building, download `rustfirmware.bin` from the [latest release](https://github.com/vaachak-platform/vaachak-os/releases/latest) and write it with `espflash write-bin --chip esp32c3 0x0 rustfirmware.bin`. The [user guide](USERGUIDE.md#install-a-release) has the details, including the reTerminal Sticky.
+To install a release without building, download `rustfirmware.bin` from the [latest release](https://github.com/vaachak-platform/vaachak-os/releases/latest) and write it with `espflash write-bin --chip esp32c3 0x0 rustfirmware.bin`. The [user guide](USERGUIDE.md#install-a-release) has the details.
 
 To flash a build from this repository, find the USB port:
 
@@ -156,11 +156,10 @@ scripts/flash_x4_vaachak_app0.sh /dev/ttyACM0
 
 ## Release bundle
 
-Each GitHub release carries the X4 image (`rustfirmware.bin`, `vaachak-x4.elf`, the partition table and `SHA256SUMS.txt`) and the reTerminal Sticky image (`vaachak-sticky.bin`, `vaachak-sticky.elf` and `SHA256SUMS-sticky.txt`). The [release workflow](.github/workflows/x4-firmware-release.yml) builds them on a `v*` tag and attaches them when the release is published. The same files can be built locally:
+Each GitHub release carries the X4 image (`rustfirmware.bin`, `vaachak-x4.elf`, the partition table and `SHA256SUMS.txt`). The [release workflow](.github/workflows/x4-firmware-release.yml) builds them on a `v*` tag and attaches them when the release is published. The same files can be built locally:
 
 ```bash
 scripts/create_rustfirmware_bin.sh      # dist/vaachak-x4/
-scripts/create_sticky_firmware_bin.sh   # dist/vaachak-sticky/
 ```
 
 How to cut a release is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#cut-a-release). Release notes live in [`docs/releases/`](docs/releases/) and a summary of every release is in [`CHANGELOG.md`](CHANGELOG.md).
@@ -177,10 +176,10 @@ Vaachak is inspired by or informed by:
 
 ## Quality and security
 
-Every pull request runs the [CI](.github/workflows/ci.yml) build for both boards and host tests, [lint](.github/workflows/lint.yml) (rustfmt and Clippy), [SonarCloud](.github/workflows/sonar.yml) analysis with Clippy findings and host-test coverage, [CodeQL](.github/workflows/codeql.yml) for Rust and workflows, and a [dependency scan](.github/workflows/security-scan.yml) with cargo-deny (RustSec advisories, licenses and sources). Dependabot keeps Cargo crates and actions current. See [quality gates](docs/QUALITY_GATES.md).
+Every pull request runs the [CI](.github/workflows/ci.yml) build for the X4 and host tests, [lint](.github/workflows/lint.yml) (rustfmt and Clippy), [SonarCloud](.github/workflows/sonar.yml) analysis with Clippy findings and host-test coverage, [CodeQL](.github/workflows/codeql.yml) for Rust and workflows, and a [dependency scan](.github/workflows/security-scan.yml) with cargo-deny (RustSec advisories, licenses and sources). Dependabot keeps Cargo crates and actions current. See [quality gates](docs/QUALITY_GATES.md).
 
 ## License
 
 MIT. See [LICENSE](LICENSE). Bundled fonts keep their own licenses (Atkinson Hyperlegible Next is under the SIL Open Font License).
 
-Vaachak is not official Xteink or Seeed firmware. Flashing custom firmware can fail on unsupported devices. Keep recovery options available.
+Vaachak is not official Xteink firmware. Flashing custom firmware can fail on unsupported devices. Keep recovery options available.

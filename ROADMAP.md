@@ -76,7 +76,7 @@ Freeze and document:
 
 ## Later work
 
-- Stronger OTA and release-channel workflow. (2.0.0 attaches X4 and Sticky images to each GitHub release.)
+- Stronger OTA and release-channel workflow. (Each GitHub release carries the X4 image.)
 - Additional app data packs.
 - Expanded font packs.
 - Additional hardware targets after X4 remains stable.

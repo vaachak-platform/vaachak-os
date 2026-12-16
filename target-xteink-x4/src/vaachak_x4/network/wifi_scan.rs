@@ -473,10 +473,7 @@ async fn scan_networks(
         Ok(list) => list,
         Err(e) => {
             info!("wifi-setup: scan failed: {:?}", e);
-            session.message = crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "No networks found. Hold OK",
-                "No networks found. Long tap",
-            );
+            session.message = "No networks found. Hold OK";
             return;
         }
     };
@@ -502,15 +499,9 @@ async fn scan_networks(
 
     let _ = storage::write_in_x4(sd, WIFI_SCAN_FILE, out.as_bytes());
     session.message = if session.scan_count == 0 {
-        crate::vaachak_x4::ui::ui_metrics::by_board_str(
-            "No visible SSIDs; hold OK to rescan",
-            "No visible SSIDs; long tap to rescan",
-        )
+        "No visible SSIDs; hold OK to rescan"
     } else {
-        crate::vaachak_x4::ui::ui_metrics::by_board_str(
-            "OK selects SSID; Left/Right changes profile",
-            "OK selects SSID; swipe sideways for profile",
-        )
+        "OK selects SSID; Left/Right changes profile"
     };
 }
 
@@ -582,10 +573,7 @@ async fn render_error(
         body,
         "Wi-Fi Setup",
         &["Wi-Fi setup failed", detail],
-        Some(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-            "Press BACK/OK to return",
-            "Press OK or swipe back to return",
-        )),
+        Some("Press BACK/OK to return"),
         bumps,
         false,
     )
@@ -619,10 +607,7 @@ async fn render_saved_or_error(
         body,
         "Wi-Fi Setup",
         &[status, line1.as_str(), line2.as_str()],
-        Some(crate::vaachak_x4::ui::ui_metrics::by_board_str(
-            "Press BACK/OK to return",
-            "Press OK or swipe back to return",
-        )),
+        Some("Press BACK/OK to return"),
         bumps,
         false,
     )
@@ -681,13 +666,7 @@ async fn render_network_list(
                 &[session.message],
             );
         }
-        crossink_internal::draw_hint_line(
-            s,
-            crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "Up/Down: network. Left/Right: profile. OK: choose.",
-                "Swipe up/down: network. Sideways: profile. OK: choose.",
-            ),
-        );
+        crossink_internal::draw_hint_line(s, "Up/Down: network. Left/Right: profile. OK: choose.");
         bumps.draw(s);
     };
     refresh(epd, strip, delay, full_refresh, &draw).await;
@@ -728,13 +707,7 @@ async fn render_password_keyboard(
         if !session.message.is_empty() {
             crossink_internal::draw_note_box(s, y, &[session.message]);
         }
-        crossink_internal::draw_hint_line(
-            s,
-            crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "Arrows move. OK types. Hold OK deletes. Done saves.",
-                "Swipe to move. OK types. Long tap deletes. Done saves.",
-            ),
-        );
+        crossink_internal::draw_hint_line(s, "Arrows move. OK types. Hold OK deletes. Done saves.");
         bumps.draw(s);
     };
     refresh(epd, strip, delay, full_refresh, &draw).await;

@@ -5,7 +5,6 @@ title: "[Bug] "
 labels: ["bug"]
 ---
 
-**Board:** Xteink X4 / reTerminal Sticky
 **Firmware version or commit:**
 **Screen or app:**
 

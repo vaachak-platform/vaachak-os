@@ -16,7 +16,7 @@ pub const X4_KEYBOARD_CROSSPOINT_SESSION_REPAIR_MARKER: &str =
 pub const X4_KEYBOARD_CROSSPOINT_DIRTY_FIELD_COMPILE_REPAIR_MARKER: &str =
     "x4-keyboard-crosspoint-dirty-field-compile-repair-ok";
 
-use crate::vaachak_x4::apps::stardict_lookup::{self, StarDictAction, StarDictSession};
+use crate::vaachak_x4::apps::stardict_lookup::{StarDictAction, StarDictSession};
 use crate::vaachak_x4::lua::dictionary::{self, DictionaryState};
 use crate::vaachak_x4::lua::flashcards_script::{
     self, FlashcardsScreen, LUA_FLASHCARDS_APP_FOLDER, LUA_FLASHCARDS_APP_MARKER,
@@ -44,7 +44,6 @@ use crate::vaachak_x4::x4_kernel::app::HomeMenuItem;
 use crate::vaachak_x4::x4_kernel::board::action::{Action, ActionEvent};
 use crate::vaachak_x4::x4_kernel::board::{SCREEN_H, SCREEN_W};
 use crate::vaachak_x4::x4_kernel::drivers::strip::StripBuffer;
-use crate::vaachak_x4::x4_kernel::drivers::touch::TouchPoint;
 use crate::vaachak_x4::x4_kernel::kernel::KernelHandle;
 use crate::vaachak_x4::x4_kernel::kernel::config::{
     self, SystemSettings, WifiConfig, write_settings_txt,
@@ -215,7 +214,7 @@ const DAILY_MANTRA_ENGLISH: [&str; 7] = [
 
 // bookmark list layout (matches Files app)
 // Group same-book bookmarks under one title to avoid row clipping.
-const BM_ROW_H: u16 = crate::vaachak_x4::ui::ui_metrics::by_board(60, 68);
+const BM_ROW_H: u16 = 60;
 const BM_ROW_GAP: u16 = 4;
 const BM_ROW_STRIDE: u16 = BM_ROW_H + BM_ROW_GAP;
 const BM_TITLE_Y: u16 = CONTENT_TOP + TITLE_Y_OFFSET;
@@ -2506,35 +2505,6 @@ impl App<AppId> for HomeApp {
         }
     }
 
-    // Tap a card on the dashboard or the apps page, or an item in a
-    // category list, to open it as OK does. The other Home pages take
-    // the footer keys and swipes.
-    fn on_tap(&mut self, p: TouchPoint, ctx: &mut AppContext) -> Option<Transition> {
-        match self.state {
-            HomeState::Menu => {
-                let idx =
-                    (0..self.item_count).find(|&i| self.item_regions[i].contains(p.x, p.y))?;
-                self.set_selection(idx, ctx);
-                Some(self.on_event(ActionEvent::Press(Action::Select), ctx))
-            }
-            HomeState::ShowApps => {
-                let idx = (1..=Self::category_count())
-                    .find(|&i| i < self.item_count && self.item_regions[i].contains(p.x, p.y))?;
-                self.set_selection(idx, ctx);
-                Some(self.on_event(ActionEvent::Press(Action::Select), ctx))
-            }
-            HomeState::ShowCategoryItems => {
-                let count = Self::category_item_count(self.active_category);
-                let idx = (0..count).find(|&i| self.app_row_region(i).contains(p.x, p.y))?;
-                let previous = self.selected.min(count.saturating_sub(1));
-                self.selected = idx;
-                self.request_apps_list_selection_redraw(ctx, previous, idx);
-                Some(self.open_category_item(ctx))
-            }
-            _ => None,
-        }
-    }
-
     fn draw(&self, strip: &mut StripBuffer) {
         match self.state {
             HomeState::Menu => self.draw_menu(strip),
@@ -3309,7 +3279,7 @@ impl HomeApp {
 
     fn load_lua_tool_stub(&mut self, k: &mut KernelHandle<'_>) {
         // StarDict dictionaries in /dictionaries come before the JSON pack
-        if self.lua_tool_index == 0 && stardict_lookup::STARDICT_ENABLED {
+        if self.lua_tool_index == 0 {
             self.stardict.scan(k);
             if self.stardict.active() {
                 let query = String::from(self.dictionary.query_text());
@@ -4649,10 +4619,7 @@ impl HomeApp {
             y += title_font.line_height + HOME_CARD_TEXT_GAP;
             BitmapLabel::new(
                 Region::new(x, y, w, chrome.line_height),
-                crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                    "Press OK to choose one from your Library",
-                    "Tap to choose one from your Library",
-                ),
+                "Press OK to choose one from your Library",
                 chrome,
             )
             .alignment(Alignment::CenterLeft)
@@ -5753,14 +5720,8 @@ impl HomeApp {
                 y,
                 &[
                     self.wifi_editor_message,
-                    crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                        "Volume keys change row, Left/Right move, OK types.",
-                        "Swipe up/down for row, sideways to move, OK types.",
-                    ),
-                    crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                        "Hold OK to delete. Back returns; Save keeps it.",
-                        "Long tap deletes. Swipe back returns; Save keeps it.",
-                    ),
+                    "Volume keys change row, Left/Right move, OK types.",
+                    "Hold OK to delete. Back returns; Save keeps it.",
                 ],
             );
             return;
@@ -5813,10 +5774,7 @@ impl HomeApp {
             &[
                 self.wifi_editor_message,
                 "Scan, pick a network, enter its password, then Save.",
-                crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                    "Left/Right switch networks. Wi-Fi turns off when you leave.",
-                    "Swipe sideways to switch networks. Wi-Fi turns off when you leave.",
-                ),
+                "Left/Right switch networks. Wi-Fi turns off when you leave.",
             ],
         );
     }
@@ -6770,13 +6728,7 @@ impl HomeApp {
                 idx == selected,
             );
         }
-        crossink_internal::draw_hint_line(
-            strip,
-            crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "Up/Down: conversion. Left/Right or OK: amount.",
-                "Swipe up/down: conversion. Sideways or OK: amount.",
-            ),
-        );
+        crossink_internal::draw_hint_line(strip, "Up/Down: conversion. Left/Right or OK: amount.");
     }
 
     fn draw_lua_flashcards(&self, strip: &mut StripBuffer) {
@@ -6917,11 +6869,7 @@ impl HomeApp {
             "Loading"
         };
         self.draw_screen_header(strip, "Device Info", status);
-        let (device, chip) = if cfg!(feature = "board-sticky") {
-            ("reTerminal Sticky", "ESP32-S3")
-        } else {
-            ("Xteink X4", "ESP32-C3")
-        };
+        let (device, chip) = ("Xteink X4", "ESP32-C3");
 
         let mut y =
             crossink_internal::draw_section_label(strip, crossink_internal::BODY_TOP, "DEVICE");
@@ -6974,10 +6922,7 @@ impl HomeApp {
         crossink_internal::draw_note_box(
             strip,
             y + crossink_internal::BLOCK_GAP,
-            &[crate::vaachak_x4::ui::ui_metrics::by_board_str(
-                "Press Back to return",
-                "Swipe in from the left edge to return",
-            )],
+            &["Press Back to return"],
         );
     }
 

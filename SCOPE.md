@@ -2,7 +2,7 @@
 
 ## In scope
 
-Vaachak is scoped as a reader-first firmware for the Xteink X4, with a build for the Seeed reTerminal Sticky.
+Vaachak is scoped as a reader-first firmware for the Xteink X4.
 
 Current in-scope areas:
 

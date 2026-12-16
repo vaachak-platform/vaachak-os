@@ -235,9 +235,6 @@ pub fn speed_up_spi() {
     });
 }
 
-// nothing to latch on the X4: the power rail stays up without help
-pub fn early_init(_p: &Peripherals) {}
-
 // debounce window for the ADC ladders
 pub const INPUT_DEBOUNCE_MS: u64 = timing::DEBOUNCE_MS;
 
@@ -271,12 +268,6 @@ pub fn read_power_chord(hw: &mut InputHw) -> Option<Button> {
     let mv2 = read_averaged!(hw.adc, &mut hw.row2);
 
     decode_ladder(mv2, ROW2_THRESHOLDS).or_else(|| decode_ladder(mv1, ROW1_THRESHOLDS))
-}
-
-// the X4 has no touch panel
-#[inline]
-pub fn read_touch(_hw: &mut InputHw) -> crate::vaachak_x4::x4_kernel::drivers::touch::TouchSample {
-    crate::vaachak_x4::x4_kernel::drivers::touch::TouchSample::NoChange
 }
 
 // ADC millivolts at the divider; drivers::battery scales to the cell

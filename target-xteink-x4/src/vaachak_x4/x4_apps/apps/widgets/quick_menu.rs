@@ -6,7 +6,6 @@ use crate::vaachak_x4::x4_apps::ui::{Alignment, Region, wrap_next, wrap_prev};
 use crate::vaachak_x4::x4_kernel::board::SCREEN_W;
 use crate::vaachak_x4::x4_kernel::board::action::Action;
 use crate::vaachak_x4::x4_kernel::drivers::strip::StripBuffer;
-use crate::vaachak_x4::x4_kernel::drivers::touch::TouchPoint;
 pub use crate::vaachak_x4::x4_kernel::kernel::app::{
     MAX_APP_ACTIONS, QuickAction, QuickActionKind,
 };
@@ -198,32 +197,6 @@ impl QuickMenu {
 
             Action::Select => self.activate_selected(),
         }
-    }
-
-    /// A tap on the open sheet: a row is chosen and activated as OK would
-    /// (a setting steps to its next value); a tap above the sheet closes
-    /// it. None when the tap lands on the sheet but not on a row.
-    pub fn on_tap(&mut self, p: TouchPoint) -> Option<QuickMenuResult> {
-        if !self.open {
-            return None;
-        }
-        if p.y < self.overlay_region.y {
-            self.hide();
-            return Some(QuickMenuResult::Close);
-        }
-        let visible = self.count.saturating_sub(self.scroll).min(VISIBLE_ROWS);
-        for vi in 0..visible {
-            let y = self.item_y(vi);
-            if p.y >= y && p.y < y + ITEM_H {
-                let idx = self.scroll + vi;
-                if idx != self.selected {
-                    self.selected = idx;
-                    self.dirty = true;
-                }
-                return Some(self.activate_selected());
-            }
-        }
-        None
     }
 
     fn adjust_selected(&mut self, delta: i8) -> QuickMenuResult {

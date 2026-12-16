@@ -6,23 +6,14 @@ See [`SCREENSHOTS.md`](SCREENSHOTS.md) for screen-by-screen references.
 
 ## Install a release
 
-Download the files for your device from the [latest release](https://github.com/vaachak-platform/vaachak-os/releases/latest) and install [espflash](https://github.com/esp-rs/espflash) (`cargo install espflash --locked`). Connect the device by USB-C; wake it first if no port appears.
-
-Xteink X4:
+Download the X4 files from the [latest release](https://github.com/vaachak-platform/vaachak-os/releases/latest) and install [espflash](https://github.com/esp-rs/espflash) (`cargo install espflash --locked`). Connect the X4 by USB-C; wake it first if no port appears.
 
 ```bash
 sha256sum -c SHA256SUMS.txt
 espflash write-bin --chip esp32c3 0x0 rustfirmware.bin
 ```
 
-Seeed reTerminal Sticky:
-
-```bash
-sha256sum -c SHA256SUMS-sticky.txt
-espflash write-bin --chip esp32s3 0x0 vaachak-sticky.bin
-```
-
-On macOS, check the files with `shasum -a 256 -c` instead of `sha256sum -c`. The `.bin` files are full flash images: bootloader, the standard X4 / CrossPoint partition table and Vaachak. Your SD card is not touched, so books, settings and reading positions stay. Settings > About shows the installed version.
+On macOS, check the files with `shasum -a 256 -c` instead of `sha256sum -c`. `rustfirmware.bin` is a full flash image: bootloader, the standard X4 / CrossPoint partition table and Vaachak. Your SD card is not touched, so books, settings and reading positions stay. Settings > About shows the installed version.
 
 Coming from Vaachak 1.0.0, the partition table is the same, and first boot adds only the SD-card files that are missing. One change to know: a short press of Power now opens the quick menu when you let go, which makes room for the Power + Down screenshot chord.
 
@@ -75,25 +66,6 @@ Vaachak creates this SD-card layout automatically:
 ```
 
 Provisioning seeds missing default files only. Existing user files are preserved.
-
-## Touch on the reTerminal Sticky
-
-The Sticky is used by touch, the way CrossPoint works on its touch boards, so it shows no button labels along the bottom.
-
-| Gesture | Does |
-| --- | --- |
-| Tap a row, card or tab | Opens it (a setting steps to its next value) |
-| Swipe in from the left edge | Back |
-| Swipe up from the bottom edge | Home |
-| Swipe down from the top edge | Menu (on a page: the reading menu, with Bookmark this page, Bookmarks and Chapters) |
-| Swipe up / down | Next / previous row |
-| Swipe left / right | Next / previous tab or value |
-| Long tap | Long OK (delete a character, rescan Wi-Fi) |
-| On a page: tap the left / right half, or swipe | Previous / next page |
-| On a page: long tap | Add or remove a bookmark |
-| Chapters or Bookmarks list: tap a row | Go there |
-
-The three side buttons still work: Up and Down move, OK selects, Up + Down is Back, and OK + Up or Down opens the menu (hold it to sleep). Settings > Controls lists the same.
 
 ## Reader loading and cache progress
 
