@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="tricolor">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leisure Vaachak · Vaachak</title>
+<meta name="description" content="Leisure Vaachak is a privacy-first Android reader for books, comics and audiobooks, with Indian-language support and an E-Ink theme.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/product.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="dev" lang="hi">वाचक</span><span>Vaachak</span></a>
+  <nav aria-label="Primary">
+    <a href="/#products">All products</a><a href="#features">Features</a><a href="#screens">Screenshots</a><a href="#tools">Tools</a><a href="#install">Install</a>
+    <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+  </nav>
+</header>
+<main>
+<p class="crumb"><a href="/">Vaachak</a> / <a href="/#products">Products</a> / Leisure Vaachak</p>
+<section class="phero">
+  <div>
+    <span class="badge now">Available now · v3.0.0</span>
+    <h1>Leisure Vaachak</h1>
+    <p class="lede">A privacy-aware, offline-first Android reader for books, comics and audiobooks. Built for phones, tablets and e-ink devices, and kept separate from your study and work reading.</p>
+    <dl class="facts"><div><dt>Platform</dt><dd>Android 11+ (API 30)</dd></div><div><dt>Formats</dt><dd>EPUB · CBZ/CBR · audio</dd></div><div><dt>Licence</dt><dd>MIT, open source</dd></div></dl>
+    <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-mobile/releases/tag/v3.0.0">Download APK (v3.0.0)</a><a class="btn" href="https://github.com/vaachak-platform/vaachak-mobile">View on GitHub</a></div>
+  </div>
+  <div class="phones " aria-label="Screenshots"><img src="/img/mobile/01-books.jpg" alt="Books library with cover grid"><img src="/img/mobile/07-settings.jpg" alt="Settings"></div>
+</section>
+
+<section class="block" id="features">
+  <div class="block-head"><p class="eyebrow">Highlights</p><h2>One reader for books, comics and audio</h2></div>
+  <div class="grid3"><article><h3>Books</h3><p>EPUB import, cover library, reading progress, bookmarks, highlights, typography controls, search, contents and on-device text-to-speech.</p></article><article><h3>Comics</h3><p>CBZ/CBR and image folders. Left-to-right, manga right-to-left, vertical pager, continuous and webtoon layouts, with zoom and per-title settings.</p></article><article><h3>Audiobooks</h3><p>Local files and folders, continue listening, chapters, seek, speed, skip intervals, sleep timer and background playback.</p></article><article><h3>Indian languages</h3><p>Each EPUB&rsquo;s language is detected (Hindi, Marathi, Sanskrit, Gujarati, Bengali, Tamil, Telugu or English) and can be corrected. Library language filter, bundled Noto Indic fonts, and read-aloud with a voice for the book&rsquo;s language.</p></article><article><h3>Catalogs</h3><p>Personal OPDS catalogs including self-hosted Calibre, plus Wikisource search and EPUB download in Indian languages.</p></article><article><h3>Optional AI</h3><p>Bring your own Gemini key for Explain, Who, Recap and Recall, a Cloudflare endpoint for Visualize, and an optional Private AI Gateway over Tailscale (live acceptance still deferred). Credentials stay encrypted on the device. Off unless you set it up.</p></article><article><h3>Privacy</h3><p>Local profiles with optional PIN, Offline Mode, and encrypted reading-state sync through the Vaachak Sync Server.</p></article><article><h3>E-ink friendly</h3><p>A dedicated E-Ink theme and responsive settings for phones, tablets and e-ink Android readers.</p></article><article class="muted"><h3>Not included</h3><p>PDF reading and iOS are not shipped. For PDFs and study, see <a href="/study/">Vaachak Study</a>.</p></article></div>
+</section>
+
+<section class="block alt" id="screens">
+  <div class="block-head"><p class="eyebrow">Screenshots</p><h2>Screens from the app</h2><p class="sub">Captured from the v2.0.0 production release.</p></div>
+  <div class="shots four"><figure class=""><img loading="lazy" src="/img/mobile/01-books.jpg" alt="Books library"><figcaption>Books library</figcaption></figure><figure class=""><img loading="lazy" src="/img/mobile/04-audio.jpg" alt="Audiobooks"><figcaption>Audiobooks</figcaption></figure><figure class=""><img loading="lazy" src="/img/mobile/07-settings.jpg" alt="Settings"><figcaption>Settings</figcaption></figure><figure class=""><img loading="lazy" src="/img/mobile/08-gemini.jpg" alt="Optional AI setup"><figcaption>Optional AI setup</figcaption></figure></div>
+</section>
+
+<section class="block" id="tools">
+  <div class="block-head"><p class="eyebrow">Tools and links</p><h2>What you need alongside it</h2><p class="sub">Everything is optional. The app reads local files with nothing else installed.</p></div>
+  <ul class="products"><li><span class="badge now">Needed</span><h3>An Android 11+ device</h3><p>Phone, tablet or e-ink Android reader. Sideload the signed APK and verify its SHA-256 checksum.</p><a href="https://github.com/vaachak-platform/vaachak-mobile/blob/main/docs/INSTALL_INSTRUCTIONS.md">Install guide</a></li><li><span class="badge dev">Optional</span><h3>EPUB converter</h3><p>Turn a TXT book into a clean EPUB with the right language tags, or find a Wikisource book. Runs in your browser.</p><a href="/convert/">Open the converter</a></li><li><span class="badge dev">Optional</span><h3>Calibre + OPDS</h3><p>Serve your own library over HTTPS, for example with Caddy and Tailscale, and add it as a catalog.</p><a href="https://calibre-ebook.com/">calibre-ebook.com</a></li><li><span class="badge dev">Optional</span><h3>Vaachak Sync Server</h3><p>Encrypted reading-state sync across your devices, self-hosted on Cloudflare.</p><a href="/sync/">Sync Server page</a></li><li><span class="badge dev">Optional</span><h3>Google Gemini key</h3><p>Only for the AI features. Your key, your provider terms.</p><a href="https://aistudio.google.com/apikey">Google AI Studio</a></li><li><span class="badge dev">Optional</span><h3>Tailscale</h3><p>For the Private AI Gateway or a private Calibre server away from home.</p><a href="https://tailscale.com/">tailscale.com</a></li></ul>
+</section>
+
+<section class="block" id="install">
+  <div class="block-head"><p class="eyebrow">Get it</p><h2>Install in three steps</h2></div>
+  <ol class="steps"><li><strong>Download</strong> the APK and <code>SHA256SUMS</code> from the <a href="https://github.com/vaachak-platform/vaachak-mobile/releases/tag/v3.0.0">v3.0.0 release</a>.</li><li><strong>Verify</strong> the checksum, then allow installs from your browser or file manager.</li><li><strong>Open</strong> Vaachak, import a book, comic or audiobook, and start reading.</li></ol>
+  <p class="note">v3.0.0 is signed with a new key and will not install over v2.0.0. Uninstall v2.0.0 first, and preserve any reading data you need. Books that use legacy non-Unicode fonts (such as Kruti Dev) do not display correctly.</p>
+  <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-mobile/releases/tag/v3.0.0">Download v3.0.0</a><a class="btn" href="https://github.com/vaachak-platform/vaachak-mobile/blob/main/docs/USER_GUIDE.md">User guide</a><a class="btn" href="/#products">Other Vaachak apps</a></div>
+</section>
+</main>
+<footer><p>© <span id="yr">2026</span> Vaachak Platform contributors</p><p>Maintained by <a href="https://github.com/piyushdaiya">Piyush Daiya</a></p></footer>
+<script src="/assets/theme.js"></script>
+</body>
+</html>

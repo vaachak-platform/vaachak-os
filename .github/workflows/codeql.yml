@@ -3,9 +3,9 @@ name: CodeQL Security Scan
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "**/*.md", "screenshots/**"]
+    paths-ignore: ["docs/**", "**/*.md", "screenshots/**", "website/**"]
   pull_request:
-    paths-ignore: ["docs/**", "**/*.md", "screenshots/**"]
+    paths-ignore: ["docs/**", "**/*.md", "screenshots/**", "website/**"]
   schedule:
     - cron: "30 4 * * 1"
   workflow_dispatch:
