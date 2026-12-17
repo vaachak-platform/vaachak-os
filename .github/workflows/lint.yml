@@ -3,7 +3,9 @@ name: Lint & Static Analysis
 on:
   push:
     branches: [main]
+    paths-ignore: ["website/public/img/**", "website/public/**/*.html", "website/public/**/*.css"]
   pull_request:
+    paths-ignore: ["website/public/img/**", "website/public/**/*.html", "website/public/**/*.css"]
   workflow_dispatch:
 
 concurrency:
