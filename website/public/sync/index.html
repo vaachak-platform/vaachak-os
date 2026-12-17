@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="tricolor">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaachak Sync Server · Vaachak</title>
+<meta name="description" content="Vaachak Sync Server is a zero-knowledge, edge-hosted relay for encrypted reading state, built on Cloudflare Workers and D1.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/product.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="dev" lang="hi">वाचक</span><span>Vaachak</span></a>
+  <nav aria-label="Primary">
+    <a href="/#products">All products</a><a href="#features">Features</a><a href="#tools">Tools</a><a href="#install">Install</a>
+    <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+  </nav>
+</header>
+<main>
+<p class="crumb"><a href="/">Vaachak</a> / <a href="/#products">Products</a> / Vaachak Sync Server</p>
+<section class="phero">
+  <div>
+    <span class="badge now">Backend service</span>
+    <h1>Vaachak Sync Server</h1>
+    <p class="lede">A zero-knowledge synchronization backend for Vaachak, deployed on the edge. It relays encrypted reading metadata between your devices and cannot read it.</p>
+    <dl class="facts"><div><dt>Runs on</dt><dd>Cloudflare Workers + D1</dd></div><div><dt>Language</dt><dd>TypeScript</dd></div><div><dt>Used by</dt><dd>Leisure Vaachak</dd></div></dl>
+    <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-sync-server">View on GitHub</a><a class="btn" href="/mobile/">Leisure Vaachak</a></div>
+  </div>
+  
+</section>
+
+<section class="block" id="features">
+  <div class="block-head"><p class="eyebrow">Highlights</p><h2>A blind relay by design</h2></div>
+  <div class="grid3"><article><h3>Zero-knowledge</h3><p>Clients encrypt payloads with AES-GCM before upload. The database stores only the IV and ciphertext, so a compromised server yields noise.</p></article><article><h3>Delta sync</h3><p>Clients send a last-sync timestamp and device ID and receive only records changed by other devices, which suits low-power e-ink Wi-Fi.</p></article><article><h3>Edge native</h3><p>Cloudflare Workers with the Hono framework and Cloudflare D1, with fast starts and no containers to run.</p></article><article><h3>Simple conflicts</h3><p>Last-write-wins on <code>updated_at</code>, with resolution kept on the client.</p></article><article><h3>Local option</h3><p>The repository also includes a local server and an OpenAPI contract for the API.</p></article><article class="muted"><h3>Scope</h3><p>It syncs reading state. Do not assume comic or audio files, provider secrets or every local setting are synced.</p></article></div>
+</section>
+
+<section class="block" id="tools">
+  <div class="block-head"><p class="eyebrow">Tools and links</p><h2>What you need alongside it</h2><p class="sub">You run your own instance; nothing is hosted for you.</p></div>
+  <ul class="products"><li><span class="badge now">Needed</span><h3>A Cloudflare account</h3><p>Workers and a D1 database host the service.</p><a href="https://dash.cloudflare.com/">Cloudflare</a></li><li><span class="badge dev">Optional</span><h3>Node.js and Wrangler</h3><p>To develop, test and deploy the worker.</p><a href="https://developers.cloudflare.com/workers/wrangler/">Wrangler docs</a></li><li><span class="badge dev">Optional</span><h3>Leisure Vaachak</h3><p>The client app that uses encrypted reading-state sync.</p><a href="/mobile/">Leisure Vaachak page</a></li><li><span class="badge dev">Optional</span><h3>API contract</h3><p>The OpenAPI description of the endpoints.</p><a href="https://github.com/vaachak-platform/vaachak-sync-server/tree/main/api-contract">api-contract</a></li></ul>
+</section>
+
+<section class="block" id="install">
+  <div class="block-head"><p class="eyebrow">Get it</p><h2>Set up your own</h2></div>
+  <ol class="steps"><li><strong>Clone</strong> <a href="https://github.com/vaachak-platform/vaachak-sync-server">vaachak-sync-server</a> and open the <code>cloud-worker</code> folder.</li><li><strong>Create</strong> a D1 database and apply <code>schema.sql</code>, following the repository README.</li><li><strong>Deploy</strong> with Wrangler, then enter the server address in the app.</li></ol>
+  <p class="note">The README documents the security model and its trade-offs. Read it before relying on the service.</p>
+  <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-sync-server">View on GitHub</a><a class="btn" href="/#products">Other Vaachak apps</a></div>
+</section>
+</main>
+<footer><p>© <span id="yr">2026</span> Vaachak Platform contributors</p><p>Maintained by <a href="https://github.com/piyushdaiya">Piyush Daiya</a></p></footer>
+<script src="/assets/theme.js"></script>
+</body>
+</html>

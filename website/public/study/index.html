@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="tricolor">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaachak Study · Vaachak</title>
+<meta name="description" content="Vaachak Study is an offline Android app for academic reading, private notes and spaced-repetition study, for phones, tablets and E Ink readers.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/product.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="dev" lang="hi">वाचक</span><span>Vaachak</span></a>
+  <nav aria-label="Primary">
+    <a href="/#products">All products</a><a href="#features">Features</a><a href="#screens">Screenshots</a><a href="#tools">Tools</a><a href="#install">Install</a>
+    <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+  </nav>
+</header>
+<main>
+<p class="crumb"><a href="/">Vaachak</a> / <a href="/#products">Products</a> / Vaachak Study</p>
+<section class="phero">
+  <div>
+    <span class="badge now">Available now · v1.0.0</span>
+    <h1>Vaachak Study</h1>
+    <p class="lede">Offline academic reading, private research notes and personalized learning for Android phones, tablets and E Ink readers. No account, no Internet permission, no connected AI.</p>
+    <dl class="facts"><div><dt>Platform</dt><dd>Android 11+ (API 30)</dd></div><div><dt>Formats</dt><dd>PDF · EPUB</dd></div><div><dt>Licence</dt><dd>MIT, open source</dd></div></dl>
+    <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-study/releases">Get v1.0.0 from Releases</a><a class="btn" href="https://github.com/vaachak-platform/vaachak-study">View on GitHub</a></div>
+  </div>
+  <div class="phones " aria-label="Screenshots"><img src="/img/study/today-light.jpg" alt="Today screen"><img src="/img/study/notes-light.jpg" alt="Notes"></div>
+</section>
+
+<section class="block" id="features">
+  <div class="block-head"><p class="eyebrow">Highlights</p><h2>Read, note and practise in one private place</h2></div>
+  <div class="grid3"><article><h3>Read PDF and EPUB</h3><p>Import, organise workspaces, edit metadata, bookmark, search supported text and resume where you stopped.</p></article><article><h3>Private notes</h3><p>Notebooks, source-linked notes, offline handwriting and fixed-page PDF ink markup. Sensitive notes use Keystore-backed encryption.</p></article><article><h3>Flashcards and practice</h3><p>Flashcards, objective questions, deterministic spaced review, practice sessions and saved examinations.</p></article><article><h3>Offline Tutor</h3><p>Author curriculum and lessons, complete diagnostics, review evidence and accept explicit study plans, all on the device.</p></article><article><h3>Themes for every screen</h3><p>Adaptive navigation, local profiles, and System, Light, Dark and E Ink themes.</p></article><article><h3>Private by design</h3><p>No Internet permission, no account and no connected AI in v1.0.0.</p></article><article class="muted"><h3>Coming later</h3><p>A connected AI Tutor (S07) is next. Sync, advanced research and voice are future work.</p></article></div>
+</section>
+
+<section class="block alt" id="screens">
+  <div class="block-head"><p class="eyebrow">Screenshots</p><h2>Approved design renders</h2><p class="sub">These are the approved design renders from the Study repository, not photographs of a device. Real-device captures are deferred; see the release qualification notes.</p></div>
+  <div class="shots six"><figure class=""><img loading="lazy" src="/img/study/library-eink.jpg" alt="Library, E Ink theme"><figcaption>Library, E Ink theme</figcaption></figure><figure class=""><img loading="lazy" src="/img/study/today-light.jpg" alt="Today, light theme"><figcaption>Today, light theme</figcaption></figure><figure class=""><img loading="lazy" src="/img/study/notes-light.jpg" alt="Notes"><figcaption>Notes</figcaption></figure><figure class=""><img loading="lazy" src="/img/study/practice-light.jpg" alt="Practice"><figcaption>Practice</figcaption></figure><figure class=""><img loading="lazy" src="/img/study/tutor-light.jpg" alt="Tutor"><figcaption>Tutor</figcaption></figure><figure class=""><img loading="lazy" src="/img/study/settings-light.jpg" alt="Settings"><figcaption>Settings</figcaption></figure></div>
+</section>
+
+<section class="block" id="tools">
+  <div class="block-head"><p class="eyebrow">Tools and links</p><h2>What you need alongside it</h2><p class="sub">Study reads your own documents. Nothing here is required beyond the app.</p></div>
+  <ul class="products"><li><span class="badge now">Needed</span><h3>An Android 11+ device</h3><p>Phone, tablet or E Ink reader. Download the signed APK, <code>SHA256SUMS.txt</code> and notices from Releases and verify the checksum.</p><a href="https://github.com/vaachak-platform/vaachak-study/releases">Releases</a></li><li><span class="badge dev">Optional</span><h3>Your own PDFs and EPUBs</h3><p>Import files you already own. No test books are bundled.</p><a href="https://github.com/vaachak-platform/vaachak-study/blob/main/docs/product/USER_GUIDE.md">User guide</a></li><li><span class="badge dev">Optional</span><h3>A stylus</h3><p>For offline handwriting and PDF ink markup on devices that support one.</p><a href="https://github.com/vaachak-platform/vaachak-study/blob/main/docs/product/DEVICE_SUPPORT.md">Device support</a></li><li><span class="badge dev">Optional</span><h3>Leisure Vaachak</h3><p>Keep leisure reading separate in its own app.</p><a href="/mobile/">Leisure Vaachak page</a></li></ul>
+</section>
+
+<section class="block" id="install">
+  <div class="block-head"><p class="eyebrow">Get it</p><h2>Install in three steps</h2></div>
+  <ol class="steps"><li><strong>Download</strong> the signed APK, <code>SHA256SUMS.txt</code> and third-party notices from <a href="https://github.com/vaachak-platform/vaachak-study/releases">Releases</a>.</li><li><strong>Verify</strong> the checksum before installing.</li><li><strong>Import</strong> your own PDFs or EPUBs and start a workspace.</li></ol>
+  <p class="note">v1.0.0 is intended for a fresh install. Exact signed phone and E Ink emulator qualification is owner-accepted; physical-device and full accessibility certification remain deferred.</p>
+  <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-study/releases">Releases</a><a class="btn" href="https://github.com/vaachak-platform/vaachak-study/blob/main/docs/product/USER_GUIDE.md">User guide</a><a class="btn" href="https://github.com/vaachak-platform/vaachak-study/blob/main/docs/RELEASE_V1.0.0.md">Release notes</a></div>
+</section>
+</main>
+<footer><p>© <span id="yr">2026</span> Vaachak Platform contributors</p><p>Maintained by <a href="https://github.com/piyushdaiya">Piyush Daiya</a></p></footer>
+<script src="/assets/theme.js"></script>
+</body>
+</html>

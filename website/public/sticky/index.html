@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="tricolor">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaachak for reTerminal Sticky · Vaachak</title>
+<meta name="description" content="Vaachak for reTerminal Sticky is open firmware for the Seeed Studio reTerminal Sticky touch e-paper device, bringing the Vaachak OS experience to it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/product.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="dev" lang="hi">वाचक</span><span>Vaachak</span></a>
+  <nav aria-label="Primary">
+    <a href="/#products">All products</a><a href="#features">Features</a><a href="#screens">Screenshots</a><a href="#tools">Tools</a><a href="#install">Install</a>
+    <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+  </nav>
+</header>
+<main>
+<p class="crumb"><a href="/">Vaachak</a> / <a href="/#products">Products</a> / Vaachak for reTerminal Sticky</p>
+<section class="phero">
+  <div>
+    <span class="badge now">Available now · v1.0.0</span>
+    <h1>Vaachak for reTerminal Sticky</h1>
+    <p class="lede">Open firmware for the Seeed Studio reTerminal Sticky (ESP32-S3, 480 × 800 touch e-paper). The Vaachak OS Home, Library, Get books, Today, tools and games, reading the same <code>/VAACHAK</code> SD-card files.</p>
+    <dl class="facts"><div><dt>Device</dt><dd>reTerminal Sticky</dd></div><div><dt>Display</dt><dd>480 × 800 touch e-paper</dd></div><div><dt>Licence</dt><dd>MIT, open source</dd></div></dl>
+    <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-sticky/releases/tag/v1.0.0">Download v1.0.0</a><a class="btn" href="https://github.com/vaachak-platform/vaachak-sticky">View on GitHub</a></div>
+  </div>
+  <div class="phones eink" aria-label="Screenshots"><img src="/img/sticky/home.png" alt="Illustration of the Vaachak Home on the Sticky"><img src="/img/sticky/lib.png" alt="Illustration of the Library"></div>
+</section>
+
+<section class="block" id="features">
+  <div class="block-head"><p class="eyebrow">Highlights</p><h2>Vaachak OS, on a touch e-paper device</h2></div>
+  <div class="grid3"><article><h3>Vaachak Home</h3><p>Date and today&rsquo;s tithi, a Continue reading card with progress, an Also reading strip, and tiles for Library, Get books, Productivity, Tools, Games and Settings.</p></article><article><h3>Library</h3><p>Recent, Books, Files and Saved tabs, a bookshelf with covers, search and sort, bookmarks and reading stats.</p></article><article><h3>Get books</h3><p>Project Gutenberg and Standard Ebooks set up on first boot, any OPDS catalog, and no double downloads: books on the card show &ldquo;On device&rdquo;.</p></article><article><h3>Productivity and tools</h3><p>Today, Calendar, Panchang and Daily Mantra, a Unit Converter with your own rows, and the Daily Gita Quote.</p></article><article><h3>Games</h3><p>Sudoku (saved between sessions), Minesweeper and Memory Cards.</p></article><article><h3>Reader</h3><p>EPUB, TXT and XTC books, reading themes, Bionic Reading, scalable fonts from 8 to 22 pt, a dictionary and reading statistics. Built on CrossInk.</p></article><article><h3>Sleep screen</h3><p>A random 800 × 480 image from <code>/VAACHAK/SLEEP</code>, as on Vaachak OS.</p></article><article class="muted"><h3>Known limits</h3><p>The clock uses a fixed UTC offset you change by hand for daylight saving. Standard Ebooks&rsquo; free feed lists new releases only.</p></article></div>
+</section>
+
+<section class="block alt" id="screens">
+  <div class="block-head"><p class="eyebrow">Screenshots</p><h2>Screens</h2><p class="sub"><strong>Illustrations.</strong> These are drawn to the Sticky&rsquo;s 480 × 800 screen profile to show the layout. They are not photographs of a device and will be replaced with real captures.</p></div>
+  <div class="shots four eink"><figure class=""><img loading="lazy" src="/img/sticky/home.png" alt="Home (illustration)"><figcaption>Home (illustration)</figcaption></figure><figure class=""><img loading="lazy" src="/img/sticky/lib.png" alt="Library (illustration)"><figcaption>Library (illustration)</figcaption></figure><figure class=""><img loading="lazy" src="/img/sticky/get.png" alt="Get books (illustration)"><figcaption>Get books (illustration)</figcaption></figure><figure class=""><img loading="lazy" src="/img/sticky/prod.png" alt="Productivity (illustration)"><figcaption>Productivity (illustration)</figcaption></figure></div>
+</section>
+
+<section class="block" id="tools">
+  <div class="block-head"><p class="eyebrow">Tools and links</p><h2>What you need alongside it</h2><p class="sub">The Sticky reads the same SD-card files as Vaachak OS, so the same browser tools apply.</p></div>
+  <ul class="products"><li><span class="badge now">Needed</span><h3>Seeed Studio reTerminal Sticky and a microSD card</h3><p>The hardware target.</p><a href="https://www.seeedstudio.com/reTerminal-Sticky-p-6861.html">Seeed Studio</a></li><li><span class="badge dev">Optional</span><h3>EPUB converter</h3><p>Prepare Indian-language books as XTC files.</p><a href="/convert/">Open the converter</a></li><li><span class="badge dev">Optional</span><h3>Sleep screens</h3><p>Make images for <code>/VAACHAK/SLEEP</code>.</p><a href="/images/">Open the image converter</a></li><li><span class="badge dev">Optional</span><h3>CrossInk</h3><p>The reader this firmware is built on.</p><a href="https://github.com/uxjulia/CrossInk">CrossInk on GitHub</a></li></ul>
+</section>
+
+<section class="block" id="install">
+  <div class="block-head"><p class="eyebrow">Get it</p><h2>Install in three steps</h2></div>
+  <ol class="steps"><li><strong>Download</strong> <code>firmware-sticky-v1.0.0.bin</code> from the <a href="https://github.com/vaachak-platform/vaachak-sticky/releases/tag/v1.0.0">v1.0.0 release</a>.</li><li><strong>Copy</strong> it to the SD card and open Settings › System › SD Card Firmware Update, or flash over USB.</li><li><strong>Update later</strong> from Settings › System › Check for Updates.</li></ol>
+  <p class="note">This replaces the earlier HelloStickyOS firmware, whose Tutor, Study and Voice features were removed.</p>
+  <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-sticky/releases/tag/v1.0.0">Download v1.0.0</a><a class="btn" href="https://github.com/vaachak-platform/vaachak-sticky/blob/main/docs/installation.md">Installation</a><a class="btn" href="https://github.com/vaachak-platform/vaachak-sticky/blob/main/USER_GUIDE.md">User guide</a></div>
+</section>
+</main>
+<footer><p>© <span id="yr">2026</span> Vaachak Platform contributors</p><p>Maintained by <a href="https://github.com/piyushdaiya">Piyush Daiya</a></p></footer>
+<script src="/assets/theme.js"></script>
+</body>
+</html>

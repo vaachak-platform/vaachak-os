@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="tricolor">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaachak for Supernote · Vaachak</title>
+<meta name="description" content="Vaachak for Supernote is an offline-first reading app for Supernote e-ink tablets, with EPUB books, comics and free catalogs.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/product.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="dev" lang="hi">वाचक</span><span>Vaachak</span></a>
+  <nav aria-label="Primary">
+    <a href="/#products">All products</a><a href="#features">Features</a><a href="#screens">Screenshots</a><a href="#tools">Tools</a><a href="#install">Install</a>
+    <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+  </nav>
+</header>
+<main>
+<p class="crumb"><a href="/">Vaachak</a> / <a href="/#products">Products</a> / Vaachak for Supernote</p>
+<section class="phero">
+  <div>
+    <span class="badge now">Available now · v1.0.0</span>
+    <h1>Vaachak for Supernote</h1>
+    <p class="lede">Offline-first Vaachak reading apps for Supernote e-ink tablets. Built for the A5X and A6X on Android 8.1, and working on newer Supernote models too.</p>
+    <dl class="facts"><div><dt>Platform</dt><dd>Android 8.1+ (API 27)</dd></div><div><dt>Devices</dt><dd>A5X · A6X · Nomad · Manta</dd></div><div><dt>Licence</dt><dd>MIT, open source</dd></div></dl>
+    <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-supernote/releases">Download v1.0.0</a><a class="btn" href="https://github.com/vaachak-platform/vaachak-supernote">View on GitHub</a></div>
+  </div>
+  <div class="phones eink" aria-label="Screenshots"><img src="/img/supernote/01-home.jpg" alt="Home"><img src="/img/supernote/10-book-reader.jpg" alt="Book reader"></div>
+</section>
+
+<section class="block" id="features">
+  <div class="block-head"><p class="eyebrow">Highlights</p><h2>Pure black-on-white reading for Supernote</h2></div>
+  <div class="grid3"><article><h3>Home</h3><p>Continue reading, recent books and comics, and a left navigation rail for Home, Books, Comics, Catalog and Settings.</p></article><article><h3>Books</h3><p>EPUB import, a shelf with Reading, Not started and Finished filters, search, sort, grid or list, page count and time left, contents, bookmarks and full-text search.</p></article><article><h3>Comics</h3><p>CBZ/CBR and image folders. Left-to-right, manga, vertical pager, continuous and webtoon layouts, zoom, page strip and per-title settings.</p></article><article><h3>E-ink first</h3><p>Pure black-on-white UI, no page-turn animation, and an optional black flash every N page turns to clear ghosting.</p></article><article><h3>Catalogs</h3><p>Project Gutenberg, Standard Ebooks, ManyBooks and Wikisource built in, with Wikisource in English, Hindi, Marathi, Sanskrit, Gujarati, Bengali, Tamil and Telugu. Add your own OPDS catalogs such as Calibre or COPS.</p></article><article><h3>Private</h3><p>No accounts and no tracking. The only network use is the catalogs you open, over HTTPS; catalog passwords are encrypted with the Android Keystore.</p></article><article class="muted"><h3>Not in 1.0.0</h3><p>Sync is the next phase. Audio and AI are not planned for Supernote. A Study V2 app is planned.</p></article></div>
+</section>
+
+<section class="block alt" id="screens">
+  <div class="block-head"><p class="eyebrow">Screenshots</p><h2>Screens at A5X size</h2><p class="sub">Release screenshots from the Supernote repository.</p></div>
+  <div class="shots five eink"><figure class=""><img loading="lazy" src="/img/supernote/01-home.jpg" alt="Home"><figcaption>Home</figcaption></figure><figure class=""><img loading="lazy" src="/img/supernote/02-books.jpg" alt="Books shelf"><figcaption>Books shelf</figcaption></figure><figure class=""><img loading="lazy" src="/img/supernote/10-book-reader.jpg" alt="Book reader"><figcaption>Book reader</figcaption></figure><figure class=""><img loading="lazy" src="/img/supernote/05-catalog.jpg" alt="Catalog"><figcaption>Catalog</figcaption></figure><figure class=""><img loading="lazy" src="/img/supernote/09-settings.jpg" alt="Settings"><figcaption>Settings</figcaption></figure></div>
+</section>
+
+<section class="block" id="tools">
+  <div class="block-head"><p class="eyebrow">Tools and links</p><h2>What you need alongside it</h2><p class="sub">Everything is optional beyond the app itself.</p></div>
+  <ul class="products"><li><span class="badge now">Needed</span><h3>A Supernote tablet</h3><p>A5X or A6X on Android 8.1, or a newer model. Sideload the signed APK and check <code>SHA256SUMS</code>.</p><a href="https://github.com/vaachak-platform/vaachak-supernote/blob/main/docs/INSTALL_INSTRUCTIONS.md">Install guide</a></li><li><span class="badge dev">Optional</span><h3>Calibre content server</h3><p>Add your own library as an OPDS catalog.</p><a href="https://calibre-ebook.com/">calibre-ebook.com</a></li><li><span class="badge dev">Optional</span><h3>EPUB converter</h3><p>Make EPUBs from TXT books with correct language tags.</p><a href="/convert/">Open the converter</a></li><li><span class="badge dev">Optional</span><h3>Leisure Vaachak</h3><p>The phone and tablet edition for Android 11+.</p><a href="/mobile/">Leisure Vaachak page</a></li></ul>
+</section>
+
+<section class="block" id="install">
+  <div class="block-head"><p class="eyebrow">Get it</p><h2>Install in three steps</h2></div>
+  <ol class="steps"><li><strong>Download</strong> the signed APK and <code>SHA256SUMS</code> from <a href="https://github.com/vaachak-platform/vaachak-supernote/releases">Releases</a>.</li><li><strong>Install</strong> it on the Supernote as described in the install guide.</li><li><strong>Import</strong> an EPUB or comic, or open a catalog and download one.</li></ol>
+  <p class="note">Test APKs come from the latest Android CI run on GitHub.</p>
+  <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-supernote/releases">Releases</a><a class="btn" href="https://github.com/vaachak-platform/vaachak-supernote/blob/main/docs/INSTALL_INSTRUCTIONS.md">Install guide</a><a class="btn" href="/#products">Other Vaachak apps</a></div>
+</section>
+</main>
+<footer><p>© <span id="yr">2026</span> Vaachak Platform contributors</p><p>Maintained by <a href="https://github.com/piyushdaiya">Piyush Daiya</a></p></footer>
+<script src="/assets/theme.js"></script>
+</body>
+</html>

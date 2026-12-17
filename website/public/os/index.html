@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="tricolor">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaachak OS for Xteink X4 · Vaachak</title>
+<meta name="description" content="Vaachak OS is open Rust firmware for the Xteink X4 e-ink reader, with a reader for English and Indian-language books, Wi-Fi transfer, dictionaries and flashcards.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/product.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="dev" lang="hi">वाचक</span><span>Vaachak</span></a>
+  <nav aria-label="Primary">
+    <a href="/#products">All products</a><a href="#features">Features</a><a href="#screens">Screenshots</a><a href="#tools">Tools</a><a href="#install">Install</a>
+    <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+  </nav>
+</header>
+<main>
+<p class="crumb"><a href="/">Vaachak</a> / <a href="/#products">Products</a> / Vaachak OS for Xteink X4</p>
+<section class="phero">
+  <div>
+    <span class="badge now">Available now · v2.0.0</span>
+    <h1>Vaachak OS for Xteink X4</h1>
+    <p class="lede">Open Rust firmware for the Xteink X4 e-ink reader (ESP32-C3, 800 × 480). A reader that draws books in English and eleven Indian scripts, Wi-Fi transfer, dictionaries, flashcards and small apps, on one consistent e-ink design.</p>
+    <dl class="facts"><div><dt>Device</dt><dd>Xteink X4</dd></div><div><dt>Language</dt><dd>Rust, no_std</dd></div><div><dt>Licence</dt><dd>MIT, open source</dd></div></dl>
+    <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-os/releases/tag/v2.0.0">Download v2.0.0</a><a class="btn" href="https://github.com/vaachak-platform/vaachak-os">View on GitHub</a></div>
+  </div>
+  <div class="phones eink" aria-label="Screenshots"><img src="/img/os/vaachak-home.jpg" alt="Vaachak OS home"><img src="/img/os/epub-hindi.jpg" alt="Hindi EPUB in the reader"></div>
+</section>
+
+<section class="block" id="features">
+  <div class="block-head"><p class="eyebrow">Highlights</p><h2>A complete reading device on an e-ink panel</h2></div>
+  <div class="grid3"><article><h3>Reader</h3><p>EPUB and TXT with recent books, bookmarks, reader settings and cache progress. Host-prepared caches add English and eleven Indian scripts.</p></article><article><h3>Indian languages</h3><p>Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali and Manipuri, without a large shaping engine on the device.</p></article><article><h3>Get books</h3><p>Browse, search and download from Project Gutenberg, Standard Ebooks new releases, or any OPDS catalog you list on the card.</p></article><article><h3>Wi-Fi Transfer</h3><p>Reach the SD card from a browser without removing it.</p></article><article><h3>Dictionary</h3><p>StarDict dictionaries, or prefix shards, with lookup from the Dictionary app.</p></article><article><h3>Flashcards</h3><p>Text and image topics, Anki exports as <code>CARDS.TSV</code>, and SM-2 spaced repetition with progress saved per topic.</p></article><article><h3>Apps and sleep images</h3><p>SD-loaded Lua apps, custom fonts, random sleep images and BMP screenshots from the device.</p></article><article><h3>Rust firmware</h3><p>SSD1677 display path, X4/CrossPoint-compatible partitions and CI-enforced quality gates.</p></article></div>
+</section>
+
+<section class="block alt" id="screens">
+  <div class="block-head"><p class="eyebrow">Screenshots</p><h2>Captured from the X4</h2><p class="sub">Reference screenshots from the Vaachak OS repository.</p></div>
+  <div class="shots eight eink"><figure class=""><img loading="lazy" src="/img/os/vaachak-home.jpg" alt="Home"><figcaption>Home</figcaption></figure><figure class=""><img loading="lazy" src="/img/os/reader-books.jpg" alt="Library"><figcaption>Library</figcaption></figure><figure class=""><img loading="lazy" src="/img/os/epub-hindi.jpg" alt="Hindi EPUB"><figcaption>Hindi EPUB</figcaption></figure><figure class=""><img loading="lazy" src="/img/os/epub-gujarati-ramayana.jpg" alt="Gujarati EPUB"><figcaption>Gujarati EPUB</figcaption></figure><figure class=""><img loading="lazy" src="/img/os/dictionary.jpg" alt="Dictionary"><figcaption>Dictionary</figcaption></figure><figure class=""><img loading="lazy" src="/img/os/productivity.jpg" alt="Productivity"><figcaption>Productivity</figcaption></figure><figure class=""><img loading="lazy" src="/img/os/tools.jpg" alt="Tools"><figcaption>Tools</figcaption></figure><figure class=""><img loading="lazy" src="/img/os/wifi-transfer.jpg" alt="Wi-Fi Transfer"><figcaption>Wi-Fi Transfer</figcaption></figure></div>
+</section>
+
+<section class="block" id="tools">
+  <div class="block-head"><p class="eyebrow">Tools and links</p><h2>What you need alongside it</h2><p class="sub">Browser tools prepare books, decks, dictionaries and sleep images. They run on your computer; nothing is uploaded.</p></div>
+  <ul class="products"><li><span class="badge now">Needed</span><h3>Xteink X4 and a microSD card</h3><p>The hardware target. See development and flashing for installing the firmware.</p><a href="https://github.com/vaachak-platform/vaachak-os/blob/main/docs/DEVELOPMENT.md">Flashing guide</a></li><li><span class="badge dev">Optional</span><h3>EPUB converter</h3><p>Prepare English and Indian-language books for the X4 Reader.</p><a href="/convert/">Open the converter</a></li><li><span class="badge dev">Optional</span><h3>Flashcards</h3><p>Make or import Anki decks and export topics for the X4.</p><a href="/flashcards/">Open flashcards</a></li><li><span class="badge dev">Optional</span><h3>Dictionary packs</h3><p>Build and check packs for the Dictionary app.</p><a href="/dictionary/">Open dictionary packs</a></li><li><span class="badge dev">Optional</span><h3>Sleep screens</h3><p>Make 800 × 480 one-bit sleep images.</p><a href="/images/">Open the image converter</a></li><li><span class="badge dev">Optional</span><h3>Rust toolchain</h3><p>Only if you build the firmware yourself.</p><a href="https://rustup.rs/">rustup.rs</a></li></ul>
+</section>
+
+<section class="block" id="install">
+  <div class="block-head"><p class="eyebrow">Get it</p><h2>Install in three steps</h2></div>
+  <ol class="steps"><li><strong>Download</strong> the firmware from the <a href="https://github.com/vaachak-platform/vaachak-os/releases/tag/v2.0.0">v2.0.0 release</a>.</li><li><strong>Flash</strong> it to the X4 as described in the flashing guide.</li><li><strong>Boot</strong> with a card in the slot. First boot creates <code>/VAACHAK</code> on the SD card.</li></ol>
+  <p class="note">Vaachak OS shares its SD-card files with Vaachak for reTerminal Sticky, so one card works on both devices.</p>
+  <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-os/releases/tag/v2.0.0">Download v2.0.0</a><a class="btn" href="https://github.com/vaachak-platform/vaachak-os/blob/main/USERGUIDE.md">User guide</a><a class="btn" href="/sticky/">Also for the Sticky</a></div>
+</section>
+</main>
+<footer><p>© <span id="yr">2026</span> Vaachak Platform contributors</p><p>Maintained by <a href="https://github.com/piyushdaiya">Piyush Daiya</a></p></footer>
+<script src="/assets/theme.js"></script>
+</body>
+</html>
