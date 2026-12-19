@@ -8,6 +8,7 @@ Each release's full notes, as published on GitHub, are in [`docs/releases/`](doc
 - Fixed: opening a book froze the X4 (stack overflow panic in the reader). The first RAM heap is 16 KB smaller, which gives the main stack about 72 KB instead of 56 KB.
 
 ### Tools
+- New 2.0.0 screenshots from the USB tour in `screenshots/release/`, and `SCREENSHOTS.md` rebuilt around them.
 - `tools/x4_screenshot.py`: `ping` and `ports` commands, `run --dry-run` to validate a tour without a device, `run --from SHOT` to resume, automatic retry of damaged USB shots, and an `INDEX.md` listing each run's files. Screenshot tours print each step as they run, `--from` replays the button presses from Home (opening the port restarts the X4), and `--leave-lines` skips the serial line control. The tour in `docs/screens.txt` counts down from the top of each list, because the Productivity, Tools, Games and Settings lists go back to their first row after Back, which had repeated screens. Screenshot tours now fail on a bad line before touching the device. The tool waits for the X4 to finish restarting when the port is opened, reopens the port if it re-enumerates, and lists macOS ports once.
 
 ### vaachak.org tools
