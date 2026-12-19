@@ -62,7 +62,7 @@ def need_serial():
         try:
             import serial as _serial  # pyserial
         except ImportError:
-            sys.exit("pyserial is missing: pip install pyserial")
+            sys.exit("pyserial is missing. On macOS, use a virtual environment: python3 -m venv ~/.venvs/x4 && source ~/.venvs/x4/bin/activate && pip install pyserial pillow")
         serial = _serial
     return serial
 
@@ -71,7 +71,9 @@ BUTTONS = ("right", "left", "ok", "back", "up", "down", "power")
 
 def list_ports():
     pats = ["/dev/ttyACM*", "/dev/cu.usbmodem*", "/dev/tty.usbmodem*"]
-    return [p for pat in pats for p in sorted(glob.glob(pat))]
+    hits = [p for pat in pats for p in sorted(glob.glob(pat))]
+    # macOS lists each device as cu.* and tty.*; only cu.* is wanted
+    return [p for p in hits if not (p.startswith("/dev/tty.usbmodem") and "/dev/cu." + p[len("/dev/tty."):] in hits)]
 
 
 def find_port():
@@ -129,14 +131,42 @@ def wait_for(ser, prefix, timeout):
             return line[at:]
 
 
-def ping(ser):
+def ping(ser, wait=3):
     """True if the X4 answers the USB command channel."""
     send(ser, "help")
     try:
-        wait_for(ser, "cmd:", 3)
+        wait_for(ser, "cmd:", wait)
         return True
     except TimeoutError:
         return False
+
+
+def open_ready(port, boot=20):
+    """Open the port and wait for the X4 to answer.
+
+    Opening the port can reset the X4 (and on macOS the port vanishes and
+    comes back while it restarts), so keep trying to reopen and ask again
+    until it answers or `boot` seconds pass. Returns the open port, or None.
+    """
+    deadline = time.time() + boot
+    ser = None
+    while time.time() < deadline:
+        try:
+            if ser is None:
+                ser = open_port(port)
+            if ping(ser, 2):
+                return ser
+        except (OSError, need_serial().SerialException):
+            if ser is not None:
+                try:
+                    ser.close()
+                except Exception:
+                    pass
+                ser = None
+            time.sleep(1)
+    if ser is not None:
+        ser.close()
+    return None
 
 
 def press(ser, verb, button):
@@ -252,7 +282,7 @@ def run_script(ser, script, out_dir, settle, gap=0.4, start=None, retries=2, dry
             print(n)
         print("%d shots, %d steps: %s is valid" % (len(names), len(steps), script))
         return
-    if not ping(ser):
+    if not ping(ser, 5):
         sys.exit("the X4 does not answer USB commands; check the cable, close serial monitors and use Vaachak firmware 2.0.0 or newer")
     saved = []
     skipping = bool(start)
@@ -318,7 +348,9 @@ def main():
         run_script(None, args.arg, args.out, args.settle, start=args.start, dry=True)
         return
 
-    ser = open_port(args.port or find_port())
+    ser = open_ready(args.port or find_port())
+    if ser is None:
+        sys.exit("the X4 does not answer USB commands; check the cable, close serial monitors and use Vaachak firmware 2.0.0 or newer")
     try:
         if args.command == "ping":
             ok = ping(ser)
