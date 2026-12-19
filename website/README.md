@@ -5,7 +5,7 @@ Static site served by Cloudflare Workers static assets (`wrangler.jsonc`, `publi
 | Path | What it is |
 |------|------------|
 | `public/index.html` | Project home page |
-| `public/mobile/`, `study/`, `os/`, `sticky/`, `supernote/`, `sync/` | One page per Vaachak product: highlights, screenshots, tools needed and install steps. Shared styles in `public/product.css`, images in `public/img/` (the Sticky images are illustrations, not device photos) |
+| `public/mobile/`, `study/`, `os/`, `sticky/`, `supernote/`, `sync/` | One page per Vaachak product: highlights, screenshots, tools needed and install steps. Shared styles in `public/product.css`, images in `public/img/` |
 | `public/convert/` | EPUB/TXT converter for the X4 in English and eleven Indian scripts (Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali, Manipuri) |
 | `public/flashcards/` | Flashcard maker and study page that exports topics for the X4 Flashcards app |
 | `public/dictionary/` | Dictionary pack builder and checker for the X4 Dictionary app (`/VAACHAK/APPS/DICT`) |
