@@ -1,177 +1,273 @@
 # Vaachak X4 Screenshots
 
-This document provides screenshot references for Vaachak X4 firmware. The images show the main UI categories, reader workflows, host-prepared Hindi and Gujarati EPUB rendering, apps, network setup, system settings, and sleep-image behavior on the Xteink X4 device.
+Screenshots of Vaachak OS 2.0.0 on the Xteink X4, captured over USB with the tour in [`docs/screens.txt`](docs/screens.txt). The images are 480 × 800, one bit per pixel, saved as PNG in `screenshots/release/`. Three older pictures at the end show host-prepared Hindi and Gujarati books and a sleep image; the tour cannot capture those.
 
-To take new ones from the device itself, hold Power and press Down on the X4, or script a tour of the screens over USB with `tools/x4_screenshot.py`. See [Take screenshots](USERGUIDE.md#take-screenshots).
+To take new ones, hold Power and press Down on the X4, or run the tour: `tools/x4_screenshot.py run docs/screens.txt --out screenshots/release`. See [Take screenshots](USERGUIDE.md#take-screenshots). The tour cannot reach Wi-Fi networks, Wi-Fi Transfer or the Get books catalogs, which run in their own screen loop.
 
-The numbered tour in [`docs/screens.txt`](docs/screens.txt) (38 screens) captures fresh PNGs for release notes: `tools/x4_screenshot.py run docs/screens.txt --out screenshots/release`. Wi-Fi setup, Wi-Fi Transfer and the Get books catalogs run in their own screen loop and can't be captured over USB yet, so the images below for those screens come from Power + Down.
+## Home
 
-Use these screenshots in the README, user guide, GitHub release page, or project website. The images are stored in `screenshots/` and are optimized for GitHub display.
+### Home
 
+![Home](screenshots/release/01-home.png)
 
-## Navigation
+Home with the Continue reading card and six tiles: Library, Get books, Productivity, Tools, Games and Settings.
 
-### Home dashboard
+## Library and reader
 
-![Home dashboard](screenshots/vaachak-home.jpg)
+### Library
 
-Main Vaachak launcher showing the major categories. Use this image near the README overview or first-run section.
+![Library](screenshots/release/02-library.png)
 
+Library list: Continue reading, Books and files, Bookmarks.
 
-## Reader
+### Reader page
 
-### Reader category
+![Reader page](screenshots/release/03-reader-page.png)
 
-![Reader category](screenshots/reader.jpg)
+A book page in the reader.
 
-Reader entry screen for Books, Files, Recent, Bookmarks, and reading-related workflows.
+### Reader quick menu
 
-### Reader main library view
+![Reader quick menu](screenshots/release/04-reader-quick-menu.png)
 
-![Reader main library view](screenshots/reader-main.jpg)
+The quick menu opened with a short press of Power: bookmark this page, spacing, orientation, text size, progress bar, font and reading aids.
 
-Reader interface showing tabs and list navigation for available reading content.
+### Books and files
 
-### Reader files browser
+![Books and files](screenshots/release/05-library-files.png)
 
-![Reader files browser](screenshots/reader-files.jpg)
+The Files tab of Books and files.
 
-File browser view for navigating SD-card folders and opening books.
+### Saved books
 
-### Reader books list
+![Saved books](screenshots/release/06-library-saved.png)
 
-![Reader books list](screenshots/reader-books.jpg)
-
-Books listing screen with discovered books and navigation footer.
+Books with a saved reading position.
 
 ### Recent books
 
-![Recent books](screenshots/reader-recent.jpg)
+![Recent books](screenshots/release/07-library-recent.png)
 
-Recent reading list screen showing recently opened books.
+The last books you opened, newest first.
 
-### Reader bookmarks
+### Books tab
 
-![Reader bookmarks](screenshots/reader-bookmarks.jpg)
+![Books tab](screenshots/release/08-library-books.png)
 
-Bookmarks list screen for returning to saved reading positions.
+Books the X4 recognises on the card.
 
+### Bookmarks
 
-### Host-prepared Gujarati EPUB rendering
+![Bookmarks](screenshots/release/09-bookmarks.png)
 
-![Gujarati Ramayana EPUB](screenshots/epub-gujarati-ramayana.jpg)
+Bookmarks list for returning to saved places.
 
-Gujarati EPUB text rendered on the Xteink X4 from a page-local prepared cache. Complex Gujarati shaping is completed on the host computer before the cache is copied to the SD card.
+## Get books
 
-### Host-prepared Hindi EPUB rendering
+### Get books
 
-![Hindi Bhagavat Mahapuran EPUB](screenshots/epub-hindi-bhagavat.jpg)
+![Get books](screenshots/release/10-get-books.png)
 
-Hindi Devanagari EPUB text rendered from the prepared cache path, including shaped conjuncts and matra placement.
+Catalogs: BookOrbit, Project Gutenberg, Standard Ebooks, My catalogs and Wi-Fi Transfer.
 
-### Host-prepared Hindi and Sanskrit EPUB rendering
+## Productivity
 
-![Hindi and Sanskrit Garud Purana EPUB](screenshots/epub-hindi-garud-purana.jpg)
+### Productivity
 
-Mixed Hindi and Sanskrit Devanagari content rendered from a prepared EPUB cache with page-local VFN assets.
+![Productivity](screenshots/release/11-productivity.png)
 
-## Apps
-
-### Dictionary
-
-![Dictionary](screenshots/dictionary.jpg)
-
-Dictionary app with on-screen keyboard and word lookup area.
+Calendar, Panchang, Daily Mantra and Flashcards.
 
 ### Calendar
 
-![Calendar](screenshots/calendar.jpg)
+![Calendar](screenshots/release/12-calendar.png)
 
-Calendar app screen showing monthly view and event details.
+Month view with events from the SD card.
 
-### Productivity category
+### Panchang
 
-![Productivity category](screenshots/productivity.jpg)
+![Panchang](screenshots/release/13-panchang.png)
 
-Productivity category listing SD-loaded or built-in productivity apps.
+Tithi, paksha, month and the day's mantra.
 
-### Games category
+### Daily Mantra
 
-![Games category](screenshots/games.jpg)
+![Daily Mantra](screenshots/release/14-daily-mantra.png)
 
-Games category showing available starter games.
+A mantra for each weekday.
 
-### Tools category
+### Flashcards topics
 
-![Tools category](screenshots/tools.jpg)
+![Flashcards topics](screenshots/release/15-flashcards.png)
 
-Tools category for utilities and helper apps.
+The list of flashcard topics.
 
+### Flashcard question
 
-## Network
+![Flashcard question](screenshots/release/15a-flashcards-question.png)
 
-### Network category
+A card in a study session, showing the question.
 
-![Network category](screenshots/network.jpg)
+### Flashcard answer
 
-Network category showing Wi-Fi setup and Wi-Fi Transfer options.
+![Flashcard answer](screenshots/release/15b-flashcards-answer.png)
 
-### Wi-Fi setup
+The answer side, with the grading buttons.
 
-![Wi-Fi setup](screenshots/wifi-setup.jpg)
+## Tools
 
-Wi-Fi setup screen for selecting profiles and entering credentials.
+### Tools
 
-### Wi-Fi setup profile fields
+![Tools](screenshots/release/16-tools.png)
 
-![Wi-Fi setup profile fields](screenshots/wifi-setup1.jpg)
+Dictionary, Unit Converter and Daily Gita Quote.
 
-Wi-Fi setup details screen showing profile/SSID/password fields and save actions.
+### Dictionary
 
-### Wi-Fi password entry
+![Dictionary](screenshots/release/17-dictionary.png)
 
-![Wi-Fi password entry](screenshots/wifi-setup2.jpg)
+The dictionary with its on-screen keyboard.
 
-On-device password entry keyboard for Wi-Fi setup.
+### Unit Converter
 
-### Wi-Fi Transfer status
+![Unit Converter](screenshots/release/18-unit-converter.png)
 
-![Wi-Fi Transfer status](screenshots/wifi-transfer.jpg)
+Length, weight, temperature, volume, speed and data conversions.
 
-Wi-Fi Transfer screen displaying the local transfer endpoint for browser-based SD-card access.
+### Daily Gita Quote
 
+![Daily Gita Quote](screenshots/release/19-gita-quote.png)
 
-## System
+A quote for the day.
 
-### System category
+## Games
 
-![System category](screenshots/system.jpg)
+### Games
 
-System category with device, date/time, sleep, and related system settings.
+![Games](screenshots/release/20-games.png)
 
-### Device information
+Sudoku, Minesweeper, FreeCell, Memory Cards, Solitaire, Ludo and Snakes and Ladders.
 
-![Device information](screenshots/device-info.jpg)
+### Sudoku
 
-Device information screen showing firmware and hardware status details.
+![Sudoku](screenshots/release/21-sudoku.png)
 
-### Date & Time settings
+Sudoku.
 
-![Date & Time settings](screenshots/date-time.jpg)
+### Minesweeper
 
-Date and time settings screen showing sync and clock state controls.
+![Minesweeper](screenshots/release/22-minesweeper.png)
 
+Minesweeper.
+
+### FreeCell
+
+![FreeCell](screenshots/release/23-freecell.png)
+
+FreeCell.
+
+### Memory Cards
+
+![Memory Cards](screenshots/release/24-memory-cards.png)
+
+Memory Cards.
+
+### Solitaire
+
+![Solitaire](screenshots/release/25-solitaire.png)
+
+Solitaire.
+
+### Ludo
+
+![Ludo](screenshots/release/26-ludo.png)
+
+Ludo.
+
+### Snakes and Ladders
+
+![Snakes and Ladders](screenshots/release/27-snakes-and-ladders.png)
+
+Snakes and Ladders.
+
+## Settings
+
+### Settings
+
+![Settings](screenshots/release/28-settings.png)
+
+Preferences, Wi-Fi networks, Date and time, Network status, Sleep images and Device info.
+
+### Preferences: Display
+
+![Preferences: Display](screenshots/release/29-preferences-display.png)
+
+Display preferences.
+
+### Preferences: Reading
+
+![Preferences: Reading](screenshots/release/30-preferences-reading.png)
+
+Reading preferences.
+
+### Preferences: Buttons
+
+![Preferences: Buttons](screenshots/release/31-preferences-buttons.png)
+
+Button actions and layout.
+
+### Preferences: Device
+
+![Preferences: Device](screenshots/release/32-preferences-device.png)
+
+Storage, battery and firmware information.
+
+### Date and time
+
+![Date and time](screenshots/release/33-date-and-time.png)
+
+Clock status and sync.
+
+### Network status
+
+![Network status](screenshots/release/34-network-status.png)
+
+Wi-Fi profile and clock status.
+
+### Sleep images
+
+![Sleep images](screenshots/release/35-sleep-images.png)
+
+Sleep image folder information. Vaachak picks valid BMP files from `/VAACHAK/SLEEP` at random.
+
+### Device info
+
+![Device info](screenshots/release/36-device-info.png)
+
+Model, chip, display, firmware and storage.
+
+## Host-prepared Indian-language books
+
+### Gujarati EPUB
+
+![Gujarati Ramayana EPUB](screenshots/epub-gujarati-ramayana.jpg)
+
+Gujarati text rendered from a page-local prepared cache. Shaping is done on the host before the cache is copied to the card.
+
+### Hindi EPUB
+
+![Hindi Bhagavat Mahapuran EPUB](screenshots/epub-hindi-bhagavat.jpg)
+
+Hindi Devanagari text from the prepared cache, with shaped conjuncts and matra placement.
+
+### Hindi and Sanskrit EPUB
+
+![Hindi and Sanskrit Garud Purana EPUB](screenshots/epub-hindi-garud-purana.jpg)
+
+Mixed Hindi and Sanskrit content from a prepared cache with page-local VFN assets.
 
 ## Sleep
 
-### Sleep image settings
-
-![Sleep image settings](screenshots/sleep-settings.jpg)
-
-Sleep image information screen for the folder-only random image workflow. Vaachak selects valid BMP files from `/VAACHAK/SLEEP`; the older static/text/no-redraw mode selector is no longer part of the release UI.
-
-### Sleep image sample
-
 ![Sleep image sample](screenshots/sleep-sample.jpg)
 
-Example sleep artwork displayed on the Xteink X4 e-ink screen.
+Example sleep artwork on the X4.
