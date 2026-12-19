@@ -4,6 +4,9 @@ Each release's full notes, as published on GitHub, are in [`docs/releases/`](doc
 
 ## Unreleased
 
+### Firmware
+- Fixed: opening a book froze the X4 (stack overflow panic in the reader). The first RAM heap is 16 KB smaller, which gives the main stack about 72 KB instead of 56 KB.
+
 ### Tools
 - `tools/x4_screenshot.py`: `ping` and `ports` commands, `run --dry-run` to validate a tour without a device, `run --from SHOT` to resume, automatic retry of damaged USB shots, and an `INDEX.md` listing each run's files. Screenshot tours now fail on a bad line before touching the device. The tool waits for the X4 to finish restarting when the port is opened, reopens the port if it re-enumerates, and lists macOS ports once.
 

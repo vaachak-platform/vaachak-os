@@ -75,8 +75,8 @@ async fn main(spawner: embassy_executor::Spawner) -> ! {
 
     paint_stack();
 
-    // 108 KB main DRAM heap; leaves ~56 KB for stack
-    esp_alloc::heap_allocator!(size: 110_592);
+    // 92 KB main DRAM heap; leaves ~72 KB for stack (was 108 KB / 56 KB; opening a book overflowed the stack)
+    esp_alloc::heap_allocator!(size: 94_208);
 
     // reclaim ~64 KB from 2nd-stage bootloader; net heap ~172 KB
     esp_alloc::heap_allocator!(#[ram(reclaimed)] size: 64_000);
