@@ -22,6 +22,16 @@ Examples:
     # walk through screens from a script and save every shot
     tools/x4_screenshot.py run docs/screens.txt --out screenshots/raw
 
+    # check the script (and list its shots) without a device
+    tools/x4_screenshot.py run docs/screens.txt --dry-run
+
+    # carry on from a shot after an interrupted run
+    tools/x4_screenshot.py run docs/screens.txt --out screenshots/raw --from 12-calendar
+
+    # check the USB link, or list candidate ports
+    tools/x4_screenshot.py ping
+    tools/x4_screenshot.py ports
+
 A script has one command per line; blank lines and # comments are skipped:
 
     key ok
@@ -32,6 +42,8 @@ A script has one command per line; blank lines and # comments are skipped:
     shot home
 
 `shot NAME` waits --settle seconds first so the e-paper refresh is done.
+A shot that arrives damaged is asked for again (--retries). After a run,
+INDEX.md in the output folder lists every file saved, in tour order.
 """
 
 import argparse
@@ -41,27 +53,40 @@ import os
 import sys
 import time
 
-try:
-    import serial  # pyserial
-except ImportError:  # pragma: no cover
-    sys.exit("pyserial is missing: pip install pyserial")
+serial = None  # pyserial, imported when a device is needed (not for --dry-run)
+
+
+def need_serial():
+    global serial
+    if serial is None:
+        try:
+            import serial as _serial  # pyserial
+        except ImportError:
+            sys.exit("pyserial is missing: pip install pyserial")
+        serial = _serial
+    return serial
 
 BUTTONS = ("right", "left", "ok", "back", "up", "down", "power")
 
 
-def find_port():
+def list_ports():
     pats = ["/dev/ttyACM*", "/dev/cu.usbmodem*", "/dev/tty.usbmodem*"]
-    for pat in pats:
-        hits = sorted(glob.glob(pat))
-        if hits:
-            return hits[0]
+    return [p for pat in pats for p in sorted(glob.glob(pat))]
+
+
+def find_port():
+    hits = list_ports()
+    if hits:
+        if len(hits) > 1:
+            print("several ports found, using %s (others: %s); pick one with --port" % (hits[0], ", ".join(hits[1:])))
+        return hits[0]
     if os.name == "nt":
         sys.exit("give the port with --port COM3 (see Device Manager)")
     sys.exit("no X4 found on USB; plug it in or give --port")
 
 
 def open_port(port):
-    ser = serial.Serial()
+    ser = need_serial().Serial()
     ser.port = port
     ser.baudrate = 115200
     ser.timeout = 0.2
@@ -104,6 +129,16 @@ def wait_for(ser, prefix, timeout):
             return line[at:]
 
 
+def ping(ser):
+    """True if the X4 answers the USB command channel."""
+    send(ser, "help")
+    try:
+        wait_for(ser, "cmd:", 3)
+        return True
+    except TimeoutError:
+        return False
+
+
 def press(ser, verb, button):
     if button not in BUTTONS:
         sys.exit("unknown button '%s' (use one of %s)" % (button, ", ".join(BUTTONS)))
@@ -137,6 +172,18 @@ def shot_usb(ser, timeout=30):
             return width, height, bytes(data)
 
 
+def shot_retry(ser, retries):
+    for attempt in range(retries + 1):
+        try:
+            return shot_usb(ser)
+        except (RuntimeError, TimeoutError) as err:
+            if attempt == retries:
+                raise
+            print("  %s; retrying (%d/%d)" % (err, attempt + 1, retries))
+            time.sleep(1.0)
+            ser.reset_input_buffer()
+
+
 def save(bmp, path):
     root, ext = os.path.splitext(path)
     if not ext:
@@ -161,36 +208,92 @@ def save(bmp, path):
     return path
 
 
-def run_script(ser, script, out_dir, settle, gap=0.4):
+def parse_script(script):
+    """Return [(line number, verb, arg, count)], failing on the first bad line."""
+    steps = []
     with open(script, encoding="utf-8") as f:
-        lines = f.readlines()
-    for num, raw in enumerate(lines, 1):
-        line = raw.split("#", 1)[0].strip()
-        if not line:
-            continue
-        parts = line.split()
-        verb = parts[0].lower()
-        arg = parts[1] if len(parts) > 1 else ""
+        for num, raw in enumerate(f, 1):
+            parts = raw.split("#", 1)[0].split()
+            if not parts:
+                continue
+            verb = parts[0].lower()
+            arg = parts[1] if len(parts) > 1 else ""
+            where = "%s:%d" % (script, num)
+            count = 1
+            if verb in ("key", "long"):
+                if arg.lower() not in BUTTONS:
+                    sys.exit("%s: unknown button '%s' (use %s)" % (where, arg, ", ".join(BUTTONS)))
+                if len(parts) > 2:
+                    try:
+                        count = int(parts[2])
+                    except ValueError:
+                        sys.exit("%s: repeat count must be a number" % where)
+            elif verb == "wait":
+                try:
+                    float(arg or "1")
+                except ValueError:
+                    sys.exit("%s: wait needs seconds" % where)
+            elif verb == "shot":
+                if not arg:
+                    sys.exit("%s: shot needs a file name" % where)
+            elif verb != "shot-sd":
+                sys.exit("%s: unknown command '%s'" % (where, verb))
+            steps.append((num, verb, arg, count))
+    return steps
+
+
+def run_script(ser, script, out_dir, settle, gap=0.4, start=None, retries=2, dry=False):
+    steps = parse_script(script)
+    names = [a for _, v, a, _ in steps if v == "shot"]
+    if start and start not in names:
+        sys.exit("--from: no shot named '%s' in %s" % (start, script))
+    if dry:
+        for n in names:
+            print(n)
+        print("%d shots, %d steps: %s is valid" % (len(names), len(steps), script))
+        return
+    if not ping(ser):
+        sys.exit("the X4 does not answer USB commands; check the cable, close serial monitors and use Vaachak firmware 2.0.0 or newer")
+    saved = []
+    skipping = bool(start)
+    for num, verb, arg, count in steps:
+        if skipping and verb == "shot" and arg == start:
+            skipping = False
         if verb in ("key", "long"):
-            count = int(parts[2]) if len(parts) > 2 else 1
+            # button presses still run while skipping would change the
+            # screen state, so skip them too: --from assumes the X4 is
+            # already on the screen where that shot is taken
+            if skipping:
+                continue
             for _ in range(count):
                 press(ser, verb, arg.lower())
                 if count > 1:
                     time.sleep(gap)
+        elif skipping:
+            continue
         elif verb == "wait":
             time.sleep(float(arg or "1"))
         elif verb == "shot":
-            if not arg:
-                sys.exit("%s:%d: shot needs a file name" % (script, num))
             time.sleep(settle)
-            _, _, bmp = shot_usb(ser)
-            print("saved", save(bmp, os.path.join(out_dir, arg)))
+            width, height, bmp = shot_retry(ser, retries)
+            path = save(bmp, os.path.join(out_dir, arg))
+            saved.append((path, width, height))
+            print("saved %s (%dx%d)" % (path, width, height))
         elif verb == "shot-sd":
             time.sleep(settle)
             send(ser, "shot")
             print(wait_for(ser, "cmd: shot", 15))
-        else:
-            sys.exit("%s:%d: unknown command '%s'" % (script, num, verb))
+    if saved:
+        write_index(out_dir, saved)
+
+
+def write_index(out_dir, saved):
+    path = os.path.join(out_dir, "INDEX.md")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("# Screenshots taken %s\n\n" % time.strftime("%Y-%m-%d %H:%M"))
+        for p, w, h in saved:
+            f.write("- %s (%dx%d)\n" % (os.path.basename(p), w, h))
+    print("index", path)
 
 
 def main():
@@ -198,14 +301,31 @@ def main():
     ap.add_argument("--port", help="serial port (default: first USB modem found)")
     ap.add_argument("--settle", type=float, default=1.0, help="seconds to wait before each scripted shot")
     ap.add_argument("--out", default=".", help="folder for scripted shots")
-    ap.add_argument("command", choices=["shot", "shot-sd", "key", "long", "run"])
+    ap.add_argument("--dry-run", action="store_true", help="with run: check the script and list its shots, no device needed")
+    ap.add_argument("--from", dest="start", metavar="SHOT", help="with run: skip everything before this shot name")
+    ap.add_argument("--retries", type=int, default=2, help="times to ask again for a damaged shot (default 2)")
+    ap.add_argument("command", choices=["shot", "shot-sd", "key", "long", "run", "ping", "ports"])
     ap.add_argument("arg", nargs="?")
     args = ap.parse_args()
 
+    if args.command == "ports":
+        ports = list_ports()
+        print("\n".join(ports) if ports else "no USB serial ports found")
+        return
+    if args.command == "run" and args.dry_run:
+        if not args.arg:
+            sys.exit("give the script file")
+        run_script(None, args.arg, args.out, args.settle, start=args.start, dry=True)
+        return
+
     ser = open_port(args.port or find_port())
     try:
-        if args.command == "shot":
-            width, height, bmp = shot_usb(ser)
+        if args.command == "ping":
+            ok = ping(ser)
+            print("X4 answers on USB" if ok else "no answer from the X4")
+            sys.exit(0 if ok else 1)
+        elif args.command == "shot":
+            width, height, bmp = shot_retry(ser, args.retries)
             print("saved %s (%dx%d)" % (save(bmp, args.arg or "x4-screenshot.png"), width, height))
         elif args.command == "shot-sd":
             send(ser, "shot")
@@ -217,7 +337,7 @@ def main():
         elif args.command == "run":
             if not args.arg:
                 sys.exit("give the script file")
-            run_script(ser, args.arg, args.out, args.settle)
+            run_script(ser, args.arg, args.out, args.settle, start=args.start, retries=args.retries)
     finally:
         ser.close()
 

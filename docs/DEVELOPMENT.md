@@ -73,7 +73,7 @@ Versions follow `MAJOR.MINOR.PATCH`; tags are `vMAJOR.MINOR.PATCH`. The firmware
    scripts/create_rustfirmware_bin.sh
    scripts/flash_x4_release_bin.sh dist/vaachak-x4/rustfirmware.bin /dev/ttyACM0
    ```
-   Check boot, Home, opening and resuming a book, Wi-Fi Transfer and Settings > About. Refresh the screenshots with the tour in [`screens.txt`](screens.txt) if the screens changed.
+   Check boot, Home, opening and resuming a book, Wi-Fi Transfer and Settings > About. Refresh the screenshots over USB if the screens changed: `tools/x4_screenshot.py ping`, then `tools/x4_screenshot.py run docs/screens.txt --out screenshots/release` (add `--dry-run` to validate the script without a device). See [Take screenshots](../USERGUIDE.md#take-screenshots).
 3. After the pull request is merged, tag `main` with an annotated (or signed) tag and push it:
    ```bash
    git checkout main && git pull

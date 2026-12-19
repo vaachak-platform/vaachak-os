@@ -4,6 +4,9 @@ Each release's full notes, as published on GitHub, are in [`docs/releases/`](doc
 
 ## Unreleased
 
+### Tools
+- `tools/x4_screenshot.py`: `ping` and `ports` commands, `run --dry-run` to validate a tour without a device, `run --from SHOT` to resume, automatic retry of damaged USB shots, and an `INDEX.md` listing each run's files. Screenshot tours now fail on a bad line before touching the device.
+
 ### vaachak.org tools
 - The converter makes XTC books for the reTerminal Sticky (Vaachak for the Sticky): the same engine shapes the text, every page is drawn at 480 × 800, and the Sticky's reader opens the `.xtc` file. Indian scripts show correctly on the Sticky this way.
 - The engine has an opt-in `word-wrap` option that breaks lines between words. The XTC output uses it; X4 caches are unchanged.
