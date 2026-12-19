@@ -4,6 +4,8 @@ This document provides screenshot references for Vaachak X4 firmware. The images
 
 To take new ones from the device itself, hold Power and press Down on the X4, or script a tour of the screens over USB with `tools/x4_screenshot.py`. See [Take screenshots](USERGUIDE.md#take-screenshots).
 
+The numbered tour in [`docs/screens.txt`](docs/screens.txt) (38 screens) captures fresh PNGs for release notes: `tools/x4_screenshot.py run docs/screens.txt --out screenshots/release`. Wi-Fi setup, Wi-Fi Transfer and the Get books catalogs run in their own screen loop and can't be captured over USB yet, so the images below for those screens come from Power + Down.
+
 Use these screenshots in the README, user guide, GitHub release page, or project website. The images are stored in `screenshots/` and are optimized for GitHub display.
 
 
