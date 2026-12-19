@@ -60,7 +60,7 @@ wait 1
 key back
 wait 2
 
-key down                    # Bookmarks
+key down 2                  # Bookmarks
 key ok
 wait 2
 shot 09-bookmarks
@@ -96,14 +96,14 @@ shot 13-panchang
 key back
 wait 1.5
 
-key down                    # Daily Mantra
+key down 2                  # Daily Mantra
 key ok
 wait 3
 shot 14-daily-mantra
 key back
 wait 1.5
 
-key down                    # Flashcards
+key down 3                  # Flashcards
 key ok
 wait 3
 shot 15-flashcards
@@ -139,7 +139,7 @@ shot 18-unit-converter
 key back
 wait 1.5
 
-key down                    # Daily Gita Quote
+key down 2                  # Daily Gita Quote
 key ok
 wait 3
 shot 19-gita-quote
@@ -160,47 +160,51 @@ shot 21-sudoku
 key back
 wait 1.5
 
+# After Back from any app, a list is back on its first item, so every
+# step below counts down from the top of that list (the Lua games and
+# the Productivity, Tools and Settings lists all behave this way).
+# Counting from the top in each list keeps shots from repeating a screen.
 key down                    # Minesweeper
 key ok
 wait 3
 shot 22-minesweeper
 key back
-wait 1.5
+wait 2
 
-key down                    # FreeCell
+key down 2                  # FreeCell
 key ok
 wait 3
 shot 23-freecell
 key back
-wait 1.5
+wait 2
 
-key down                    # Memory Cards
+key down 3                  # Memory Cards
 key ok
 wait 3
 shot 24-memory-cards
 key back
-wait 1.5
+wait 2
 
-key down                    # Solitaire
+key down 4                  # Solitaire
 key ok
 wait 3
 shot 25-solitaire
 key back
-wait 1.5
+wait 2
 
-key down                    # Ludo
+key down 5                  # Ludo
 key ok
 wait 3
 shot 26-ludo
 key back
-wait 1.5
+wait 2
 
-key down                    # Snakes and Ladders
+key down 6                  # Snakes and Ladders
 key ok
 wait 3
 shot 27-snakes-and-ladders
 key back
-wait 1.5
+wait 2
 key back                    # Games list -> Home
 wait 1.5
 
@@ -234,21 +238,21 @@ shot 33-date-and-time
 key back
 wait 1.5
 
-key down                    # Network status
+key down 3                  # Network status
 key ok
 wait 3
 shot 34-network-status
 key back
 wait 1.5
 
-key down                    # Sleep images
+key down 4                  # Sleep images
 key ok
 wait 3
 shot 35-sleep-images
 key back
 wait 1.5
 
-key down                    # Device info
+key down 5                  # Device info
 key ok
 wait 3
 shot 36-device-info

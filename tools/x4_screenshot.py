@@ -87,6 +87,9 @@ def find_port():
     sys.exit("no X4 found on USB; plug it in or give --port")
 
 
+LEAVE_LINES = False  # --leave-lines: do not touch DTR/RTS when opening
+
+
 def open_port(port):
     ser = need_serial().Serial()
     ser.port = port
@@ -94,8 +97,9 @@ def open_port(port):
     ser.timeout = 0.2
     # the ESP32-C3 USB serial resets the chip on some DTR/RTS changes;
     # keep both released so opening the port leaves the X4 running
-    ser.dtr = False
-    ser.rts = False
+    if not LEAVE_LINES:
+        ser.dtr = False
+        ser.rts = False
     ser.open()
     time.sleep(0.2)
     ser.reset_input_buffer()
@@ -282,34 +286,35 @@ def run_script(ser, script, out_dir, settle, gap=0.4, start=None, retries=2, dry
             print(n)
         print("%d shots, %d steps: %s is valid" % (len(names), len(steps), script))
         return
+    print("checking the X4 answers on USB...", flush=True)
     if not ping(ser, 5):
         sys.exit("the X4 does not answer USB commands; check the cable, close serial monitors and use Vaachak firmware 2.0.0 or newer")
+    print("X4 ready, running %d steps (%d shots)" % (len(steps), len(names)), flush=True)
     saved = []
     skipping = bool(start)
-    for num, verb, arg, count in steps:
+    for idx, (num, verb, arg, count) in enumerate(steps, 1):
+        print("[%d/%d] line %d: %s %s%s%s" % (idx, len(steps), num, verb, arg, " x%d" % count if count > 1 else "", " (replaying)" if skipping else ""), flush=True)
         if skipping and verb == "shot" and arg == start:
             skipping = False
         if verb in ("key", "long"):
-            # button presses still run while skipping would change the
-            # screen state, so skip them too: --from assumes the X4 is
-            # already on the screen where that shot is taken
-            if skipping:
-                continue
+            # while skipping toward --from, button presses are still sent
+            # (without the shots) because opening the port restarts the X4
+            # on Home, so the tour has to walk back to that screen
             for _ in range(count):
                 press(ser, verb, arg.lower())
                 if count > 1:
                     time.sleep(gap)
-        elif skipping:
-            continue
         elif verb == "wait":
             time.sleep(float(arg or "1"))
+        elif skipping:
+            continue
         elif verb == "shot":
             time.sleep(settle)
             width, height, bmp = shot_retry(ser, retries)
             path = save(bmp, os.path.join(out_dir, arg))
             saved.append((path, width, height))
-            print("saved %s (%dx%d)" % (path, width, height))
-        elif verb == "shot-sd":
+            print("  saved %s (%dx%d)" % (path, width, height), flush=True)
+        elif verb == "shot-sd" and not skipping:
             time.sleep(settle)
             send(ser, "shot")
             print(wait_for(ser, "cmd: shot", 15))
@@ -333,11 +338,14 @@ def main():
     ap.add_argument("--out", default=".", help="folder for scripted shots")
     ap.add_argument("--dry-run", action="store_true", help="with run: check the script and list its shots, no device needed")
     ap.add_argument("--from", dest="start", metavar="SHOT", help="with run: skip everything before this shot name")
+    ap.add_argument("--leave-lines", action="store_true", help="do not touch DTR/RTS when opening the port (try this if the X4 restarts every time the tool starts)")
     ap.add_argument("--retries", type=int, default=2, help="times to ask again for a damaged shot (default 2)")
     ap.add_argument("command", choices=["shot", "shot-sd", "key", "long", "run", "ping", "ports"])
     ap.add_argument("arg", nargs="?")
     args = ap.parse_args()
 
+    global LEAVE_LINES
+    LEAVE_LINES = args.leave_lines
     if args.command == "ports":
         ports = list_ports()
         print("\n".join(ports) if ports else "no USB serial ports found")
