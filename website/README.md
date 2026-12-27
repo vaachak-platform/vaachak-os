@@ -5,14 +5,14 @@ Static site served by Cloudflare Workers static assets (`wrangler.jsonc`, `publi
 | Path | What it is |
 |------|------------|
 | `public/index.html` | Project home page |
-| `public/mobile/`, `study/`, `os/`, `sticky/`, `supernote/`, `sync/` | One page per Vaachak product: highlights, screenshots, tools needed and install steps. Shared styles in `public/product.css`, images in `public/img/` |
+| `public/mobile/`, `study/`, `os/`, `sticky/`, `supernote/`, `supernote-study/`, `bbos10/`, `textreader/`, `sync/` | One page per Vaachak product: highlights, screenshots, tools needed and install steps. Shared styles in `public/product.css`, images in `public/img/` |
 | `public/convert/` | EPUB/TXT converter for the X4 in English and eleven Indian scripts (Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali, Manipuri) |
 | `public/flashcards/` | Flashcard maker and study page that exports topics for the X4 Flashcards app |
 | `public/dictionary/` | Dictionary pack builder and checker for the X4 Dictionary app (`/VAACHAK/APPS/DICT`) |
 | `public/images/` | Sleep screens (800 × 480 one-bit BMP) and flashcard pictures (X4B) from any picture |
 | `public/assets/` | Shared ZIP reader/writer, theme toggle and tool-page styles |
 
-Everything runs in the visitor's browser. Nothing is uploaded and there is no server code.
+Local file conversion runs in the visitor's browser. Wikisource search and EPUB download use Wikimedia/WS-Export. There is no application server code. The Supernote Study gallery uses QA screenshots published by the Supernote repository; see its illustrated user guide.
 
 ## Build
 
