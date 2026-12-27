@@ -26,7 +26,7 @@
   <div>
     <span class="badge now">Backend service</span>
     <h1>Vaachak Sync Server</h1>
-    <p class="lede">A zero-knowledge synchronization backend for Vaachak, deployed on the edge. It relays encrypted reading metadata between your devices and cannot read it.</p>
+    <p class="lede">A self-hosted synchronization relay for Android Leisure Vaachak. Clients encrypt reading-state payloads before transmission; deployment and account/device metadata remain visible to the service.</p>
     <dl class="facts"><div><dt>Runs on</dt><dd>Cloudflare Workers + D1</dd></div><div><dt>Language</dt><dd>TypeScript</dd></div><div><dt>Used by</dt><dd>Leisure Vaachak</dd></div></dl>
     <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-sync-server">View on GitHub</a><a class="btn" href="/mobile/">Leisure Vaachak</a></div>
   </div>
@@ -34,8 +34,8 @@
 </section>
 
 <section class="block" id="features">
-  <div class="block-head"><p class="eyebrow">Highlights</p><h2>A blind relay by design</h2></div>
-  <div class="grid3"><article><h3>Zero-knowledge</h3><p>Clients encrypt payloads with AES-GCM before upload. The database stores only the IV and ciphertext, so a compromised server yields noise.</p></article><article><h3>Delta sync</h3><p>Clients send a last-sync timestamp and device ID and receive only records changed by other devices, which suits low-power e-ink Wi-Fi.</p></article><article><h3>Edge native</h3><p>Cloudflare Workers with the Hono framework and Cloudflare D1, with fast starts and no containers to run.</p></article><article><h3>Simple conflicts</h3><p>Last-write-wins on <code>updated_at</code>, with resolution kept on the client.</p></article><article><h3>Local option</h3><p>The repository also includes a local server and an OpenAPI contract for the API.</p></article><article class="muted"><h3>Scope</h3><p>It syncs reading state. Do not assume comic or audio files, provider secrets or every local setting are synced.</p></article></div>
+  <div class="block-head"><p class="eyebrow">Highlights</p><h2>Client-encrypted reading-state sync</h2></div>
+  <div class="grid3"><article><h3>Zero-knowledge</h3><p>Clients encrypt payloads with AES-GCM before upload. The service stores encrypted payloads and routing metadata. Encryption protects payload contents, not every part of the service or deployment.</p></article><article><h3>Delta sync</h3><p>Clients send a last-sync timestamp and device ID and receive only records changed by other devices, which suits low-power e-ink Wi-Fi.</p></article><article><h3>Edge native</h3><p>Cloudflare Workers with the Hono framework and Cloudflare D1, with fast starts and no containers to run.</p></article><article><h3>Simple conflicts</h3><p>Last-write-wins on <code>updated_at</code>, with resolution kept on the client.</p></article><article><h3>Local option</h3><p>The repository also includes a local server and an OpenAPI contract for the API.</p></article><article class="muted"><h3>Scope</h3><p>It syncs supported reading state, not every file, comic or audio position, provider secret or local setting. Study and Supernote do not use this service in their current releases.</p></article></div>
 </section>
 
 <section class="block" id="tools">
@@ -45,8 +45,8 @@
 
 <section class="block" id="install">
   <div class="block-head"><p class="eyebrow">Get it</p><h2>Set up your own</h2></div>
-  <ol class="steps"><li><strong>Clone</strong> <a href="https://github.com/vaachak-platform/vaachak-sync-server">vaachak-sync-server</a> and open the <code>cloud-worker</code> folder.</li><li><strong>Create</strong> a D1 database and apply <code>schema.sql</code>, following the repository README.</li><li><strong>Deploy</strong> with Wrangler, then enter the server address in the app.</li></ol>
-  <p class="note">The README documents the security model and its trade-offs. Read it before relying on the service.</p>
+  <ol class="steps"><li><strong>Clone</strong> <a href="https://github.com/vaachak-platform/vaachak-sync-server">vaachak-sync-server</a> and open the <code>cloud-worker</code> folder.</li><li><strong>Create</strong> a D1 database and apply <code>schema.sql</code>, following the <a href="https://github.com/vaachak-platform/vaachak-sync-server/blob/main/cloud-worker/README.md">Worker setup guide</a>.</li><li><strong>Deploy</strong> with Wrangler, then enter the server address in the app.</li></ol>
+  <p class="note">The <a href="https://github.com/vaachak-platform/vaachak-sync-server/blob/main/cloud-worker/README.md">Worker README</a> documents the security model and its trade-offs. Read it before relying on the service.</p>
   <div class="cta"><a class="btn primary" href="https://github.com/vaachak-platform/vaachak-sync-server">View on GitHub</a><a class="btn" href="/#products">Other Vaachak apps</a></div>
 </section>
 </main>

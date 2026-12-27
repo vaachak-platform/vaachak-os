@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vaachak</title>
-<meta name="claude:search" content="Project site for Vaachak, an open-source, privacy-first reading ecosystem for Android and e-ink devices. It has a live reader preview where you switch paper, e-ink and night modes, text size, and sample text in English and twelve Indian languages (Hindi, Marathi, Gujarati, Bengali, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali and Manipuri), plus Vaachak for Supernote tablets, Vaachak OS for the Xteink X4 and the reTerminal Sticky, with a multi-script reader, the in-browser EPUB converter and flashcards tools, product status, principles, repositories and how to contribute. Quiet paper-and-ink look with light and dark themes.">
-<meta name="description" content="Vaachak is an open-source reading ecosystem for calm, focused, privacy-first reading on modern devices, with offline-first apps, encrypted sync and Indian-language support.">
+<meta name="description" content="Open-source reading, study, text-to-speech and e-paper firmware for Android, Supernote, BlackBerry 10, Xteink X4 and reTerminal Sticky, with Indian-language support.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232b3a67'/%3E%3Cpath d='M7 9h8c1 0 1 1 1 1v13c0-1-1-2-2-2H7zM25 9h-8c-1 0-1 1-1 1v13c0-1 1-2 2-2h7z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,10 +30,10 @@
   <div class="hero-copy">
     <p class="eyebrow">Open source · offline first · privacy first</p>
     <h1>Reading, without the noise.</h1>
-    <p class="lede">Vaachak is an open-source reading ecosystem for calm, focused reading on modern devices. Your books, your progress and your highlights stay yours.</p>
+    <p class="lede">Vaachak is an open-source ecosystem for reading, study and listening, from Android phones to dedicated e-paper devices. Choose the experience that fits your reading.</p>
     <div class="cta">
-      <a class="btn primary" href="mobile/">Get Leisure Vaachak for Android</a>
-      <a class="btn" href="#principles">How it works</a>
+      <a class="btn primary" href="#products">Explore Vaachak products</a>
+      <a class="btn" href="supernote-study/">Study for Supernote</a>
     </div>
   </div>
 
@@ -84,45 +83,46 @@
   <div class="grid4">
     <article><h3>Attention</h3><p>Leisure reading and study or work reading have different needs, so they live in separate apps instead of one crowded screen.</p></article>
     <article><h3>Hardware</h3><p>Built with e-ink readers and low-distraction devices in mind, with an interface that respects slow screens.</p></article>
-    <article><h3>Data ownership</h3><p>Offline-first design and zero-knowledge sync, so the server relays encrypted metadata and cannot read it.</p></article>
-    <article><h3>Language diversity</h3><p>Indian languages are first-class. The X4 Reader shows books in English and eleven Indian scripts: Devanagari (Hindi, Marathi, Sanskrit, Nepali), Gujarati, Bengali (Bengali, Assamese), Gurmukhi (Punjabi), Odia, Tamil, Telugu, Kannada, Malayalam, Ol Chiki (Santali) and Meetei Mayek (Manipuri).</p></article>
+    <article><h3>Data ownership</h3><p>Local-first libraries and optional client-encrypted reading-state sync for Android Leisure. Each product documents its own storage and network behavior.</p></article>
+    <article><h3>Language diversity</h3><p>Indian languages are first-class. The X4 Reader shows books in English and eleven Indian scripts: Devanagari (Hindi, Marathi, Sanskrit, Nepali, Konkani, Maithili, Bodo, Dogri), Gujarati, Bengali (Bengali, Assamese), Gurmukhi (Punjabi), Odia, Tamil, Telugu, Kannada, Malayalam, Ol Chiki (Santali) and Meetei Mayek (Manipuri).</p></article>
   </div>
 </section>
 
 <section class="block alt" id="products">
   <div class="block-head">
     <p class="eyebrow">Products</p>
-    <h2>What exists today, and what is next</h2>
-    <p class="sub">Status follows the project's own README. Filter to see what you can use now.</p>
+    <h2>Choose your Vaachak</h2>
+    <p class="sub">Published releases and separate installation routes, reviewed against the GitHub repositories on 27 December 2026.</p>
   </div>
   <div class="filter" role="group" aria-label="Filter products by status" id="filter">
     <button type="button" class="on" data-f="all">All</button>
     <button type="button" data-f="now">Available now</button>
-    <button type="button" data-f="dev">In development</button>
+    <button type="button" data-f="dev">Future / deferred</button>
   </div>
   <ul class="products" id="products-list">
-    <li data-s="now"><span class="badge now">Available now · v3.0.0</span><h3>Leisure Vaachak for Android</h3><p>EPUB books, CBZ/CBR comics and audiobooks in an offline-first library, with bookmarks, highlights, optional bring-your-own AI, encrypted reading-state sync, an E-Ink theme and Android text-to-speech. Version 3.0.0 adds Indian-language book detection and fonts, and Wikisource catalogs.</p><a href="mobile/">Leisure Vaachak page</a></li>
-    <li data-s="now"><span class="badge now">Available now · v1.0.0</span><h3>Vaachak Study</h3><p>Offline academic reading for PDF and EPUB, private notes with handwriting and PDF ink, flashcards and spaced review, and an offline Tutor. No account and no Internet permission.</p><a href="study/">Vaachak Study page</a></li>
-    <li data-s="now"><span class="badge now">Available now · v2.0.0</span><h3>Vaachak OS for Xteink X4</h3><p>Open Rust firmware for the Xteink X4 e-ink reader: a reader for English and eleven Indian scripts, Get books, Wi-Fi transfer, StarDict dictionaries, spaced-repetition flashcards and SD-loaded apps.</p><a href="os/">Vaachak OS page</a></li>
-    <li data-s="now"><span class="badge now">Available now · v1.0.0</span><h3>Vaachak for reTerminal Sticky</h3><p>The Vaachak OS Home, Library, Get books, Today, tools and games on the Seeed Studio reTerminal Sticky touch e-paper device, using the same <code>/VAACHAK</code> SD-card files.</p><a href="sticky/">Vaachak Sticky page</a></li>
-    <li data-s="now"><span class="badge now">Available now · v1.0.0</span><h3>Vaachak for Supernote</h3><p>An offline-first reading app for Supernote e-ink tablets (A5X and A6X on Android 8.1, and newer models): EPUB books, CBZ and CBR comics, and free catalogs from Project Gutenberg, Standard Ebooks, ManyBooks, Wikisource and your own OPDS server.</p><a href="supernote/">Vaachak Supernote page</a></li>
-    <li data-s="now"><span class="badge now">Available now · v1.0.2</span><h3>Vaachak Leisure for BlackBerry 10</h3><p>An offline-first reader and audiobook player for rooted BlackBerry 10 phones, built as a native Cascades app on the Vaachak reading engine, with EPUB, TXT, Indian-language books, catalogs and M4B audiobooks.</p><a href="bbos10/">BlackBerry 10 page</a></li>
-    <li data-s="now"><span class="badge now">Available now</span><h3>Vaachak Sync Server</h3><p>A privacy-preserving relay for encrypted reading metadata and sync state, with a serverless, edge-native backend on Cloudflare.</p><a href="sync/">Sync Server page</a></li>
-    <li data-s="now"><span class="badge now">Available now</span><h3>Vaachak Text Reader</h3><p>A lightweight Android app that pulls text from a plain file or the clipboard and reads it aloud with the native text-to-speech engine.</p><a href="https://github.com/vaachak-platform/vaachak-textreader">vaachak-textreader</a></li>
-    <li data-s="dev"><span class="badge dev">In development</span><h3>Connected AI Tutor for Study</h3><p>The next Vaachak Study milestone (S07). Sync, advanced research and voice remain future work.</p><a href="https://github.com/vaachak-platform/vaachak-study/blob/main/ROADMAP.md">Study roadmap</a></li>
-    <li data-s="dev"><span class="badge plan">Planned</span><h3>PDF and iOS</h3><p>PDF support in Leisure Vaachak, and an iOS version of the app.</p><a href="https://github.com/orgs/vaachak-platform/projects">Project board</a></li>
+    <li data-s="now"><span class="badge now">Available now · v3.0.0</span><h3>Leisure Vaachak for Android</h3><p>EPUB, CBZ/CBR, audiobooks, on-device TTS, Indian-language catalogs, optional AI and self-hosted encrypted reading-state sync. Android 11+.</p><a href="mobile/">Details</a> · <a href="https://github.com/vaachak-platform/vaachak-mobile/releases/tag/v3.0.0">Release v3.0.0</a></li>
+    <li data-s="now"><span class="badge now">Available now · v1.0.0</span><h3>Vaachak Study for Android</h3><p>PDF and EPUB study, private notes, handwriting, flashcards, practice, exams and authored offline Tutor. Android 11+; no Internet permission.</p><a href="study/">Details</a> · <a href="https://github.com/vaachak-platform/vaachak-study/releases/tag/v1.0.0">Release v1.0.0</a></li>
+    <li data-s="now"><span class="badge now">Available now · v1.0.0</span><h3>Vaachak Study for Supernote</h3><p>Native PDF/EPUB reader, handwriting notebooks, precision and whole-stroke erasing, offline Tutor, practice and exams. Targets arm64 A5 X on Android 8.1.</p><a href="supernote-study/">Details</a> · <a href="https://github.com/vaachak-platform/vaachak-supernote/releases/tag/study-v1.0.0">Release v1.0.0</a></li>
+    <li data-s="now"><span class="badge now">Available now · v1.0.0</span><h3>Vaachak Leisure for Supernote</h3><p>EPUB, CBZ/CBR, image folders and OPDS catalogs, with black-on-white reading and manual refresh options. Separate from Study.</p><a href="supernote/">Details</a> · <a href="https://github.com/vaachak-platform/vaachak-supernote/releases/tag/v1.0.0">Release v1.0.0</a></li>
+    <li data-s="now"><span class="badge now">Available now · v2.0.0</span><h3>Vaachak OS for Xteink X4</h3><p>Rust firmware for the X4: English and 11 Indian scripts covering 19 Indian languages, Wi-Fi transfer, StarDict, flashcards and SD-loaded apps.</p><a href="os/">Details</a> · <a href="https://github.com/vaachak-platform/vaachak-os/releases/tag/v2.0.0">Release v2.0.0</a></li>
+    <li data-s="now"><span class="badge now">Available now · v1.0.0</span><h3>Vaachak for reTerminal Sticky</h3><p>C++ touch e-paper firmware with EPUB/TXT/XTC, Home, Library, Get books, Today, tools and games.</p><a href="sticky/">Details</a> · <a href="https://github.com/vaachak-platform/vaachak-sticky/releases/tag/v1.0.0">Release v1.0.0</a></li>
+    <li data-s="now"><span class="badge now">Available now · v1.1.1</span><h3>Vaachak Leisure for BlackBerry 10</h3><p>Native Cascades reader for rooted BlackBerry 10 phones: EPUB/TXT, CBZ comics, M4B and other audio, StarDict and optional bring-your-own AI.</p><a href="bbos10/">Details</a> · <a href="https://github.com/vaachak-platform/vaachak-bbos10/releases/tag/v1.1.1">Release v1.1.1</a></li>
+    <li data-s="now"><span class="badge now">Available now · v1.4.0</span><h3>Vaachak Text Reader</h3><p>Android 7+: native TTS, text sharing, TXT import, WAV export, Latin/Devanagari OCR, camera magnifier and on-device translation.</p><a href="textreader/">Details</a> · <a href="https://github.com/vaachak-platform/vaachak-textreader/releases/tag/v1.4.0">Release v1.4.0</a></li>
+    <li data-s="now"><span class="badge now">Self-hosted</span><h3>Vaachak Sync Server</h3><p>Optional self-hosted Cloudflare Workers/D1 relay for encrypted Android Leisure reading state. It does not synchronize every file or setting.</p><a href="sync/">Details</a></li>
+    <li data-s="dev"><span class="badge dev">Future / deferred</span><h3>Connected AI Tutor for Android Study</h3><p>S07 is deferred. Connected AI, study sync, advanced research and voice are future work, not part of 1.0.0.</p><a href="https://github.com/vaachak-platform/vaachak-study/blob/main/ROADMAP.md">Details</a></li>
+    <li data-s="dev"><span class="badge dev">Future / deferred</span><h3>PDF and iOS for Leisure</h3><p>Not shipped in Leisure Vaachak. PDF reading is available in Study on supported Android and Supernote devices.</p><a href="https://github.com/vaachak-platform/vaachak-mobile">Details</a></li>
   </ul>
 </section>
 
 <section class="block" id="tools">
   <div class="block-head">
     <p class="eyebrow">Tools</p>
-    <h2>Get books and cards onto the X4</h2>
-    <p class="sub">Free tools for Vaachak OS on the Xteink X4. They all run in your browser, so your books, decks and pictures never leave your computer.</p>
+    <h2>Prepare books, cards and images</h2>
+    <p class="sub">Local conversion runs in your browser for the X4, Sticky and phones. Wikisource search and book download use the network; your local input files are processed on your device.</p>
   </div>
   <ul class="products tools-list">
-    <li><span class="badge now">In your browser</span><h3>EPUB converter for Indian languages</h3><p>Shapes and lays out pages the X4 Reader can draw, for Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali and Manipuri, mixed with English. Drop in an EPUB or TXT, then copy one folder to the SD card. It can also turn a TXT book into a plain EPUB for phones.</p><a href="convert/">Open the converter</a></li>
-    <li><span class="badge now">In your browser</span><h3>Books from Wikisource</h3><p>Search proofread public-domain books on Wikisource in Hindi, Marathi, Sanskrit, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam or English, and load one straight into the converter for the X4 or for phones. Only your search words go to Wikimedia.</p><a href="convert/#wikisource">Find a book on Wikisource</a></li>
+    <li><span class="badge now">In your browser</span><h3>EPUB converter for Indian languages</h3><p>Shapes and lays out pages the X4 Reader can draw, for Hindi, Marathi, Sanskrit, Nepali, Konkani, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam, Santali and Manipuri, mixed with English. Drop in an EPUB or TXT, then copy one folder to the SD card. It also creates TXT-to-EPUB files for phones and pre-rendered XTC books for the Sticky.</p><a href="convert/">Open the converter</a></li>
+    <li><span class="badge now">In your browser</span><h3>Books from Wikisource</h3><p>Search proofread public-domain books on Wikisource in Hindi, Marathi, Sanskrit, Gujarati, Bengali, Assamese, Punjabi, Odia, Tamil, Telugu, Kannada, Malayalam or English, and load one straight into the converter for the X4 or for phones. Search and selected book requests go to Wikimedia and WS-Export.</p><a href="convert/#wikisource">Find a book on Wikisource</a></li>
     <li><span class="badge now">In your browser</span><h3>Flashcards</h3><p>Make decks, import Anki decks, study them here, and export topics for the X4 Flashcards app. Cards in any of those Indian languages export as pictures.</p><a href="flashcards/">Open flashcards</a></li>
     <li><span class="badge now">In your browser</span><h3>Dictionary packs</h3><p>Split a dictionary.json into the small files the X4 Dictionary app reads, and check a pack you already have.</p><a href="dictionary/">Open dictionary packs</a></li>
     <li><span class="badge now">In your browser</span><h3>Sleep screens and card pictures</h3><p>Turn photos and drawings into one-bit sleep screens and flashcard pictures for the X4.</p><a href="images/">Open the image converter</a></li>
@@ -133,20 +133,21 @@
   <div class="block-head">
     <p class="eyebrow">Code</p>
     <h2>Built in the open</h2>
-    <p class="sub">Nine public repositories under the <a href="https://github.com/vaachak-platform">vaachak-platform</a> organization on GitHub.</p>
+    <p class="sub">Ten public repositories under the <a href="https://github.com/vaachak-platform">vaachak-platform</a> organization on GitHub.</p>
   </div>
   <table class="tech">
     <thead><tr><th scope="col">Repository</th><th scope="col">Language</th><th scope="col">Purpose</th></tr></thead>
     <tbody>
       <tr><td><a href="https://github.com/vaachak-platform/vaachak-mobile">vaachak-mobile</a></td><td>Kotlin</td><td>Flagship app, built with Jetpack Compose, Room and Readium, on a Kotlin Multiplatform-ready core.</td></tr>
-      <tr><td><a href="https://github.com/vaachak-platform/vaachak-supernote">vaachak-supernote</a></td><td>Kotlin</td><td>Reading app for Supernote e-ink tablets, with books, comics and free catalogs.</td></tr>
+      <tr><td><a href="https://github.com/vaachak-platform/vaachak-supernote">vaachak-supernote</a></td><td>Kotlin · Rust</td><td>Separate Leisure and Study apps for Supernote; native reader and handwriting for Study.</td></tr>
       <tr><td><a href="https://github.com/vaachak-platform/vaachak-sync-server">vaachak-sync-server</a></td><td>TypeScript</td><td>Relay for encrypted reading metadata and sync state.</td></tr>
       <tr><td><a href="https://github.com/vaachak-platform/vaachak-study">vaachak-study</a></td><td>Kotlin</td><td>Offline study app for PDF and EPUB reading, notes, flashcards and an offline Tutor.</td></tr>
       <tr><td><a href="https://github.com/vaachak-platform/vaachak-bbos10">vaachak-bbos10</a></td><td>C++</td><td>Leisure reader and audiobook player for rooted BlackBerry 10 phones, built with Cascades on the Sticky reading engine.</td></tr>
       <tr><td><a href="https://github.com/vaachak-platform/vaachak-sticky">vaachak-sticky</a></td><td>C++</td><td>Firmware for the Seeed Studio reTerminal Sticky, bringing the Vaachak OS experience to it.</td></tr>
-      <tr><td><a href="https://github.com/vaachak-platform/vaachak-os">vaachak-os</a></td><td>Rust</td><td>Firmware for the Xteink X4 and shared core for ESP32-family e-paper devices, with a multi-script reader for Indian languages.</td></tr>
-      <tr><td><a href="https://github.com/vaachak-platform/vaachak-textreader">vaachak-textreader</a></td><td>Kotlin</td><td>Read plain text aloud with Android text-to-speech.</td></tr>
-      <tr><td><a href="https://github.com/vaachak-platform/.github">.github</a></td><td>None</td><td>Shared workflows, templates and repository defaults.</td></tr>
+      <tr><td><a href="https://github.com/vaachak-platform/vaachak-os">vaachak-os</a></td><td>Rust</td><td>Rust firmware for Xteink X4, multi-script reader, browser conversion tools and the vaachak.org website.</td></tr>
+      <tr><td><a href="https://github.com/vaachak-platform/vaachak-textreader">vaachak-textreader</a></td><td>Kotlin</td><td>Native Android TTS, OCR, magnifier, translation, sharing and WAV export.</td></tr>
+      <tr><td><a href="https://github.com/vaachak-platform/.github">.github</a></td><td>Markdown</td><td>Organization profile, shared workflows, templates and repository defaults.</td></tr>
+      <tr><td><a href="https://github.com/vaachak-platform/vaachak-yuva">vaachak-yuva</a></td><td>—</td><td>Public repository; no published code or release at review time.</td></tr>
     </tbody>
   </table>
 </section>
@@ -159,7 +160,7 @@
   </div>
   <div class="cta stack">
     <a class="btn primary" href="https://github.com/vaachak-platform" rel="noopener">View on GitHub</a>
-    <a class="btn" href="https://github.com/vaachak-platform/vaachak-mobile/issues" rel="noopener">Open an issue</a>
+    <a class="btn" href="#code">Choose a repository</a>
   </div>
 </section>
 </main>
